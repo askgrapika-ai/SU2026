@@ -1,0 +1,68 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 120 7% 97%; /* #F8F9F8 */
+    --foreground: 213 10% 18%; /* #292D32 */
+
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 213 10% 18%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 213 10% 18%;
+
+    --primary: 157 12% 56%; /* #829B91 */
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 137 10% 70%; /* #A9B9AE */
+    --secondary-foreground: 213 10% 18%;
+
+    --muted: 120 5% 94%;
+    --muted-foreground: 206 6% 48%; /* #737B80 */
+
+    --accent: 140 25% 93%; /* #E8F0EB */
+    --accent-foreground: 157 25% 32%;
+
+    --destructive: 0 45% 66%; /* #CF8585 */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 120 4% 91%; /* #E8EAE8 */
+    --input: 120 4% 91%;
+    --ring: 157 12% 56%;
+
+    --radius: 12px;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+  body {
+    @apply bg-background text-ink-primary font-sans antialiased;
+    margin: 0;
+    min-height: 100vh;
+  }
+}
+
+/* Custom subtle scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #d8deda;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #bcc6bf;
+}

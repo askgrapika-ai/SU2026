@@ -1,0 +1,140 @@
+/**
+ * Bharatiya Samskruti Utsav 2026 — Master Constants
+ */
+
+export const EVENT_INFO = {
+  name: "భారతీయ సంస్కృతి ఉత్సవ్ - 2026",
+  nameEnglish: "Bharatiya Samskruti Utsav - 2026",
+  organization: "Akondi Simhachalam Services Trust",
+  website: "www.akonditrust.com",
+  contact: "98854 50524",
+  dates: "17–19 December 2026",
+  year: 2026,
+  timezone: "Asia/Kolkata",
+  days: [
+    { day: "Day 1", date: "17 December 2026", dayOfWeek: "Thursday" },
+    { day: "Day 2", date: "18 December 2026", dayOfWeek: "Friday" },
+    { day: "Day 3", date: "19 December 2026", dayOfWeek: "Saturday" },
+  ],
+} as const;
+
+export const STUDENT_CATEGORIES = [
+  { id: "sub-juniors", name: "Sub Juniors", classes: "LKG - 2nd Grade", order: 1 },
+  { id: "juniors-1", name: "Juniors - 1", classes: "3rd - 5th Grade", order: 2 },
+  { id: "juniors-2", name: "Juniors - 2", classes: "6th - 8th Grade", order: 3 },
+  { id: "seniors", name: "Seniors", classes: "9th Grade - Intermediate", order: 4 },
+  { id: "super-seniors", name: "Super Seniors", classes: "Degree - PG", order: 5 },
+] as const;
+
+export const INITIAL_COMPETITIONS = [
+  // Day 1
+  {
+    code: "COMP-01",
+    day: "Day 1",
+    teluguName: "భగవద్గీత",
+    englishName: "Bhagavad Gita",
+    eligibleCategories: ["Sub Juniors", "Juniors - 1", "Juniors - 2", "Seniors", "Super Seniors"],
+  },
+  {
+    code: "COMP-02",
+    day: "Day 1",
+    teluguName: "భాగవత పద్య పారాయణం",
+    englishName: "Bhagavata Padya Parayanam",
+    eligibleCategories: ["Sub Juniors", "Juniors - 1"],
+  },
+  {
+    code: "COMP-03",
+    day: "Day 1",
+    teluguName: "బుర్రకథ",
+    englishName: "Burrakatha",
+    eligibleCategories: ["Juniors - 1", "Juniors - 2"],
+  },
+  {
+    code: "COMP-04",
+    day: "Day 1",
+    teluguName: "రామాయణం",
+    englishName: "Ramayanam",
+    eligibleCategories: ["Seniors"],
+  },
+  {
+    code: "COMP-05",
+    day: "Day 1",
+    teluguName: "భారతీయ విజ్ఞాన వైభవం",
+    englishName: "Bharatiya Vignana Vaibhavam",
+    eligibleCategories: ["Juniors - 2"],
+  },
+  // Day 2
+  {
+    code: "COMP-06",
+    day: "Day 2",
+    teluguName: "హరికథ పాటలు",
+    englishName: "Harikatha Paatalu",
+    eligibleCategories: ["Sub Juniors", "Juniors - 1", "Juniors - 2", "Seniors", "Super Seniors"],
+  },
+  {
+    code: "COMP-07",
+    day: "Day 2",
+    teluguName: "రామకథా సుధ",
+    englishName: "Rama Katha Sudha",
+    eligibleCategories: ["Juniors - 2"],
+  },
+  {
+    code: "COMP-08",
+    day: "Day 2",
+    teluguName: "జ్ఞాన సంగమం",
+    englishName: "Quiz (Jnana Sangamam)",
+    eligibleCategories: ["Seniors"],
+  },
+  {
+    code: "COMP-09",
+    day: "Day 2",
+    teluguName: "జానపద నృత్యాలు",
+    englishName: "Janapada Nrutyalu",
+    eligibleCategories: ["Juniors - 1", "Juniors - 2"],
+  },
+  // Day 3
+  {
+    code: "COMP-10",
+    day: "Day 3",
+    teluguName: "కథా వాచనం",
+    englishName: "Story Telling",
+    eligibleCategories: ["Sub Juniors", "Juniors - 1"],
+  },
+  {
+    code: "COMP-11",
+    day: "Day 3",
+    teluguName: "క్రాఫ్ట్ వర్క్",
+    englishName: "Craft Work",
+    eligibleCategories: ["Juniors - 2", "Seniors"],
+  },
+  {
+    code: "COMP-12",
+    day: "Day 3",
+    teluguName: "రెట్రో ఇండియన్ డ్రెస్సింగ్ (80's)",
+    englishName: "Retro Indian Dressing (80's)",
+    eligibleCategories: ["Sub Juniors", "Juniors - 1", "Juniors - 2", "Seniors", "Super Seniors"],
+  },
+  {
+    code: "COMP-13",
+    day: "Day 3",
+    teluguName: "వక్తృత్వం",
+    englishName: "Elocution",
+    eligibleCategories: ["Super Seniors"],
+  },
+  {
+    code: "COMP-14",
+    day: "Day 3",
+    teluguName: "ప్రేరణ",
+    englishName: "Inspirational Song Dances",
+    eligibleCategories: ["Seniors", "Super Seniors"],
+  },
+] as const;
+
+export const USER_ROLES = [
+  { id: "super_admin", label: "Super Admin", description: "Complete application control" },
+  { id: "admin", label: "Admin", description: "Manage registrations, competitions, schedules" },
+  { id: "registration_team", label: "Registration Team", description: "Institutions, students, and desks" },
+  { id: "venue_coordinator", label: "Venue Coordinator", description: "Assigned venue and live monitor" },
+  { id: "data_entry", label: "Data Entry Operator", description: "Student entry and bulk import" },
+  { id: "viewer", label: "Viewer", description: "Read-only access" },
+] as const;

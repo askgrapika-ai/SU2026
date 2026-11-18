@@ -1,0 +1,53 @@
+# Database Architecture — Bharatiya Samskruti Utsav 2026
+
+## 1. Overview & Core Philosophy
+
+The database layer is built on **PostgreSQL** (managed via Supabase). It strictly adheres to relational integrity, ACID transactions, and Row Level Security (RLS) policies.
+
+### Foundational Principles
+1. **Master Records vs. Registrations:** A student exists exactly once in the master `students` table. Multiple competition registrations reference the master student via foreign keys.
+2. **Atomic ID Generation:** Unique identifiers (`STU-2026-XXXXX` and `REG-2026-XXXXX`) are powered by dedicated PostgreSQL sequences, preventing race condition collisions during simultaneous spot registrations.
+3. **Strict Duplicate Detection Constraint:** A student cannot register twice for the *same* competition under matching `(lower(student_name), institution_id, class_name, competition_id)`. However, the system allows the same student to enter multiple *different* competitions.
+4. **Zero Participant Capacity Limits:** In strict adherence to project specifications, competitions do not impose maximum participant or team size caps.
+
+---
+
+## 2. Proposed Relational Entities (23 Tables)
+
+| # | Entity Name | Description | Key Fields |
+| :-: | :--- | :--- | :--- |
+| 1 | `users` | Organization member user accounts | `id`, `email`, `role`, `is_active` |
+| 2 | `user_roles` | System roles catalog | `id`, `name`, `description` |
+| 3 | `permissions` | Granular permission nodes | `id`, `node`, `description` |
+| 4 | `institutions` | Master schools and colleges | `id`, `name`, `type`, `contact_number` |
+| 5 | `institution_branches` | Multi-campus branch records | `id`, `institution_id`, `branch_name` |
+| 6 | `student_categories` | 5 age/grade categories | `id`, `category_name`, `sort_order` |
+| 7 | `classes` | Predefined school & college classes | `id`, `class_name`, `category_id` |
+| 8 | `students` | Master student catalog | `id (STU-2026-XXXXX)`, `name`, `institution_id`, `class_name`, `parent_phone` |
+| 9 | `teachers` | Teacher coordinators & faculty guides | `id`, `name`, `institution_id`, `contact_number` |
+| 10 | `competitions` | 14 dynamic competition events | `id`, `code`, `name_telugu`, `name_english`, `format`, `status` |
+| 11 | `competition_eligibility` | Mapping competitions to allowed categories | `id`, `competition_id`, `category_id`, `class_id` |
+| 12 | `event_days` | 3 Festival Days (17, 18, 19 Dec 2026) | `id`, `day_number`, `event_date`, `day_of_week` |
+| 13 | `venues` | Stages, halls, and rooms | `id`, `name`, `venue_type`, `location_description` |
+| 14 | `competition_schedules`| Venue and time allocations | `id`, `competition_id`, `venue_id`, `start_time`, `end_time` |
+| 15 | `registrations` | Master registration entries | `id (REG-2026-XXXXX)`, `competition_id`, `type`, `registered_at` |
+| 16 | `registration_students`| Link between registrations & students | `id`, `registration_id`, `student_id` |
+| 17 | `teams` | Group squads for team competitions | `id`, `team_name`, `competition_id`, `institution_id` |
+| 18 | `team_members` | Roster of students in each team | `id`, `team_id`, `student_id` |
+| 19 | `teacher_assignments` | Teacher mapping to venues/competitions | `id`, `teacher_id`, `venue_id`, `competition_id` |
+| 20 | `attendance` | Competition roll-call register | `id`, `registration_id`, `student_id`, `status`, `marked_at` |
+| 21 | `announcements` | Public ticker messages for LED screen | `id`, `title`, `message`, `priority`, `status` |
+| 22 | `activity_logs` | Immutable administrative audit trail | `id`, `user_id`, `action`, `module`, `record_id`, `created_at` |
+| 23 | `system_settings` | Global event and cutoff parameters | `key`, `value (JSONB)`, `description` |
+
+---
+
+## 3. Migration Strategy
+
+- **Location:** `supabase/migrations/`
+- **Naming Convention:** `YYYYMMDDHHMMSS_<feature_description>.sql`
+- **Phase 1 Foundation Migration:** `20261118000001_initial_foundation.sql` creates:
+  - Sequences: `stu_id_seq_2026`, `reg_id_seq_2026`
+  - Helper generation functions: `generate_student_id()`, `generate_registration_id()`
+  - Reference tables: `event_days`, `student_categories`, `grade_mappings`, `venues`, `system_settings`
+- Subsequent modules in Phases 2–14 will apply versioned migrations without altering previously finalized structures.
