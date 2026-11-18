@@ -125,17 +125,23 @@ export function TopNavbar({
               <div className="text-[10px] text-ink-muted">Super Administrator</div>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-xs">
-              View Profile
+            <DropdownMenuItem asChild className="text-xs cursor-pointer">
+              <Link href="/users">Organization Members</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-xs">
-              System Roles & Permissions
+            <DropdownMenuItem asChild className="text-xs cursor-pointer">
+              <Link href="/users/roles">Roles & Permissions</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem className="text-xs">
-              Activity Logs
+            <DropdownMenuItem asChild className="text-xs cursor-pointer">
+              <Link href="/users/activity-logs">Activity Logs</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-xs text-status-error">
+            <DropdownMenuItem
+              className="text-xs text-status-error cursor-pointer"
+              onClick={async () => {
+                await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+                window.location.href = "/login";
+              }}
+            >
               Sign Out
             </DropdownMenuItem>
           </DropdownMenuContent>
