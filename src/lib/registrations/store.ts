@@ -882,6 +882,24 @@ const initialRegistrations: Registration[] = [
 // Global in-memory list
 const registrations: Registration[] = [...initialRegistrations];
 
+export { initialRegistrations as INITIAL_REGISTRATIONS };
+
+export const INITIAL_TEAMS = initialRegistrations
+  .filter((r) => r.team)
+  .map((r) => ({
+    id: r.team!.id,
+    team_code: r.team!.team_code,
+    team_name: r.team!.team_name,
+    competition_id: r.competition_id,
+    competition_code: r.competition_code,
+    institution_id: r.institution_id,
+    institution_name: r.institution_name,
+    category_name: r.category_name,
+    member_count: r.team!.member_count || (r.team!.members ? r.team!.members.length : 1),
+    members: r.team!.members || [],
+    created_at: r.registered_at,
+  }));
+
 // =====================================================================
 // 4. DUPLICATE REGISTRATION DETECTION
 // =====================================================================

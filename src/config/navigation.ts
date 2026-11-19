@@ -79,8 +79,9 @@ export const NAVIGATION_ITEMS: NavItem[] = [
       { title: "Day 1 Competitions", href: "/competitions/day-1" },
       { title: "Day 2 Competitions", href: "/competitions/day-2" },
       { title: "Day 3 Competitions", href: "/competitions/day-3" },
-      { title: "Categories", href: "/competitions/categories" },
+      { title: "Custom Venues", href: "/competitions/venues" },
       { title: "Eligibility Management", href: "/competitions/eligibility" },
+      { title: "Competition Reports", href: "/competitions/reports" },
     ],
   },
   {
