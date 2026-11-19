@@ -85,4 +85,20 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Soft Removal & Audit Preservation: Assignment records transition to `REMOVED` with `removed_at` and `removed_by` preserving full history
   - Automated timestamp triggers: `trg_teachers_updated_at`, `trg_teacher_student_assignments_updated_at`, `trg_teacher_competition_assignments_updated_at`, `trg_teacher_venue_assignments_updated_at`
   - Row Level Security (RLS) policies for viewing, creating, updating, and managing teachers and assignments
-- Subsequent modules in Phases 7 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 7 Competition Management & Custom Venues Migration:** `20261118000007_competition_and_venue_management.sql` creates:
+  - Sequences: `venue_id_seq_2026` (utilized for `VEN-2026-XXXXX`), `competition_id_seq_2026` (utilized for `COMP-XX`)
+  - Tables: `venues` (guaranteed zero preload, starts empty), `competitions` (catalog master), `competition_categories` (many-to-many eligibility)
+  - Constraints & Truncation: Empty venue rule compliance via `TRUNCATE TABLE venues CASCADE`
+  - Automated timestamp triggers: `trg_venues_updated_at`, `trg_competitions_updated_at`
+  - Row Level Security (RLS) policies for viewing, creating, updating, and managing custom venues and competitions
+- **Phase 8 Event Days & Multi-Venue Scheduling Migration:** `20261118000008_event_days_and_venue_scheduling.sql` creates:
+  - Sequences: `schedule_seq_2026` generating atomic schedule codes `SCH-2026-XXXXX`
+  - Tables:
+    - `event_days_config`: Official 3 festival event days (17, 18, 19 Dec 2026) with operating hours and active status.
+    - `competition_schedules`: Master schedule slots linking `competition_id`, `venue_id`, `event_day`, `start_time`, `end_time`, `session_name`, `status`, and `reporting_time`.
+    - `schedule_registrations`: Stage sequence ordering (1..N), participant call times, performance estimated times, and performance status (`ALLOCATED`, `CALLED`, `ON_STAGE`, `COMPLETED`, `ABSENT`).
+    - `schedule_teacher_assignments`: Stage management faculty allocations (`STAGE_COORDINATOR`, `ANNOUNCER`, `TIME_KEEPER`, `ESCORT`, `STAGE_MANAGER`).
+  - Strict Conflict Prevention Trigger: `trg_check_venue_schedule_collision` executing `check_venue_schedule_collision()`, utilizing half-open intervals `[start, end)` (`NEW.start_time < end_time AND NEW.end_time > start_time`) to block physical venue clashes while permitting back-to-back sessions and concurrent competitions across different venues.
+  - Automated timestamp triggers: `trg_event_days_config_updated_at`, `trg_competition_schedules_updated_at`, `trg_schedule_registrations_updated_at`, `trg_schedule_teacher_assignments_updated_at`.
+  - Row Level Security (RLS) policies allowing public/authenticated reads and restricting write operations to authorized administrators.
+- Subsequent modules in Phases 9 through 14 will apply versioned migrations without altering previously finalized structures.

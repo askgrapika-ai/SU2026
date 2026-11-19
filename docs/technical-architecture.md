@@ -238,3 +238,64 @@ src/app/
 7. **Permission Enforcement & Activity Audit:**
    - Reuses Phase 2 RBAC (`teachers.view`, `teachers.create`, `teachers.edit`, `teachers.delete`, `teachers.export`, `teachers.manage_student_assignments`, `teachers.manage_competition_assignments`, `teachers.manage_venue_assignments`).
    - All profile creations, edits, status transitions, and assignment additions/removals are logged in `activity_logs`.
+
+---
+
+## 9. Phase 7 Architecture: Competition & Custom Venue Management
+
+### Module Architecture & Principles
+1. **Critical Venue Rule (Zero Preloaded Venues):**
+   - The venue master begins completely empty (`TRUNCATE TABLE venues CASCADE`).
+   - If no venues have been added, the UI presents the mandatory prompt: `"No venues created yet. Add a venue to continue."`
+   - Custom venues are created dynamically by authorized staff with automatic IDs formatted as `VEN-2026-XXXXX`.
+   - Soft duplicate detection alerts administrators if a newly entered venue shares a name with an existing venue, while permitting intentional multi-hall naming.
+2. **Official 14 Cultural Competitions:**
+   - Bilingual Telugu and English metadata (`COMP-01` to `COMP-14`) preloaded across 3 festival days.
+   - Formats supported: `INDIVIDUAL`, `GROUP`, and `BOTH`.
+   - Competition IDs are immutable and sequence-generated.
+3. **Interactive 14×5 Eligibility Matrix:**
+   - Real-time mapping between 14 competitions and 5 student age categories (Sub Juniors, Juniors - 1, Juniors - 2, Seniors, Super Seniors).
+   - Dynamic class level mapping reference legend (LKG to PG).
+4. **Data Cross-Referencing:**
+   - Competition profiles and reports dynamically aggregate participant counts, teams, and faculty coordinators using Phase 5 and Phase 6 data.
+
+---
+
+## 10. Phase 8 Architecture: Event Days & Multi-Venue Scheduling
+
+### Module Architecture & Principles
+1. **3 Official Festival Days (Asia/Kolkata IST):**
+   - **Day 1:** Thursday, 17 December 2026 (08:30 – 18:30 IST) — Vocal, Recitation & Literature.
+   - **Day 2:** Friday, 18 December 2026 (08:30 – 18:30 IST) — Classical Solo, Folk Solo, Patriotic Singing & Group Dance.
+   - **Day 3:** Saturday, 19 December 2026 (08:30 – 18:30 IST) — Sanskrit Chanting, Telugu Oratory, Quiz, Essay Writing & Prerana.
+   - Maintained in `event_days_config` with configurable operational hours, status, and reporting buffers.
+2. **Atomic Schedule Identifiers:**
+   - Formatted as `SCH-2026-XXXXX` powered by sequence `schedule_seq_2026`.
+   - Administrative slot statuses: `DRAFT`, `SCHEDULED`, `RESCHEDULED`, `CANCELLED`.
+   - Supports multiple sessions per competition (e.g., Preliminary & Finals, Morning & Afternoon heats).
+3. **Half-Open Interval Collision Prevention Engine:**
+   - Enforces temporal overlap rules using half-open intervals $[t_{\text{start}}, t_{\text{end}})$:
+     $$\text{Collision} \iff t_{\text{start}} < \text{slot.end\_time} \land t_{\text{end}} > \text{slot.start\_time}$$
+   - **Same Venue Collision:** Strictly blocked at database level via trigger `trg_check_venue_schedule_collision` and at UI form level with reactive warnings.
+   - **Boundary Adjacency Permitted:** If Slot A ends at 11:00 and Slot B starts at 11:00 at the same venue, no conflict is raised ($11:00 < 11:00$ is false).
+   - **Simultaneous Contests Permitted:** Different competitions running concurrently across different physical venues (e.g., Auditorium vs Seminar Hall) are fully valid and permitted.
+   - **Student & Coordinator Overlap Warnings:** Non-blocking advisory warnings notify administrators when participants or faculty are scheduled across concurrent venue slots.
+4. **Participant Stage Allocation & Sequence Routing (`schedule_registrations`):**
+   - Ordered stage sequence (1..N) with automatic calculation of estimated stage times based on average performance duration.
+   - Backstage call times computed using configurable buffer (e.g., 15 minutes prior to stage entry).
+   - Reordering support (Move Up / Move Down) preserving immutable `registration_id`, `student_id`, and `team_id`.
+   - Call sheet generation and printable backstage passes.
+5. **Faculty Teacher Assignments (`schedule_teacher_assignments`):**
+   - Stage management roles: `STAGE_COORDINATOR`, `STAGE_MANAGER`, `ANNOUNCER`, `TIME_KEEPER`, `ESCORT`.
+   - Linked directly to Phase 6 `teachers` master records.
+6. **Rescheduling Engine:**
+   - Permits changing day, venue, and start/end times.
+   - Guaranteed preservation: Registration links, participant allocations, and student identities are never dropped or mutated during rescheduling.
+   - Automatically recalculates participant estimated stage times.
+   - Full historical audit trail logged in `activity_logs` with previous and new scheduling coordinates.
+7. **Comprehensive Timetables & Matrix:**
+   - **Day-wise Chronological Timetable:** Filterable by day with status pills and session details.
+   - **Venue-wise Timetable:** Grouped by physical venue showing occupancy and free slots.
+   - **2D Timeline Matrix:** Interactive grid displaying time buckets (08:00 to 18:00) along the X-axis and physical venues along the Y-axis.
+8. **10 Core Schedule Reports:**
+   - Total Scheduled Sessions, Day 1/2/3 Breakdowns, Venue-wise Allocation, Venue Utilization %, Unscheduled Competitions, Rescheduled Sessions, Cancelled Sessions, Individual vs Group Sessions, and Total Participant Allocation Headcount.

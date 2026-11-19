@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 7 Completed & Verified (Awaiting User Sign-off for Phase 8)  
-**Overall Completion:** 50.0% (7 of 14 Phases Completed)  
+**Current Status:** Phase 8 Completed & Verified (Awaiting User Sign-off for Phase 9)  
+**Overall Completion:** 57.1% (8 of 14 Phases Completed)  
 
 ---
 
@@ -16,9 +16,9 @@
 | **Phase 04** | Student Management (Central Master & Auto Categories) | 🟢 Completed | Approved |
 | **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Approved |
 | **Phase 06** | Teacher Management (Faculty Master, Mentorship & Coordinators) | 🟢 Completed | Approved |
-| **Phase 07** | Competition Management & Custom Venues | 🟢 Completed | Ready for User Review |
-| **Phase 08** | Event Days & Multi-Venue Scheduling | ⚪ Queued | Awaiting Phase 7 Approval |
-| **Phase 09** | Registration Closing Automation (T-10m) | ⚪ Not Started | Awaiting Phase 8 Approval |
+| **Phase 07** | Competition Management & Custom Venues | 🟢 Completed | Approved |
+| **Phase 08** | Event Days & Multi-Venue Scheduling | 🟢 Completed | Ready for User Review |
+| **Phase 09** | Registration Closing Automation (T-10m) | ⚪ Queued | Awaiting Phase 8 Approval |
 | **Phase 10** | Live Competition Control & State Machine | ⚪ Not Started | Awaiting Phase 9 Approval |
 | **Phase 11** | Central LED Live Display & Privacy Shield | ⚪ Not Started | Awaiting Phase 10 Approval |
 | **Phase 12** | Competition Attendance Management | ⚪ Not Started | Awaiting Phase 11 Approval |
@@ -202,6 +202,41 @@
 
 ---
 
+## Phase 8 Deliverables: Event Days & Multi-Venue Scheduling (Ready for Review)
+
+1. **3 Official Festival Days (Asia/Kolkata IST):**
+   - Day 1: Thursday, 17 December 2026 (08:30 – 18:30 IST)
+   - Day 2: Friday, 18 December 2026 (08:30 – 18:30 IST)
+   - Day 3: Saturday, 19 December 2026 (08:30 – 18:30 IST)
+   - Master Day configuration console (`/event/days`) with status badges and operational windows.
+2. **Multi-Venue Scheduling Engine & Atomic Identifiers:**
+   - Formatted as `SCH-2026-XXXXX` powered by sequence `schedule_seq_2026`.
+   - Administrative slot statuses: `DRAFT`, `SCHEDULED`, `RESCHEDULED`, `CANCELLED`.
+   - Master scheduling console (`/event/schedules`) with Timeline Matrix and List Table views, search, day filters, and CSV export.
+3. **Half-Open Interval Collision Prevention Engine:**
+   - Trigger `trg_check_venue_schedule_collision` executing `check_venue_schedule_collision()` using half-open intervals $[t_{\text{start}}, t_{\text{end}})$.
+   - Blocks same-venue overlaps with explicit `VENUE_COLLISION` errors while permitting back-to-back sessions (11:00 end and 11:00 start) and simultaneous competitions across different venues.
+   - Non-blocking student and faculty overlap advisory warnings.
+4. **Participant Stage Allocation & Sequence Routing (`/event/participants`):**
+   - Ordered stage sequence (1..N) with automatic calculation of estimated stage times based on average duration.
+   - Configurable backstage call times and stage call sheet generation.
+   - Reordering support (Move Up / Move Down) preserving permanent IDs.
+5. **Faculty Teacher Assignments (`/event/schedules/[id]/teachers`):**
+   - Stage management roles: Stage Coordinator, Stage Manager, Announcer, Timekeeper, Escort.
+   - Direct integration with Phase 6 teachers master.
+6. **Rescheduling Interface (`/event/schedules/[id]/reschedule`):**
+   - Timing and venue adjustments with zero loss or mutation of registration, student, or team records.
+   - Automatic recalculation of participant stage times and audit logging in `activity_logs`.
+7. **Timetables & Reports:**
+   - Day-wise Timetable (`/event/timetable`)
+   - Venue-wise Timetable (`/event/venue-schedule`)
+   - 2D Interactive Timeline Matrix Grid (`/event/timeline`)
+   - 10 Core Schedule Reports & Venue Utilization dashboard (`/event/reports`)
+8. **Visual Verification:**
+   - All 13 Phase 8 screenshots captured and cataloged in `docs/screenshots/phase-8/`.
+
+---
+
 ## Database Migration Log
 
 | Version | Migration Script | Description | Status |
@@ -213,3 +248,4 @@
 | `20261118000005` | `supabase/migrations/20261118000005_registration_management.sql` | Sequences, tables `competitions`, `registrations`, `teams`, duplicate indexes, triggers, and RLS | Applied |
 | `20261118000006` | `supabase/migrations/20261118000006_teacher_management.sql` | Sequence `teacher_id_seq_2026`, tables `teachers`, `teacher_student_assignments`, `teacher_competition_assignments`, `teacher_venue_assignments`, triggers, and RLS | Applied |
 | `20261118000007` | `supabase/migrations/20261118000007_competition_and_venue_management.sql` | Sequences `venue_id_seq_2026`, `competition_id_seq_2026`, tables `venues` (zero preload), `competitions`, `competition_categories`, triggers, and RLS | Applied |
+| `20261118000008` | `supabase/migrations/20261118000008_event_days_and_venue_scheduling.sql` | Sequence `schedule_seq_2026`, tables `event_days_config`, `competition_schedules`, `schedule_registrations`, `schedule_teacher_assignments`, collision trigger, and RLS | Applied |

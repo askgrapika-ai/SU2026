@@ -29,7 +29,9 @@ import {
   assignCompetitionVenueAction,
   getVenuesAction,
 } from "@/lib/competitions/actions";
+import { getSchedulesAction } from "@/lib/schedules/actions";
 import { Competition, Venue } from "@/types/competition";
+import { CompetitionSchedule } from "@/types/schedule";
 import { CATEGORY_CLASSES_MAP } from "@/lib/competitions/store";
 import { StudentCategoryName } from "@/types/student";
 
@@ -57,12 +59,18 @@ export default function CompetitionDossierPage() {
   const [selectedVenueId, setSelectedVenueId] = useState<string>("");
   const [isAssigningVenue, setIsAssigningVenue] = useState(false);
   const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<"PARTICIPANTS" | "TEAMS" | "COORDINATORS" | "AUDIT">("PARTICIPANTS");
+  const [competitionSchedules, setCompetitionSchedules] = useState<CompetitionSchedule[]>([]);
+  const [activeTab, setActiveTab] = useState<
+    "PARTICIPANTS" | "TEAMS" | "COORDINATORS" | "SESSIONS" | "AUDIT"
+  >("PARTICIPANTS");
 
   const loadData = () => {
     if (!competitionId) return;
     startTransition(async () => {
-      const res = await getCompetitionByIdAction(competitionId);
+      const [res, schedRes] = await Promise.all([
+        getCompetitionByIdAction(competitionId),
+        getSchedulesAction({ competition_id: competitionId }),
+      ]);
       setLoading(false);
       if (res.success && "competition" in res && res.competition) {
         setCompetition(res.competition);
@@ -70,6 +78,9 @@ export default function CompetitionDossierPage() {
         setTeams(res.teams || []);
         setCoordinators(res.coordinators || []);
         setSelectedVenueId(res.competition.venue_id || "");
+      }
+      if (schedRes.success && schedRes.schedules) {
+        setCompetitionSchedules(schedRes.schedules);
       }
     });
   };
@@ -486,6 +497,16 @@ export default function CompetitionDossierPage() {
           >
             Assigned Coordinators ({coordinators.length})
           </button>
+          <button
+            onClick={() => setActiveTab("SESSIONS")}
+            className={`px-3 py-2 text-xs font-medium border-b-2 transition-colors whitespace-nowrap ${
+              activeTab === "SESSIONS"
+                ? "border-[#426C5B] text-[#426C5B] font-semibold"
+                : "border-transparent text-ink-secondary hover:text-ink-primary"
+            }`}
+          >
+            Scheduled Sessions ({competitionSchedules.length})
+          </button>
         </div>
 
         {/* Tab 1: Participants Content */}
@@ -674,6 +695,96 @@ export default function CompetitionDossierPage() {
                   ))}
                 </tbody>
               </table>
+            )}
+          </div>
+        )}
+
+        {/* Tab 4: Scheduled Sessions Content */}
+        {activeTab === "SESSIONS" && (
+          <div className="p-4 space-y-4">
+            <div className="flex items-center justify-between">
+              <span className="text-xs text-ink-secondary">
+                Scheduled competition sessions across custom festival venues
+              </span>
+              <Link
+                href="/event/schedules/new"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#426C5B] text-white rounded-lg text-xs font-semibold hover:bg-[#35584A]"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                Schedule Another Session
+              </Link>
+            </div>
+
+            {competitionSchedules.length === 0 ? (
+              <div className="py-12 text-center text-ink-secondary text-xs">
+                <Clock className="h-8 w-8 mx-auto mb-2 text-[#829B91]/50" />
+                <p className="font-medium text-ink-primary">
+                  This competition has not been scheduled in any venue yet.
+                </p>
+                <Link href="/event/schedules/new" className="mt-2 inline-block">
+                  <Button size="sm" className="bg-[#426C5B] text-white text-xs h-8">
+                    Schedule First Session
+                  </Button>
+                </Link>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs text-ink-primary border-collapse">
+                  <thead>
+                    <tr className="border-b border-border bg-[#F5F7F6] text-ink-secondary font-semibold uppercase tracking-wider text-[11px]">
+                      <th className="py-3 px-4">Schedule ID</th>
+                      <th className="py-3 px-4">Event Day & Date</th>
+                      <th className="py-3 px-4">Custom Venue</th>
+                      <th className="py-3 px-4">Timings</th>
+                      <th className="py-3 px-4 text-center">Status</th>
+                      <th className="py-3 px-4 text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {competitionSchedules.map((sched) => (
+                      <tr key={sched.id} className="hover:bg-[#F9FAF9] transition-colors">
+                        <td className="py-3 px-4 font-mono font-semibold text-[#426C5B]">
+                          {sched.schedule_code}
+                        </td>
+                        <td className="py-3 px-4">
+                          Day {sched.event_day}
+                          <span className="block text-[11px] text-ink-secondary">
+                            {sched.event_date}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-semibold">{sched.venue_name}</div>
+                          <div className="text-[11px] text-ink-secondary font-mono">
+                            {sched.venue_code}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-mono">
+                          {sched.start_time} - {sched.end_time}
+                        </td>
+                        <td className="py-3 px-4 text-center">
+                          <span className="px-2.5 py-0.5 rounded-full text-[10px] font-medium bg-blue-50 text-blue-700 border border-blue-200">
+                            {sched.status}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-right space-x-2">
+                          <Link
+                            href={`/event/schedules/${sched.id}`}
+                            className="text-[#426C5B] font-semibold hover:underline"
+                          >
+                            Details
+                          </Link>
+                          <Link
+                            href={`/event/schedules/${sched.id}/reschedule`}
+                            className="text-amber-800 font-semibold hover:underline"
+                          >
+                            Reschedule
+                          </Link>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             )}
           </div>
         )}

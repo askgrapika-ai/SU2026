@@ -90,9 +90,12 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     icon: CalendarDays,
     subItems: [
       { title: "Event Days", href: "/event/days" },
-      { title: "Venue Management", href: "/event/venues" },
+      { title: "Day-Wise Timetable", href: "/event/timetable" },
+      { title: "Venue-Wise Schedule", href: "/event/venue-schedule" },
+      { title: "Timeline Matrix", href: "/event/timeline" },
       { title: "Competition Scheduling", href: "/event/schedules" },
       { title: "Participant Allocation", href: "/event/participants" },
+      { title: "Schedule Reports", href: "/event/reports" },
     ],
   },
   {
