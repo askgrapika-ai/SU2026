@@ -166,5 +166,37 @@ src/app/
    - The permanent Student ID (`STU-2026-XXXXX`) is locked in both frontend interfaces and server actions.
    - Editing student demographic details, grade, or institution automatically recalculates the category while preserving the permanent Student ID and registration timestamp.
 6. **Strict Phase Boundary Enforcement:**
-   - Competition registrations, pre/spot registration workflows, registration IDs (`REG-2026-XXXXX`), and attendance are strictly reserved for subsequent phases.
-   - Student profile participation cards explicitly display *"No competition registrations available yet"* with zero dummy or fabricated numbers.
+   - In Phase 4, competition registrations were decoupled from the master database. In Phase 5, registrations reference master students seamlessly.
+
+---
+
+## 7. Phase 5 Architecture: Registration Management Module
+
+### Module Data Flow & Precedence
+1. **Dual Registration Tracks:**
+   - **Pre-Registration:** Advance enrollment prior to event dates by institutions via individual forms, group squad builders, or bulk Excel spreadsheets.
+   - **Spot Registration Desk:** High-speed workflow optimized for festival event days with instantaneous 3-step enrollment (Event Day -> Competition -> Student Lookup -> Issue ID).
+2. **Atomic Entity Code Generation:**
+   - Registrations: Dedicated sequence `reg_id_seq_2026` generating immutable `REG-2026-XXXXX`.
+   - Teams / Squads: Dedicated sequence `team_id_seq_2026` generating immutable `TEAM-2026-XXXXX`.
+   - Individual registrations receive their own unique Registration ID.
+   - Team registrations receive one shared Registration ID for the entire team; each team member retains their permanent Student ID (`STU-2026-XXXXX`).
+3. **Multi-Competition Participation:**
+   - A student can participate in multiple different competitions across festival event days without profile duplication.
+   - Every competition entry generates a distinct Registration ID linking back to the single master student record.
+4. **Deterministic 4-Point Duplicate Detection Engine:**
+   - A duplicate registration collision is flagged ONLY when all 4 conditions match:
+     1. Student Name (`lower(trim(student_name))`)
+     2. Institution ID (`institution_id`)
+     3. Class / Grade (`lower(trim(class_name))`)
+     4. Competition ID (`competition_id`)
+   - If the student participates in a different competition, the registration is accepted without warning.
+   - If the student attends a different institution or different grade, the registration is accepted.
+5. **Zero Capacity / Team-Size Constraints:**
+   - In strict compliance with festival requirements, competitions do not impose maximum participant or team size caps.
+6. **Bulk Excel Import Engine:**
+   - 11-column template parser using the native `xlsx` engine.
+   - Multi-stage validation classifies rows into: Valid New, Existing Reused Students, Potential Duplicate Students, Duplicate Registrations, and Invalid Records.
+   - Transaction-safe batch execution and Excel error report generation.
+7. **Soft Cancellation & Audit Trail:**
+   - Deletions are strictly prohibited. Registrations can be cancelled with mandatory reason, actor attribution, and timestamp while preserving historical data.

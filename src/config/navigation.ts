@@ -55,6 +55,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
       { title: "Individual Registration", href: "/registrations/individual" },
       { title: "Group Registration", href: "/registrations/group" },
       { title: "Duplicate Records", href: "/registrations/duplicates" },
+      { title: "Excel Bulk Import", href: "/registrations/import" },
       { title: "Registration Reports", href: "/registrations/reports" },
     ],
   },

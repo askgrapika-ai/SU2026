@@ -68,4 +68,12 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Performance & Duplicate Index: `idx_students_duplicate_check ON students (lower(trim(first_name)), lower(trim(last_name)), institution_id, class_id, parent_phone)`, `idx_students_code`, `idx_students_category`
   - Automated timestamp trigger: `trg_students_updated_at`
   - Row Level Security (RLS) policies for viewing, creating, updating, and status-toggling students across authenticated roles
-- Subsequent modules in Phases 5 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 5 Registration Management Migration:** `20261118000005_registration_management.sql` creates:
+  - Sequences: `reg_id_seq_2026` (utilized for `REG-2026-XXXXX`), `team_id_seq_2026` (utilized for `TEAM-2026-XXXXX`)
+  - Tables: `competitions` (14 core competitions foundation), `competition_categories` (category eligibility mapping), `registrations` (master registration records), `registration_students` (student-registration link), `teams` (squads), `team_members` (squad roster)
+  - Helper generation functions: `generate_registration_id()`, `generate_team_code()`
+  - Constraints & Foreign Keys: `registrations.competition_id` -> `competitions(id)`, `registrations.institution_id` -> `institutions(id)`, `registration_students.student_id` -> `students(id)`, `teams.registration_id` -> `registrations(id)`
+  - Deterministic 4-point duplicate check: `idx_duplicate_reg_lookup` and query logic
+  - Automated timestamp triggers: `trg_registrations_updated_at`, `trg_teams_updated_at`
+  - Row Level Security (RLS) policies across all registration entities
+- Subsequent modules in Phases 6 through 14 will apply versioned migrations without altering previously finalized structures.

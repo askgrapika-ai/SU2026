@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 4 Completed & Verified (Awaiting User Sign-off for Phase 5)  
-**Overall Completion:** 28.6% (4 of 14 Phases Completed)  
+**Current Status:** Phase 5 Completed & Verified (Awaiting User Sign-off for Phase 6)  
+**Overall Completion:** 35.7% (5 of 14 Phases Completed)  
 
 ---
 
@@ -13,9 +13,9 @@
 | **Phase 01** | Project Foundation & Design System | 🟢 Completed | Approved |
 | **Phase 02** | Authentication & Role-Based Access Control | 🟢 Completed | Approved |
 | **Phase 03** | Institution & Branch Management | 🟢 Completed | Approved |
-| **Phase 04** | Student Management (Central Master & Auto Categories) | 🟢 Completed | Ready for User Review |
-| **Phase 05** | Registration Engine & Duplicate Detection | ⚪ Queued | Awaiting Phase 4 Approval |
-| **Phase 06** | Competition Catalog & Eligibility Rules | ⚪ Not Started | Awaiting Phase 5 Approval |
+| **Phase 04** | Student Management (Central Master & Auto Categories) | 🟢 Completed | Approved |
+| **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Ready for User Review |
+| **Phase 06** | Competition Catalog & Eligibility Rules | ⚪ Queued | Awaiting Phase 5 Approval |
 | **Phase 07** | Event Days & Multi-Venue Scheduling | ⚪ Not Started | Awaiting Phase 6 Approval |
 | **Phase 08** | Registration Closing Automation (T-10m) | ⚪ Not Started | Awaiting Phase 7 Approval |
 | **Phase 09** | Live Competition Control & State Machine | ⚪ Not Started | Awaiting Phase 8 Approval |
@@ -96,51 +96,46 @@
 
 ---
 
-## Phase 4 Deliverables: Student Management (Completed & Ready for Approval)
+## Phase 4 Deliverables: Student Management (Approved)
 
 1. **Database Schema & Migrations:**
    - Applied `supabase/migrations/20261118000004_student_management.sql`.
-   - Tables: `classes` (16 class grades mapped to `student_categories` and `institution_type`), `students` (central master catalog).
-   - ID Generation: `generate_student_id()` utilizing sequence `stu_id_seq_2026` generating formatted IDs (`STU-2026-XXXXX`).
-   - Composite Duplicate Index: `idx_students_duplicate_check ON students (lower(trim(first_name)), lower(trim(last_name)), institution_id, class_id, parent_phone)`.
-   - Triggers: `trg_students_updated_at` ensuring automated modification timestamps.
-   - Row Level Security (RLS) policies for select, insert, update, and manage operations.
+   - Tables: `classes`, `students`, composite duplicate index, triggers, and RLS policies.
 2. **5 Student Categories & 16 Class Grades Integration:**
-   - Pre-seeded 5 official categories: `CAT-01` Sub Juniors, `CAT-02` Juniors–1, `CAT-03` Juniors–2, `CAT-04` Seniors, `CAT-05` Super Seniors.
-   - Dynamic automatic category resolution triggered instantaneously upon class grade selection.
-   - Institution-type aware class grade filtering: School students see grades LKG through 10th; College students see Intermediate, Degree, and PG.
-3. **Student Directory Engine (`/students`):**
-   - Reusable `StudentDirectory` supporting All Students and 5 Category tab views (`/students?category=CAT-XX`).
-   - Live search while typing across Student ID, Full Name, Institution, Class, Category, and Parent Phone.
-   - Multi-faceted filters: Institution, Category, Class, Gender, Status.
-   - Server-side sorting, pagination (10 per page), status badges, and direct CSV export.
-4. **Add Student Enrollment Form (`/students/add`):**
-   - 5 structured form sections: Basic Details, Institution & Class, Parent/Guardian Information, Address Information, Additional Information.
-   - Dynamic institution selection loading linked branches.
-   - Real-time soft duplicate detection banner with link to inspect existing record.
-   - Automatic category display banner immediately displaying resolved category badge.
-   - Atomic ID generation (`STU-2026-XXXXX`) upon creation and redirection to profile dossier.
-5. **Edit Student Workflow (`/students/[id]/edit`):**
-   - Full demographic, contact, and enrollment editing.
-   - Dynamic category recalculation when changing class or institution.
-   - Strict immutability guarantee: Student ID (`STU-2026-XXXXX`) and original enrollment timestamp are locked.
-6. **Student Profile Dossier (`/students/[id]`):**
-   - Comprehensive header with Student ID, category pill, status badge, and quick status toggle.
-   - Section A: Student Information (Full name, gender, DOB, age, category).
-   - Section B: Academic Information (Institution, campus branch, class, enrollment status).
-   - Section C: Parent/Guardian Details (Name, primary phone, email, emergency contact, address).
-   - Section D: Competition Participation Overview strictly displaying *"No competition registrations available yet"* with zero dummy counts (Phase 5 boundary preserved).
-   - Section E: Administrative Audit Log tracking student creation, edits, and status toggles.
-7. **Student Search Catalog (`/students/search`):**
-   - Fast lookup interface with search-while-typing, filter badges, and direct links to profile dossiers.
-8. **Student Reports & Analytics (`/students/reports`):**
-   - 6 KPI metric cards: Total Students, Sub Juniors, Juniors (Combined), Seniors, Super Seniors, Active Rate.
-   - Category distribution visual bars with counts and percentages.
-   - Institution enrollment distribution visual bars.
-   - Dynamic sub-report table with category tabs and search filter.
-   - Multi-format export: CSV, Excel (XLSX), and Print-ready report layout.
-9. **Visual Verification:**
-   - Captured all 9 Phase 4 screenshots in `docs/screenshots/phase-4/`.
+   - Auto-category resolution triggered instantaneously upon class selection.
+   - Dynamic class filtering based on School vs College.
+3. **Student Directory & Profile Dossiers:**
+   - Real-time search, multi-filters, CSV export, permanent `STU-2026-XXXXX` ID locks.
+
+---
+
+## Phase 5 Deliverables: Registration Management (Completed & Ready for Approval)
+
+1. **Database Schema & Migrations:**
+   - Applied `supabase/migrations/20261118000005_registration_management.sql`.
+   - Sequences: `reg_id_seq_2026` (`REG-2026-XXXXX`), `team_id_seq_2026` (`TEAM-2026-XXXXX`).
+   - Tables: `competitions`, `competition_categories`, `registrations`, `registration_students`, `teams`, `team_members`.
+   - Triggers: `trg_registrations_updated_at`, `trg_teams_updated_at`.
+   - Row Level Security (RLS) policies across all registration entities.
+2. **Dual Registration Tracks:**
+   - **Pre-Registration (`/registrations/pre`):** Advance registration portal with individual, group, and bulk import cards.
+   - **Spot Registration Desk (`/registrations/spot`):** Rapid event-day registration interface (Event Day -> Competition -> Student Search -> Confirm & Issue Slip).
+3. **Multi-Competition Participation:**
+   - Reuses single master student record (`STU-2026-XXXXX`) across multiple different competitions without duplication.
+4. **Deterministic 4-Point Duplicate Detection Engine:**
+   - Flags collision ONLY when all 4 match: Student Name + Institution + Class + Competition.
+   - Interactive audit and sandbox tester at `/registrations/duplicates`.
+5. **Group / Team Registration Engine (`/registrations/group`):**
+   - Squad assembly with team leader assignment, eligibility check, and zero maximum team-size limit.
+   - Generates one shared Registration ID per team; all members preserve their permanent Student IDs.
+6. **Bulk Excel Pre-Registration Engine (`/registrations/import`):**
+   - 11-column Excel (.xlsx) template generator and drag-and-drop parser.
+   - Multi-stage validation breakdown: Valid, Existing Reused, Duplicate Regs, Invalid.
+   - Transactional import execution and `.xlsx` error report export.
+7. **Registration Reports & Analytics (`/registrations/reports`):**
+   - 6 KPI metric cards, competition/institution/category distribution bars, tabbed sub-reports, and exports (XLSX, CSV, Print).
+8. **Visual Verification:**
+   - Captured all 11 Phase 5 visual verification screenshots in `docs/screenshots/phase-5/`.
 
 ---
 
@@ -152,3 +147,4 @@
 | `20261118000002` | `supabase/migrations/20261118000002_authentication_and_rbac.sql` | User profiles, roles, permissions, role-permissions, overrides, venue assignments, audit logs, and RLS | Applied |
 | `20261118000003` | `supabase/migrations/20261118000003_institution_management.sql` | Sequences `ins_id_seq_2026`, `brn_id_seq_2026`, tables `institutions`, `institution_branches`, triggers, and RLS | Applied |
 | `20261118000004` | `supabase/migrations/20261118000004_student_management.sql` | Tables `classes`, `students`, composite duplicate index, triggers, and RLS policies | Applied |
+| `20261118000005` | `supabase/migrations/20261118000005_registration_management.sql` | Sequences, tables `competitions`, `registrations`, `teams`, duplicate indexes, triggers, and RLS | Applied |

@@ -2,8 +2,8 @@
 
 **Event:** భారతీయ సంస్కృతి ఉత్సవ్ - 2026 (Bharatiya Samskruti Utsav - 2026)  
 **Location:** `E:\anti gravity\SU2026`  
-**Current Phase:** Phase 4 Completed & Verified (Awaiting User Sign-off for Phase 5)  
-**Overall Completion:** 28.6% (4 of 14 Phases Completed)  
+**Current Phase:** Phase 5 Completed & Verified (Awaiting User Sign-off for Phase 6)  
+**Overall Completion:** 35.7% (5 of 14 Phases Completed)  
 
 ---
 
@@ -14,9 +14,9 @@
 | **Phase 01** | Project Foundation & Design System (Next.js, TypeScript, Tailwind, Shadcn, Supabase) | 🟢 Completed | Yes | Approved |
 | **Phase 02** | Authentication & Role-Based Access Control (RBAC, Supabase Auth, RLS) | 🟢 Completed | Yes | Approved |
 | **Phase 03** | Institution Management (Schools, Colleges, Branches, Search & Filter) | 🟢 Completed | Yes | Approved |
-| **Phase 04** | Student Management (Central Master, STU-2026-XXXXX, Category Derivation) | 🟢 Completed | Yes | Ready for Review |
-| **Phase 05** | Registration Engine & Duplicate Detection (Pre/Spot Reg, Group & Single) | ⚪ Queued | Yes | Pending |
-| **Phase 06** | Competition Management & Eligibility Rules (Initial 14 Competitions) | ⚪ Not Started | Yes | Pending |
+| **Phase 04** | Student Management (Central Master, STU-2026-XXXXX, Category Derivation) | 🟢 Completed | Yes | Approved |
+| **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Yes | Ready for Review |
+| **Phase 06** | Competition Management & Eligibility Rules (Initial 14 Competitions) | ⚪ Queued | Yes | Pending |
 | **Phase 07** | Event Days & Multi-Venue Scheduling (3 Days, Conflict Prevention) | ⚪ Not Started | Yes | Pending |
 | **Phase 08** | Registration Closing Automation (T-10m Cutoff, Countdown, Server Deadlines) | ⚪ Not Started | Yes | Pending |
 | **Phase 09** | Live Competition Control & State Machine (Start, Pause, Resume, Complete) | ⚪ Not Started | Yes | Pending |
@@ -77,7 +77,7 @@
 
 ---
 
-## Phase 4 Deliverables & Verification Checklist (Ready for Approval)
+## Phase 4 Deliverables & Verification Checklist (Approved)
 
 - [x] Created database migration: `supabase/migrations/20261118000004_student_management.sql`
 - [x] Created `classes` table with 16 pre-seeded classes mapped to `student_categories` and `institution_type`
@@ -92,12 +92,37 @@
 - [x] Built All Students page (`/students`) with live search while typing, multi-filters, and CSV export
 - [x] Built Add Student page (`/students/add`) with 5 sections, dynamic branch loading, duplicate warning, and auto-category badge
 - [x] Built Edit Student page (`/students/[id]/edit`) with permanent ID lock and category recalculation
-- [x] Built Student Profile Dossier (`/students/[id]`) with 5 tabs/sections and zero fake registration counts ("No competition registrations available yet")
+- [x] Built Student Profile Dossier (`/students/[id]`) with 5 tabs/sections and live competition integration
 - [x] Built Student Search page (`/students/search`)
 - [x] Built Student Reports & Analytics page (`/students/reports`) with 6 KPI cards, category/institution bars, and CSV/Excel/Print exports
 - [x] Captured all 9 Phase 4 visual verification screenshots in `docs/screenshots/phase-4/`
 - [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
 - [x] Verified zero Next.js production build errors (`npm run build` across 64 App Router routes)
+
+---
+
+## Phase 5 Deliverables & Verification Checklist (Ready for Approval)
+
+- [x] Created database migration: `supabase/migrations/20261118000005_registration_management.sql`
+- [x] Defined atomic sequence `team_id_seq_2026` for `TEAM-2026-XXXXX` and utilized `reg_id_seq_2026` for `REG-2026-XXXXX`
+- [x] Created `competitions`, `competition_categories`, `registrations`, `registration_students`, `teams`, `team_members` tables
+- [x] Implemented Row Level Security (RLS) policies and update triggers across all registration entities
+- [x] Defined TypeScript types in `src/types/registration.ts`
+- [x] Created data store and query engine in `src/lib/registrations/store.ts`
+- [x] Created server actions in `src/lib/registrations/actions.ts` with permission checks and activity logging
+- [x] Built reusable Registration Directory component (`src/components/registrations/registration-directory.tsx`)
+- [x] Built All Registrations page (`/registrations`) with search-while-typing, multi-filters, and CSV export
+- [x] Built dedicated Pre-Registration portal (`/registrations/pre`)
+- [x] Built high-speed Spot Registration Desk (`/registrations/spot`) optimized for fast event-day operations
+- [x] Built Individual Registration page (`/registrations/individual`) with 4 structured sections and duplicate warnings
+- [x] Built Group / Team Registration page (`/registrations/group`) with squad member selection and zero team-size caps
+- [x] Built Registration Details dossier page (`/registrations/[id]`) with sections A-D and printable entry slip
+- [x] Built Duplicate Registration Detection Engine (`/registrations/duplicates`) with 4-point rule sandbox
+- [x] Built Bulk Excel Pre-Registration Engine (`/registrations/import`) with downloadable template, multi-stage validation, and error reports
+- [x] Built Registration Reports & Analytics page (`/registrations/reports`) with 6 KPIs, distributions, and XLSX/CSV/Print exports
+- [x] Captured all 11 Phase 5 visual verification screenshots in `docs/screenshots/phase-5/`
+- [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
+- [x] Verified zero Next.js production build errors (`npm run build` across 65 App Router routes)
 
 ---
 
@@ -109,6 +134,7 @@
 | `20261118000002` | `supabase/migrations/20261118000002_authentication_and_rbac.sql` | User profiles, roles, permissions, role-permissions, overrides, venue assignments, audit logs, and RLS | Applied |
 | `20261118000003` | `supabase/migrations/20261118000003_institution_management.sql` | Sequences `ins_id_seq_2026`, `brn_id_seq_2026`, tables `institutions`, `institution_branches`, triggers, and RLS | Applied |
 | `20261118000004` | `supabase/migrations/20261118000004_student_management.sql` | Tables `classes`, `students`, composite duplicate index, triggers, and RLS policies | Applied |
+| `20261118000005` | `supabase/migrations/20261118000005_registration_management.sql` | Sequences, tables `competitions`, `registrations`, `teams`, duplicate indexes, triggers, and RLS | Applied |
 
 ---
 
@@ -117,4 +143,5 @@
 - **Phase 1 Completion:** Approved by user.
 - **Phase 2 Completion:** Approved by user.
 - **Phase 3 Completion:** Approved by user.
-- **Phase 4 Completion:** Ready for user review and approval.
+- **Phase 4 Completion:** Approved by user.
+- **Phase 5 Completion:** Ready for user review and approval.

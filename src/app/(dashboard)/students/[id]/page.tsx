@@ -23,6 +23,7 @@ import {
   AlertCircle,
   Tag,
   ExternalLink,
+  Plus,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -44,6 +45,8 @@ import {
   getStudentByIdAction,
   toggleStudentStatusAction,
 } from "@/lib/students/actions";
+import { getRegistrationsAction } from "@/lib/registrations/actions";
+import { Registration } from "@/types/registration";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 
 export default function StudentProfilePage() {
@@ -54,6 +57,7 @@ export default function StudentProfilePage() {
   const idOrCode = params.id as string;
 
   const [student, setStudent] = useState<Student | null>(null);
+  const [studentRegistrations, setStudentRegistrations] = useState<Registration[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -69,6 +73,13 @@ export default function StudentProfilePage() {
       const res = await getStudentByIdAction(idOrCode);
       if (res.success && res.student) {
         setStudent(res.student);
+        // Load actual registrations linked to this student
+        const regsRes = await getRegistrationsAction({ query: res.student.student_code });
+        // Filter strictly to registrations containing this student
+        const matchedRegs = regsRes.data.filter((r) =>
+          r.students.some((s) => s.student_id === res.student!.id || s.student_code === res.student!.student_code)
+        );
+        setStudentRegistrations(matchedRegs);
       } else {
         setError(res.error || "Student record not found.");
       }
@@ -448,29 +459,113 @@ export default function StudentProfilePage() {
         </Card>
       </div>
 
-      {/* SECTION E: COMPETITION PARTICIPATION OVERVIEW (Zero Fake Numbers) */}
+      {/* SECTION E: COMPETITION PARTICIPATION OVERVIEW (Phase 5 Registration Integration) */}
       <Card className="border-border shadow-card bg-white">
         <CardHeader className="pb-3 border-b border-border">
-          <div className="flex items-center gap-2">
-            <Award className="h-4 w-4 text-primary" />
-            <div>
-              <CardTitle className="text-sm font-semibold text-ink-primary">
-                Section E: Competition Participation Overview
-              </CardTitle>
-              <CardDescription className="text-xs text-ink-secondary">
-                Festival competitions entered by this master student record.
-              </CardDescription>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Award className="h-4 w-4 text-primary" />
+              <div>
+                <CardTitle className="text-sm font-semibold text-ink-primary">
+                  Section E: Competition Participation Overview ({studentRegistrations.length} Competitions)
+                </CardTitle>
+                <CardDescription className="text-xs text-ink-secondary">
+                  Festival competitions entered by this master student record across festival event days.
+                </CardDescription>
+              </div>
             </div>
+
+            <Link href="/registrations/individual">
+              <Button size="sm" variant="outline" className="text-xs gap-1">
+                <Plus className="h-3.5 w-3.5" />
+                <span>Register for Event</span>
+              </Button>
+            </Link>
           </div>
         </CardHeader>
-        <CardContent className="p-8 text-center space-y-3">
-          <Layers className="h-8 w-8 text-ink-muted mx-auto opacity-50" />
-          <p className="text-xs font-semibold text-ink-primary">
-            No competition registrations available yet.
-          </p>
-          <p className="text-[11px] text-ink-muted max-w-md mx-auto leading-relaxed">
-            In strict adherence to development boundaries, individual and team registrations will be linked when <strong>Phase 5 (Registration Engine)</strong> is implemented. No dummy registrations are created.
-          </p>
+        <CardContent className="p-0">
+          {studentRegistrations.length === 0 ? (
+            <div className="p-8 text-center space-y-2">
+              <Layers className="h-8 w-8 text-ink-muted mx-auto opacity-50" />
+              <p className="text-xs font-semibold text-ink-primary">
+                No competition registrations found for this student.
+              </p>
+              <p className="text-[11px] text-ink-muted max-w-md mx-auto">
+                Use the Register button to enroll this student into solo or squad competitions.
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-[#FAFBF9]">
+                  <TableHead className="w-[140px] text-xs font-semibold text-ink-primary">
+                    Registration ID
+                  </TableHead>
+                  <TableHead className="text-xs font-semibold text-ink-primary">
+                    Competition
+                  </TableHead>
+                  <TableHead className="w-[100px] text-xs font-semibold text-ink-primary">
+                    Event Day
+                  </TableHead>
+                  <TableHead className="w-[120px] text-xs font-semibold text-ink-primary">
+                    Format
+                  </TableHead>
+                  <TableHead className="w-[100px] text-xs font-semibold text-ink-primary">
+                    Status
+                  </TableHead>
+                  <TableHead className="w-[80px] text-xs font-semibold text-ink-primary text-right">
+                    Action
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {studentRegistrations.map((reg) => (
+                  <TableRow key={reg.id} className="text-xs hover:bg-slate-50/80">
+                    <TableCell className="font-mono font-semibold text-primary">
+                      <Link href={`/registrations/${reg.id}`} className="hover:underline">
+                        {reg.registration_code}
+                      </Link>
+                    </TableCell>
+                    <TableCell>
+                      <span className="font-semibold text-ink-primary block">
+                        {reg.competition_name_english}
+                      </span>
+                      <span className="text-[11px] text-ink-muted">
+                        {reg.competition_name_telugu} ({reg.competition_code})
+                      </span>
+                    </TableCell>
+                    <TableCell className="font-medium text-slate-700">
+                      Day {reg.event_day}
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant="outline" className="text-[10px]">
+                        {reg.participation_type === "GROUP" ? "Team Squad" : "Solo / Individual"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>
+                      {reg.registration_status === "CONFIRMED" ? (
+                        <Badge variant="outline" className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px]">
+                          Confirmed
+                        </Badge>
+                      ) : (
+                        <Badge variant="outline" className="bg-rose-50 text-rose-800 border-rose-200 text-[10px]">
+                          Cancelled
+                        </Badge>
+                      )}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Link
+                        href={`/registrations/${reg.id}`}
+                        className="text-xs font-semibold text-primary hover:underline"
+                      >
+                        Details →
+                      </Link>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </CardContent>
       </Card>
 
