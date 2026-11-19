@@ -1,23 +1,43 @@
 import React from "react";
-import { UserCheck } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { AttendanceDashboard } from "@/components/attendance/attendance-dashboard";
+import { getAttendanceStatsAction, getAttendanceHistoryAction } from "@/lib/attendance/actions";
+import { INITIAL_COMPETITIONS_CATALOG } from "@/lib/competitions/store";
+import { getSchedules } from "@/lib/schedules/store";
 
-export default function AttendancePage() {
+export const metadata = {
+  title: "Attendance Management | Bharatiya Samskruti Utsav 2026",
+  description: "Track on-ground roll call and presence for students, teams, and faculty coordinators.",
+};
+
+export default async function AttendancePage() {
+  const stats = await getAttendanceStatsAction();
+  const history = await getAttendanceHistoryAction({ limit: 6 });
+  const schedulesResult = getSchedules({ limit: 100 });
+
+  const allCompetitions = INITIAL_COMPETITIONS_CATALOG.map((c) => ({
+    id: c.id,
+    competition_code: c.competition_code,
+    name_english: c.name_english,
+    event_day: c.event_day,
+  }));
+
+  const allSchedules = (schedulesResult.schedules || []).map((s) => ({
+    id: s.id,
+    schedule_code: s.schedule_code,
+    competition_code: s.competition_code,
+    venue_name: s.venue_name,
+    event_day: s.event_day,
+    start_time: s.start_time,
+  }));
+
   return (
-    <PlaceholderPage
-      title="Attendance Management"
-      description="Track on-ground attendance for registered students, teams, and teacher coordinators."
-      phaseNumber={11}
-      phaseName="Attendance Management"
-      icon={UserCheck}
-      subfeatures={[
-        "Individual Student Roll Call",
-        "Group Squad Check-In",
-        "Teacher Coordinator Presence",
-        "Present / Absent / Not Marked Statuses",
-        "Filter by Competition & Venue",
-        "Zero Exposure on Public Display",
-      ]}
-    />
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
+      <AttendanceDashboard
+        initialStats={stats}
+        initialHistory={history}
+        allCompetitions={allCompetitions}
+        allSchedules={allSchedules}
+      />
+    </div>
   );
 }

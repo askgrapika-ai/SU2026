@@ -115,9 +115,12 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     href: "/attendance",
     icon: UserCheck,
     subItems: [
+      { title: "Attendance Dashboard", href: "/attendance" },
       { title: "Student Attendance", href: "/attendance/students" },
       { title: "Team Attendance", href: "/attendance/teams" },
       { title: "Teacher Attendance", href: "/attendance/teachers" },
+      { title: "Attendance History", href: "/attendance/history" },
+      { title: "Attendance Reports", href: "/attendance/reports" },
     ],
   },
   {

@@ -337,3 +337,26 @@ src/app/
    - Each scheduled session maintains its own discrete cutoff time. Unallocated registrations prompt administrators to assign a session slot.
 7. **Unscheduled Competitions Protection:**
    - Unscheduled contests display `SCHEDULE NOT AVAILABLE` and block registration by default. Administrators can explicitly enable unscheduled registrations with the label `NO AUTOMATIC CUTOFF`.
+
+---
+
+## 12. Phase 10 Architecture: Attendance Management System
+
+### Module Architecture & Principles
+1. **Zero Public Exposure Policy:**
+   - Roll call, participant presence, and absence marks are strictly reserved for administrative, stage operations, and certificate verification purposes.
+   - Attendance data is excluded from public displays, spectator screens, and the central LED wall.
+2. **Tri-Category Attendance Engine:**
+   - **Individual Students (`/attendance/students`):** Tracks presence with statuses `NOT_MARKED`, `PRESENT`, and `ABSENT`. One-click actions with automatic check-in timestamping and sticky bulk selection bar.
+   - **Group Troupes (`/attendance/teams`):** Two-tier architecture: high-level summary status (`FULLY PRESENT`, `PARTIALLY PRESENT`, `FULLY ABSENT`, `NOT MARKED`) and individual squad member roll call. Dynamic status recalculation ensures summary accuracy in real time.
+   - **Faculty Duties (`/attendance/teachers`):** Maps to Phase 6 Faculty Master and Phase 8 Schedule Assignments, tracking active presence across 8 defined festival duty roles.
+3. **Correction Reason Modal & Audit Trail:**
+   - Any modification to an already-recorded attendance status prompts the coordinator to provide a justification reason (`Late arrival`, `Biometric verification`, `Withdrawal`, or custom notes).
+   - Modifications are immutably appended to `attendance_audit_history` and logged to `INITIAL_ACTIVITY_LOGS`.
+4. **8 Analytical Reporting Dimensions (`/attendance/reports`):**
+   - Student-wise, Team-wise, Faculty-wise, Competition-wise, Institution-wise, Day-wise, Venue-wise, and Age Category-wise summaries.
+   - Real-time calculations with visual turnout rate progress bars, instant CSV download, and print-ready stylesheets (`@media print`).
+5. **Interactive Dashboard & Guided Roll Call (`/attendance`):**
+   - 8 dynamic KPI metrics calculated without dummy figures.
+   - 4-step wizard: Day &rarr; Competition &rarr; Session/Venue &rarr; Launch Roll Call.
+   - Live roll-call activity stream displaying recent status transitions.

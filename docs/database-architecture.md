@@ -108,4 +108,13 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Backend Enforcement Trigger: `trg_verify_registration_cutoff` on `registrations` executing `verify_registration_cutoff_gate()` to reject any registration inserted after the effective cutoff timestamp or when manually closed at the transactional level.
   - Automated timestamp trigger: `trg_registration_cutoffs_updated_at`.
   - Row Level Security (RLS) policies allowing public reads and restricting cutoff overrides to authorized administrative users.
-- Subsequent modules in Phases 10 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 10 Attendance Management Migration:** `20261118000010_attendance_management.sql` creates:
+  - Tables:
+    - `student_attendance`: Individual student attendance records linking `registration_id`, `student_id`, `competition_id`, `schedule_id`, `venue_id`, `event_day`, `status` (`NOT_MARKED`, `PRESENT`, `ABSENT`), `check_in_time`, `marked_by`, `updated_by`, and timestamps. Unique on `(registration_id, student_id, schedule_id)`.
+    - `team_attendance`: Troupe-level attendance linking `registration_id`, `team_id`, `competition_id`, `schedule_id`, `venue_id`, `event_day`, `summary_status` (`NOT_MARKED`, `PRESENT`, `ABSENT`, `PARTIALLY_PRESENT`), `total_members`, `present_members`, `absent_members`. Unique on `(team_id, schedule_id)`.
+    - `team_member_attendance`: Individual squad member attendance linking `team_attendance_id`, `student_id`, `status` (`NOT_MARKED`, `PRESENT`, `ABSENT`), `check_in_time`. Unique on `(team_attendance_id, student_id)`.
+    - `teacher_attendance`: Faculty duty attendance linking `teacher_id`, `competition_id`, `schedule_id`, `venue_id`, `event_day`, `duty_role`, `status` (`NOT_MARKED`, `PRESENT`, `ABSENT`), `check_in_time`. Unique on `(teacher_id, schedule_id)`.
+    - `attendance_audit_history`: Immutable audit trail tracking participant ID, participant name, previous status, new status, audit reason, coordinator attribution, and timestamp.
+  - Automated timestamp triggers: `trg_student_attendance_updated_at`, `trg_team_attendance_updated_at`, `trg_team_member_attendance_updated_at`, `trg_teacher_attendance_updated_at`.
+  - Row Level Security (RLS) policies allowing authenticated organizational reads and authorized roll-call writes.
+- Subsequent modules in Phases 11 through 14 will apply versioned migrations without altering previously finalized structures.

@@ -277,3 +277,26 @@
 | `20261118000007` | `supabase/migrations/20261118000007_competition_and_venue_management.sql` | Sequences `venue_id_seq_2026`, `competition_id_seq_2026`, tables `venues` (zero preload), `competitions`, `competition_categories`, triggers, and RLS | Applied |
 | `20261118000008` | `supabase/migrations/20261118000008_event_days_and_venue_scheduling.sql` | Sequence `schedule_seq_2026`, tables `event_days_config`, `competition_schedules`, `schedule_registrations`, `schedule_teacher_assignments`, collision trigger, and RLS | Applied |
 | `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |
+| `20261118000010` | `supabase/migrations/20261118000010_attendance_management.sql` | Tables `student_attendance`, `team_attendance`, `team_member_attendance`, `teacher_attendance`, `attendance_audit_history`, triggers, and RLS | Applied |
+
+---
+
+## Phase 10 Deliverables: Attendance Management System (Completed & Verified)
+
+1. **Tri-Category Attendance Desks:**
+   - **Student Attendance (`/attendance/students`):** Supports `NOT_MARKED`, `PRESENT`, and `ABSENT` with 1-click marking, check-in timestamps, sticky bulk selection, and correction reason modals.
+   - **Team Troupe Attendance (`/attendance/teams`):** Two-tier architecture: high-level summary (`FULLY PRESENT`, `PARTIALLY PRESENT`, `FULLY ABSENT`, `NOT MARKED`) and individual squad member roll call with automatic summary status recalculation.
+   - **Faculty Duty Attendance (`/attendance/teachers`):** Maps to Phase 6 Faculty Master and Phase 8 Schedule Assignments, tracking active presence across 8 defined festival duty roles.
+2. **Dedicated Attendance Dashboard (`/attendance`):**
+   - 8 dynamic KPI metrics calculated without dummy figures.
+   - 4-step wizard: Day &rarr; Competition &rarr; Session/Venue &rarr; Launch Roll Call.
+   - Live roll-call activity stream displaying recent status transitions.
+3. **Attendance History & Audit Ledger (`/attendance/history`):**
+   - Immutable chronological log tracking previous status, new status, justification reason, staff attribution, and timestamps.
+4. **Multi-Dimensional Reports & Exporter (`/attendance/reports`):**
+   - 8 analytical dimensions (Student, Team, Teacher, Competition, Institution, Day, Venue, Category).
+   - One-click CSV export and print preview with print-optimized stylesheets (`@media print`).
+5. **Privacy Shield:**
+   - Roll call data is strictly internal and excluded from public screens and the central LED wall.
+6. **Visual Evidence:**
+   - All 10 Phase 10 screenshots captured in `docs/screenshots/phase-10/`.
