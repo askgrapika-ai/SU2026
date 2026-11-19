@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 11 Completed & Verified (Awaiting User Sign-off for Phase 12)  
-**Overall Completion:** 78.6% (11 of 14 Phases Completed)  
+**Current Status:** Phase 12 Completed & Verified (Awaiting User Sign-off for Phase 13)  
+**Overall Completion:** 85.7% (12 of 14 Phases Completed)  
 
 ---
 
@@ -20,8 +20,8 @@
 | **Phase 08** | Event Days & Multi-Venue Scheduling | 🟢 Completed | Approved |
 | **Phase 09** | Registration Closing Automation (T-10m) | 🟢 Completed | Approved |
 | **Phase 10** | Attendance Management System | 🟢 Completed | Approved |
-| **Phase 11** | Reports & Analytics Management | 🟢 Completed | Ready for User Review |
-| **Phase 12** | Live Competition Management & Stage Operations | ⚪ Queued | Awaiting Phase 11 Approval |
+| **Phase 11** | Reports & Analytics Management | 🟢 Completed | Approved |
+| **Phase 12** | Live Competition Management & Stage Operations | 🟢 Completed | Ready for User Review |
 | **Phase 13** | Live Information Display & Screen Broadcasting | ⚪ Not Started | Awaiting Phase 12 Approval |
 | **Phase 14** | End-to-End System Audit & Deployment | ⚪ Not Started | Awaiting Phase 13 Approval |
 
@@ -279,6 +279,7 @@
 | `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |
 | `20261118000010` | `supabase/migrations/20261118000010_attendance_management.sql` | Tables `student_attendance`, `team_attendance`, `team_member_attendance`, `teacher_attendance`, `attendance_audit_history`, triggers, and RLS | Applied |
 | `20261118000011` | `supabase/migrations/20261118000011_reports_and_analytics.sql` | Analytical views `v_analytics_overview`, `v_institution_analytics`, `v_competition_analytics`, `v_day_wise_analytics`, composite analytical indexes | Applied |
+| `20261118000012` | `supabase/migrations/20261118000012_live_competition_management.sql` | Tables `session_executions`, `competition_pause_intervals`, `competition_status_history`, triggers, and RLS | Applied |
 
 ---
 
@@ -319,3 +320,31 @@
    - Direct download of Excel (`.xlsx`) workbooks and CSV spreadsheets across 11 key data collections.
 6. **Visual Evidence:**
    - All 15 Phase 11 screenshots captured in `docs/screenshots/phase-11/`.
+
+---
+
+## Phase 12 Deliverables: Live Competition Management System (Completed & Ready for Review)
+
+1. **Authoritative Execution State Machine:**
+   - Manages 10 distinct physical stage statuses: `NOT_SCHEDULED`, `SCHEDULED`, `REGISTRATION_OPEN`, `CLOSING_SOON`, `REGISTRATION_CLOSED`, `STARTING_SOON`, `LIVE`, `PAUSED`, `COMPLETED`, `CANCELLED`.
+   - Strict separation from Phase 9 cutoff status: a competition does not auto-start upon cutoff or scheduled start time without explicit stage manager initiation.
+   - Comprehensive transition matrix (`VALID_TRANSITIONS`) blocking invalid or contradictory state changes.
+2. **Net Active Performance Duration Engine:**
+   - Formula: $\text{Net Active Duration} = (\text{Now} - \text{Actual Start}) - \text{Total Paused Seconds}$
+   - Freezes timer on pause, records `PauseInterval` records, and updates cumulative pause seconds on resume.
+   - Automatic schedule overrun warning indicator when active elapsed time surpasses allocated slot length.
+3. **Dedicated Live Command Interfaces:**
+   - **Live Competition Dashboard (`/live`):** 10 KPI summary metric cards, auto-ticking timer interval, tabbed stage views (Live, Paused, Upcoming, Completed, Cancelled, All), and instant action confirmation dialogs.
+   - **Stage Manager Control Desk (`/live/control`):** Comprehensive stage operations desk with mandatory reasons for pause, cancellation, and admin corrections.
+   - **Venue-wise Live Status (`/live/venues`):** Stage occupancy monitor mapping current and next performance sessions across custom venues.
+   - **Upcoming Timetable (`/live/upcoming`):** Chronological queue of upcoming sessions with countdown to start and cutoff indicators.
+   - **Completed Competitions Archive (`/live/completed`):** Post-event stage ledger displaying actual start, actual end, net active performance time, and paused duration.
+   - **Cancelled Competitions Archive (`/live/cancelled`):** Registry of cancelled competitions with mandatory cancellation reason and stage manager attribution.
+   - **Multi-Session Overview (`/live/sessions`):** Multi-heat isolation ensuring independent status tracking for multi-session competitions.
+   - **Competition Status History Ledger (`/live/history`):** Immutable audit ledger capturing every action type, actor, status transition, timestamp, and notes, with CSV export.
+   - **Registration Cutoffs Integration (`/live/registration-status`):** Seamless link to Phase 9 cutoff control desk.
+4. **RBAC & Security Governance:**
+   - Actions restricted to authorized roles (`super_admin`, `admin`, and `venue_coordinator` for assigned stages).
+   - Zero public display exposure (reserved for Phase 13).
+5. **Visual Evidence:**
+   - All 13 Phase 12 screenshots captured in `docs/screenshots/phase-12/`.

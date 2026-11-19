@@ -1,16 +1,24 @@
 import React from "react";
-import { Radio } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { getSessionExecutions } from "@/lib/live/store";
+import { getVenues } from "@/lib/competitions/store";
+import { CompetitionControlView } from "@/components/live/competition-control-view";
 
-export default function LiveControlPage() {
+export const metadata = {
+  title: "Competition Status Control | Bharatiya Samskruti Utsav 2026",
+  description:
+    "Authorized Stage Manager control desk to trigger execution state transitions across festival sessions.",
+};
+
+export default async function CompetitionControlPage() {
+  const { sessions } = getSessionExecutions();
+  const { venues } = getVenues({ limit: 100 });
+
   return (
-    <PlaceholderPage
-      title="Live Competition Control"
-      description="Stage manager control board to transition competitions across 10 lifecycle states."
-      phaseNumber={9}
-      phaseName="Live Competition Control"
-      icon={Radio}
-      subfeatures={["Start Competition", "Pause / Resume Session", "Mark Completed", "Emergency Cancel"]}
-    />
+    <div className="container mx-auto py-6 px-4 max-w-7xl">
+      <CompetitionControlView
+        initialSessions={sessions}
+        venues={venues.map((v) => ({ id: v.id, venue_name: v.venue_name }))}
+      />
+    </div>
   );
 }

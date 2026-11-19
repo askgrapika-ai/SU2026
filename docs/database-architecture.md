@@ -130,4 +130,18 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
     - `idx_student_attendance_comp_status` on `student_attendance(competition_code, status)`
     - `idx_student_attendance_day_status` on `student_attendance(event_day, status)`
   - Row Level Security (RLS) policies granting authenticated members and administrators read access to analytical views and reporting datasets.
-- Subsequent modules in Phases 12 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 12 Live Competition Management Migration:** `20261118000012_live_competition_management.sql` creates:
+  - Tables:
+    - `session_executions`: Central source of truth for physical stage execution status, linking `schedule_id`, `competition_id`, `venue_id`, `event_day`, `status` (10-state lifecycle: `NOT_SCHEDULED`, `SCHEDULED`, `REGISTRATION_OPEN`, `CLOSING_SOON`, `REGISTRATION_CLOSED`, `STARTING_SOON`, `LIVE`, `PAUSED`, `COMPLETED`, `CANCELLED`), `actual_start_time`, `actual_end_time`, `total_paused_seconds`, `current_pause_started_at`, `stage_manager_notes`, `cancellation_reason`, `reschedule_reason`, `started_by`, `completed_by`, `cancelled_by`.
+    - `competition_pause_intervals`: Tracks every pause/resume interval for accurate net performance duration calculation, linking `session_execution_id`, `pause_started_at`, `pause_ended_at`, `pause_reason`, `resumed_by`.
+    - `competition_status_history`: Immutable chronological audit trail recording every state transition, action type (`START`, `PAUSE`, `RESUME`, `COMPLETE`, `CANCEL`, `RESCHEDULE`, `ADMIN_CORRECTION`), previous/new status, actor attribution, notes, and timestamp.
+  - Automated timestamp trigger: `trg_session_executions_updated_at`.
+  - Composite Indexes:
+    - `idx_session_exec_status` on `session_executions(status)`
+    - `idx_session_exec_venue_day` on `session_executions(venue_id, event_day)`
+    - `idx_session_exec_comp` on `session_executions(competition_id)`
+    - `idx_comp_pause_session` on `competition_pause_intervals(session_execution_id)`
+    - `idx_comp_status_hist_schedule` on `competition_status_history(schedule_id)`
+    - `idx_comp_status_hist_created` on `competition_status_history(created_at DESC)`
+  - Row Level Security (RLS) policies allowing public/authenticated reads and restricting status transitions to authorized stage managers (`LiveManagement.manage`).
+- Subsequent modules in Phases 13 and 14 will apply versioned migrations without altering previously finalized structures.

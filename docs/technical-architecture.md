@@ -387,3 +387,45 @@ Phase 11 provides a unified reporting and intelligence center synthesizing data 
 10. **Attendance Analytics (`/reports/attendance`):** Cross-dimensional attendance analysis with strict turnout calculations.
 11. **Venue & Schedule Analytics (`/reports/venues`):** Room capacities, session scheduling density, cutoff automation.
 12. **Export Center (`/reports/export`):** Central command station for downloading filtered datasets in Excel and CSV formats.
+
+---
+
+## 14. Phase 12: Live Competition Management System Architecture
+
+### 14.1 Design Principles & State Machine Philosophy
+1. **Strict Separation of Concerns:**
+   - Registration status (Phase 9: `OPEN`, `CLOSING_SOON`, `CLOSED`, etc.) and physical competition execution status (Phase 12: `SCHEDULED`, `LIVE`, `PAUSED`, `COMPLETED`, `CANCELLED`) operate as independent lifecycle machines.
+   - A competition can be `LIVE` while registration is `CLOSED` (standard case), or `STARTING_SOON` while registration is `CLOSED`.
+2. **Explicit Administrative Control (No Auto-Start):**
+   - Even when scheduled start time arrives or registration closes, a competition never automatically transitions to `LIVE`. Transition to `LIVE` strictly requires explicit manual confirmation by an authorized Stage Manager or Administrator.
+3. **Formal State Machine & Transition Rules:**
+   - Supported statuses: `NOT_SCHEDULED`, `SCHEDULED`, `REGISTRATION_OPEN`, `CLOSING_SOON`, `REGISTRATION_CLOSED`, `STARTING_SOON`, `LIVE`, `PAUSED`, `COMPLETED`, `CANCELLED`.
+   - Valid transitions:
+     - `SCHEDULED` / `REGISTRATION_CLOSED` / `STARTING_SOON` &rarr; `LIVE` (via Start)
+     - `LIVE` &rarr; `PAUSED` (via Pause, mandatory reason)
+     - `PAUSED` &rarr; `LIVE` (via Resume)
+     - `LIVE` / `PAUSED` &rarr; `COMPLETED` (via Complete)
+     - `SCHEDULED` / `STARTING_SOON` / `LIVE` / `PAUSED` &rarr; `CANCELLED` (via Cancel, mandatory reason)
+     - `SCHEDULED` / `STARTING_SOON` &rarr; Rescheduled (via Reschedule)
+     - Any non-terminal status &rarr; Corrected (Super Admin only)
+4. **Net Active Performance Duration Calculation:**
+   $$\text{Net Active Duration} = (\text{Now} - \text{Actual Start}) - \text{Total Paused Seconds}$$
+   When a competition is paused, the timer freezes and a `PauseInterval` is opened. When resumed, elapsed pause time is added to `total_paused_seconds` and the interval is closed.
+5. **Multi-Session Isolation:**
+   - Multi-slot competitions (e.g., Heat 1 Morning, Heat 2 Afternoon) maintain completely independent execution records per `schedule_id`.
+
+### 14.2 Live Sub-Modules & Routes
+1. **Live Competition Command Center (`/live`):** 10 KPI metric cards, auto-ticking timer, tabbed sub-panels (Live, Paused, Upcoming, Completed, Cancelled, All), and stage action confirmation dialogues.
+2. **Stage Manager Control Desk (`/live/control`):** Operational control panel for launching, pausing, resuming, completing, and cancelling sessions with validation and confirmation dialogs.
+3. **Venue-wise Live Status (`/live/venues`):** Stage occupancy monitor showing currently running performance, upcoming session, and stage manager assignment per custom venue.
+4. **Upcoming Competitions Timetable (`/live/upcoming`):** Chronological queue of upcoming sessions with countdown to start and registration cutoff status badges.
+5. **Completed Competitions Archive (`/live/completed`):** Post-event stage ledger displaying actual start, actual end, net active performance time, and paused duration.
+6. **Cancelled Competitions Archive (`/live/cancelled`):** Registry of cancelled competitions with mandatory cancellation reason and stage manager attribution.
+7. **Multi-Session Overview (`/live/sessions`):** Dedicated view grouping competitions with multiple heats/sessions to verify independent execution tracking.
+8. **Competition Status History Ledger (`/live/history`):** Immutable audit ledger capturing every action type, actor, status transition, timestamp, and notes, with CSV export.
+9. **Registration Cutoffs Integration (`/live/registration-status`):** Seamless link to Phase 9 automatic cutoff control desk without duplication.
+
+### 14.3 RBAC & Stage Security
+- Only `super_admin`, `admin`, and `venue_coordinator` (for their assigned venue) possess permission to execute live stage actions.
+- Read access is available to all authenticated organization members.
+- Public display interfaces are strictly excluded from Phase 12 (scheduled for Phase 13).

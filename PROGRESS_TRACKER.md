@@ -2,8 +2,8 @@
 
 **Event:** భారతీయ సంస్కృతి ఉత్సవ్ - 2026 (Bharatiya Samskruti Utsav - 2026)  
 **Location:** `E:\anti gravity\SU2026`  
-**Current Phase:** Phase 11 Completed & Verified (Awaiting User Sign-off for Phase 12)  
-**Overall Completion:** 78.6% (11 of 14 Phases Completed)  
+**Current Phase:** Phase 12 Completed & Verified (Awaiting User Sign-off for Phase 13)  
+**Overall Completion:** 85.7% (12 of 14 Phases Completed)  
 
 ---
 
@@ -21,8 +21,8 @@
 | **Phase 08** | Event Days & Multi-Venue Scheduling (3 Days, Conflict Prevention, Timetables) | 🟢 Completed | Yes | Approved |
 | **Phase 09** | Registration Closing Automation (T-10m Cutoff, Countdown, Server Deadlines) | 🟢 Completed | Yes | Approved |
 | **Phase 10** | Attendance Management System (Students, Teams, Teachers, History, Reports) | 🟢 Completed | Yes | Approved |
-| **Phase 11** | Reports & Analytics Management (11 Distinct Reports, Dynamic Visualizations, Export Center) | 🟢 Completed | Yes | Ready for Review |
-| **Phase 12** | Live Competition Management & Stage Operations (Live Scoring, Round Control) | ⚪ Queued | Yes | Pending |
+| **Phase 11** | Reports & Analytics Management (11 Distinct Reports, Dynamic Visualizations, Export Center) | 🟢 Completed | Yes | Approved |
+| **Phase 12** | Live Competition Management & Stage Operations (Live Scoring, Round Control, Execution State Machine) | 🟢 Completed | Yes | Ready for Review |
 | **Phase 13** | Live Information Display & Screen Broadcasting (LED Wall, Public Feeds) | ⚪ Not Started | Yes | Pending |
 | **Phase 14** | Final Testing, Security Hardening & Production Deployment | ⚪ Not Started | Yes | Pending |
 
@@ -275,6 +275,34 @@
 
 ---
 
+## Phase 12 Deliverables & Verification Checklist (Completed & Ready for Review)
+
+- [x] Created database migration: `supabase/migrations/20261118000012_live_competition_management.sql`
+- [x] Created tables: `session_executions`, `competition_pause_intervals`, `competition_status_history` with foreign keys, composite indexes, and RLS
+- [x] Defined TypeScript types and interfaces in `src/types/live.ts` covering 10 execution statuses, actions, intervals, and filters
+- [x] Implemented authoritative State Machine & Execution Engine in `src/lib/live/store.ts` with `VALID_TRANSITIONS` matrix
+- [x] Implemented Stage Manager Server Actions in `src/lib/live/actions.ts` enforcing Phase 2 RBAC (`LiveManagement.manage`) and Venue Coordinator venue restrictions
+- [x] Supported all 10 standard competition execution statuses: `NOT_SCHEDULED`, `SCHEDULED`, `REGISTRATION_OPEN`, `CLOSING_SOON`, `REGISTRATION_CLOSED`, `STARTING_SOON`, `LIVE`, `PAUSED`, `COMPLETED`, `CANCELLED`
+- [x] Strictly separated Registration Cutoff status (Phase 9) from Competition Execution status (Phase 12) (contests never auto-start)
+- [x] Implemented net active performance duration formula subtracting accumulated paused intervals: $(\text{Now} - \text{Actual Start}) - \text{Total Paused Seconds}$
+- [x] Implemented automatic schedule overrun indicator when elapsed active time exceeds scheduled slot duration
+- [x] Built Live Competition Command Center (`/live`) with 10 KPI summary cards, auto-ticking timer, tabbed sub-panels, and control modals
+- [x] Built Stage Manager Control Desk (`/live/control`) with action confirmation modals for Start, Pause (mandatory reason), Resume, Complete, Cancel (mandatory reason), Reschedule, and Admin Correction
+- [x] Built Venue-wise Live Status (`/live/venues`) tracking real-time occupancy and current vs upcoming sessions across custom stages
+- [x] Built Upcoming Competitions timetable (`/live/upcoming`) with countdown to scheduled start and cutoff indicators
+- [x] Built Completed Competitions archive (`/live/completed`) with finalized start/end times and net active execution durations
+- [x] Built Cancelled Competitions archive (`/live/cancelled`) with documented cancellation reasons and stage manager attribution
+- [x] Built Multi-Session Overview (`/live/sessions`) ensuring independent execution tracking per session slot
+- [x] Built Immutable Competition Status History audit ledger (`/live/history`) with multi-filter search and CSV export
+- [x] Reused Registration Cutoff Dashboard (`/live/registration-status`) from Phase 9 without duplicate code
+- [x] Updated sidebar navigation with 9 Live Management sub-routes
+- [x] Built reusable textarea component (`src/components/ui/textarea.tsx`) matching Shadcn design tokens
+- [x] Captured all 13 Phase 12 visual verification screenshots in `docs/screenshots/phase-12/`
+- [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
+- [x] Verified zero Next.js production build errors (`npm run build` across 92 App Router routes)
+
+---
+
 ## Database Migration Log
 
 | Version | Migration Script | Description | Status |
@@ -290,6 +318,7 @@
 | `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |
 | `20261118000010` | `supabase/migrations/20261118000010_attendance_management.sql` | Tables `student_attendance`, `team_attendance`, `team_member_attendance`, `teacher_attendance`, `attendance_audit_history`, triggers, and RLS | Applied |
 | `20261118000011` | `supabase/migrations/20261118000011_reports_and_analytics.sql` | Analytical views `v_analytics_overview`, `v_institution_analytics`, `v_competition_analytics`, `v_day_wise_analytics`, composite analytical indexes | Applied |
+| `20261118000012` | `supabase/migrations/20261118000012_live_competition_management.sql` | Tables `session_executions`, `competition_pause_intervals`, `competition_status_history`, triggers, and RLS | Applied |
 
 ---
 
@@ -305,4 +334,5 @@
 - **Phase 8 Completion:** Approved by user.
 - **Phase 9 Completion:** Approved by user.
 - **Phase 10 Completion:** Approved by user.
-- **Phase 11 Completion:** Ready for user review and approval.
+- **Phase 11 Completion:** Approved by user.
+- **Phase 12 Completion:** Completed & Ready for user review and approval.

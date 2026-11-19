@@ -1,22 +1,26 @@
 import React from "react";
-import { Radio } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { getSessionExecutions, getLiveDashboardSummary } from "@/lib/live/store";
+import { getVenues } from "@/lib/competitions/store";
+import { LiveDashboardView } from "@/components/live/live-dashboard-view";
 
-export default function LiveManagementPage() {
+export const metadata = {
+  title: "Live Competition Dashboard | Bharatiya Samskruti Utsav 2026",
+  description:
+    "Real-time competition orchestration, 10 execution lifecycle states, and venue status command center.",
+};
+
+export default async function LiveDashboardPage() {
+  const { sessions } = getSessionExecutions();
+  const summary = getLiveDashboardSummary();
+  const { venues } = getVenues({ limit: 100 });
+
   return (
-    <PlaceholderPage
-      title="Live Operations Management"
-      description="Real-time competition orchestration, registration cutoffs, live announcements, and LED display controls."
-      phaseNumber={9}
-      phaseName="Live Competition Control & State Machine"
-      icon={Radio}
-      subfeatures={[
-        "Live Competition Control (Start, Pause, Resume, Complete)",
-        "T-10m Registration Cutoff Automation & Admin Overrides",
-        "Live Public Announcement Broadcast",
-        "LED Display Screen Sync (Supabase Realtime)",
-        "Zero Public PII Leak Guarantee",
-      ]}
-    />
+    <div className="container mx-auto py-6 px-4 max-w-7xl">
+      <LiveDashboardView
+        initialSessions={sessions}
+        initialSummary={summary}
+        venues={venues.map((v) => ({ id: v.id, venue_name: v.venue_name }))}
+      />
+    </div>
   );
 }
