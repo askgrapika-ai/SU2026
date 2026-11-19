@@ -157,59 +157,8 @@ export function initializeSessionExecutions() {
     let totalPaused = 0;
     const sessionPauses: PauseInterval[] = [];
 
-    if (index === 0) {
-      // LIVE
-      initStatus = "LIVE";
-      actualStart = new Date(baseTime - 45 * 60 * 1000).toISOString();
-    } else if (index === 1) {
-      // PAUSED
-      initStatus = "PAUSED";
-      actualStart = new Date(baseTime - 50 * 60 * 1000).toISOString();
-      pauseStartedAt = new Date(baseTime - 12 * 60 * 1000).toISOString();
-      pauseReason = "Audio monitor feedback adjustment & mic replacement on Main Stage";
-      pausedBy = "Stage Coordinator (K. V. Subrahmanyam)";
-      totalPaused = 12 * 60; // 12 mins
-
-      const pInt: PauseInterval = {
-        id: `PAUSE-${sch.schedule_code}-1`,
-        session_execution_id: `EXEC-${sch.id}`,
-        schedule_id: sch.id,
-        competition_id: sch.competition_id,
-        paused_at: pauseStartedAt,
-        paused_by: "user-subrahmanyam",
-        paused_by_name: pausedBy,
-        reason: pauseReason,
-        duration_seconds: 12 * 60,
-        created_at: pauseStartedAt,
-      };
-      sessionPauses.push(pInt);
-      pauseIntervals.push(pInt);
-    } else if (index === 2) {
-      // STARTING SOON
-      initStatus = "STARTING_SOON";
-    } else if (index === 3) {
-      // REGISTRATION CLOSED
-      initStatus = "REGISTRATION_CLOSED";
-    } else if (index === 4) {
-      // COMPLETED
-      initStatus = "COMPLETED";
-      actualStart = new Date(baseTime - 180 * 60 * 1000).toISOString();
-      actualComplete = new Date(baseTime - 60 * 60 * 1000).toISOString();
-    } else if (index === 5) {
-      // CANCELLED
-      initStatus = "CANCELLED";
-      cancelledAt = new Date(baseTime - 120 * 60 * 1000).toISOString();
-      cancelReason = "Merged into afternoon grand slot due to judge travel delay";
-      cancelledBy = "Admin (V. R. Sharma)";
-    } else if (index === 6) {
-      // REGISTRATION OPEN
-      initStatus = "REGISTRATION_OPEN";
-    } else if (index === 7) {
-      // CLOSING SOON
-      initStatus = "CLOSING_SOON";
-    } else {
-      initStatus = "SCHEDULED";
-    }
+    // All sessions start in fresh SCHEDULED state for event execution
+    initStatus = "SCHEDULED";
 
     return {
       id: `EXEC-${sch.id}`,
