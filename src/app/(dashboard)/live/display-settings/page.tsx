@@ -1,16 +1,23 @@
 import React from "react";
-import { Radio } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { Metadata } from "next";
+import { getDisplaySettings, getAnnouncements } from "@/lib/display/store";
+import { AdminDisplayControlView } from "@/components/display/admin-display-control-view";
 
-export default function DisplaySettingsPage() {
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Live Display Control Desk | Live Management",
+  description: "Configure screen rotation, active event day, live sections, and instant broadcast announcements.",
+};
+
+export default async function LiveDisplaySettingsPage() {
+  const settings = getDisplaySettings();
+  const announcements = getAnnouncements();
+
   return (
-    <PlaceholderPage
-      title="LED Display Configuration"
-      description="Configure public display layouts, venue filters, and privacy shields."
-      phaseNumber={10}
-      phaseName="Central LED Live Display & Privacy Shield"
-      icon={Radio}
-      subfeatures={["Screen Layout Selector", "Ticker Speed & Theme", "Privacy Filter Verification"]}
+    <AdminDisplayControlView
+      initialSettings={settings}
+      initialAnnouncements={announcements}
     />
   );
 }

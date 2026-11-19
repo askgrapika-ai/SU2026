@@ -1,16 +1,23 @@
 import React from "react";
-import { Settings } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { Metadata } from "next";
+import { getDisplaySettings, getAnnouncements } from "@/lib/display/store";
+import { AdminDisplayControlView } from "@/components/display/admin-display-control-view";
 
-export default function DisplayConfigSettingsPage() {
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = {
+  title: "Live Display Settings | Settings",
+  description: "Configure screen rotation, active event day, live sections, and instant broadcast announcements.",
+};
+
+export default async function DisplaySettingsPage() {
+  const settings = getDisplaySettings();
+  const announcements = getAnnouncements();
+
   return (
-    <PlaceholderPage
-      title="LED Display Configuration"
-      description="Manage refresh intervals, ticker speeds, and privacy enforcement."
-      phaseNumber={10}
-      phaseName="Central LED Live Display"
-      icon={Settings}
-      subfeatures={["Screen Refresh Interval", "Announcement Scroll Speed", "Privacy Shield Checks"]}
+    <AdminDisplayControlView
+      initialSettings={settings}
+      initialAnnouncements={announcements}
     />
   );
 }

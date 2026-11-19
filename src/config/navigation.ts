@@ -113,6 +113,8 @@ export const NAVIGATION_ITEMS: NavItem[] = [
       { title: "Multi-Session Overview", href: "/live/sessions" },
       { title: "Status History", href: "/live/history" },
       { title: "Registration Cutoffs", href: "/live/registration-status" },
+      { title: "Display Control Desk", href: "/live/display-settings" },
+      { title: "Public LED Display", href: "/display/main" },
     ],
   },
   {

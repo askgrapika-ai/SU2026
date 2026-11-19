@@ -429,3 +429,30 @@ Phase 11 provides a unified reporting and intelligence center synthesizing data 
 - Only `super_admin`, `admin`, and `venue_coordinator` (for their assigned venue) possess permission to execute live stage actions.
 - Read access is available to all authenticated organization members.
 - Public display interfaces are strictly excluded from Phase 12 (scheduled for Phase 13).
+
+---
+
+## 15. Phase 13: Live Information Display & Screen Broadcasting Architecture
+
+### 15.1 Core Architecture & Principles
+1. **ONE Unified Live Display Webpage (`/display/main`):**
+   - Eliminates fragmented multi-mode switching by integrating all three mission-critical live views into one responsive viewport:
+     - **Section A:** Main Live Dashboard (Currently Live on stage + Upcoming queue with Phase 9 cutoff alerts).
+     - **Section B:** Venue-Wise Live Status (Continuous stage occupancy matrix across custom venues).
+     - **Section C:** Full Competition Schedule (Chronological master timetable with automatic pagination).
+2. **Strict Section-Only Schedule Rotation:**
+   - Automatic page rotation operates exclusively on Section C (Full Competition Schedule).
+   - Main Live Dashboard (Section A) and Venue-Wise Status (Section B) remain permanently visible at all times, preventing loss of on-stage performance awareness.
+   - Rotation interval is configurable by administrators (default: 20 seconds, adjustable between 5s and 120s).
+3. **Database-Driven Zero Preload Compliance:**
+   - Venue names and stage records derive strictly from the database. Zero invented or hardcoded venues are inserted.
+   - If no venues exist, the screen renders an explanatory empty state ("No venues have been created yet.").
+4. **Data Isolation & Privacy Shield:**
+   - Dedicated public projection view `v_public_live_display` and public API `/api/display/live-data`.
+   - Strictly zero exposure of private student records, student IDs, parent phone numbers, teacher personal numbers, registration records, or attendance registers.
+
+### 15.2 Live Display Sub-Modules & Routes
+1. **Public Live Screen (`/display/main` & `/display` redirect):** High-contrast, responsive presentation dashboard designed for LED walls, TVs, projectors, and monitors with full-screen browser presentation (`F11` or `F` key).
+2. **Public Live Data API (`/api/display/live-data`):** Secure, non-cached JSON API delivering sanitized public display DTOs with cache-busting headers.
+3. **Admin Display Control Center (`/settings/display` & `/live/display-settings`):** Operational control panel for toggling master broadcast power, selecting active event day, adjusting rotation intervals, and managing live announcements.
+4. **Live Announcements Subsystem:** Admin-managed announcement alerts with `NORMAL`, `IMPORTANT`, and `URGENT` priority badges and automatic expiry handling.

@@ -144,4 +144,12 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
     - `idx_comp_status_hist_schedule` on `competition_status_history(schedule_id)`
     - `idx_comp_status_hist_created` on `competition_status_history(created_at DESC)`
   - Row Level Security (RLS) policies allowing public/authenticated reads and restricting status transitions to authorized stage managers (`LiveManagement.manage`).
-- Subsequent modules in Phases 13 and 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 13 Live Information Display Migration:** `20261118000013_live_information_display.sql` creates:
+  - Tables:
+    - `display_settings`: Manages public broadcast parameters, linking `id` ('default'), `is_enabled`, `active_event_day` (1, 2, 3), `schedule_rotation_seconds` (5-120s), `show_upcoming`, `show_live`, `show_completed`, `show_announcements`, `announcement_speed`, `maintenance_message`, and timestamps.
+    - `announcements`: Central catalog for live LED and TV alerts, linking `id`, `announcement_code` (`ANN-2026-XXXXX`), `title`, `message`, `priority` (`NORMAL`, `IMPORTANT`, `URGENT`), `display_start`, `display_end`, `status` (`DRAFT`, `PUBLISHED`, `ARCHIVED`), `created_by`, and timestamps.
+  - Sequence: `announcement_seq_2026`.
+  - Secure Public Projection View:
+    - `v_public_live_display`: Public-safe SQL view aggregating competition schedules, custom venues, execution statuses from Phase 12, and cutoff indicators from Phase 9. Strictly excludes private participant names, phone numbers, student IDs, and internal audit logs.
+  - Row Level Security (RLS) policies allowing public reads for active announcements and settings, and restricting write operations to authorized administrators (`Settings.edit`, `LiveManagement.manage`).
+- Subsequent module in Phase 14 will apply final production hardening and audit configurations without altering previously finalized structures.

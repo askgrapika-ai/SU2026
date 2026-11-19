@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 12 Completed & Verified (Awaiting User Sign-off for Phase 13)  
-**Overall Completion:** 85.7% (12 of 14 Phases Completed)  
+**Current Status:** Phase 13 Completed & Verified (Awaiting User Sign-off for Phase 14)  
+**Overall Completion:** 92.9% (13 of 14 Phases Completed)  
 
 ---
 
@@ -21,8 +21,8 @@
 | **Phase 09** | Registration Closing Automation (T-10m) | 🟢 Completed | Approved |
 | **Phase 10** | Attendance Management System | 🟢 Completed | Approved |
 | **Phase 11** | Reports & Analytics Management | 🟢 Completed | Approved |
-| **Phase 12** | Live Competition Management & Stage Operations | 🟢 Completed | Ready for User Review |
-| **Phase 13** | Live Information Display & Screen Broadcasting | ⚪ Not Started | Awaiting Phase 12 Approval |
+| **Phase 12** | Live Competition Management & Stage Operations | 🟢 Completed | Approved |
+| **Phase 13** | Live Information Display & Screen Broadcasting | 🟢 Completed | Ready for User Review |
 | **Phase 14** | End-to-End System Audit & Deployment | ⚪ Not Started | Awaiting Phase 13 Approval |
 
 ---
@@ -280,6 +280,7 @@
 | `20261118000010` | `supabase/migrations/20261118000010_attendance_management.sql` | Tables `student_attendance`, `team_attendance`, `team_member_attendance`, `teacher_attendance`, `attendance_audit_history`, triggers, and RLS | Applied |
 | `20261118000011` | `supabase/migrations/20261118000011_reports_and_analytics.sql` | Analytical views `v_analytics_overview`, `v_institution_analytics`, `v_competition_analytics`, `v_day_wise_analytics`, composite analytical indexes | Applied |
 | `20261118000012` | `supabase/migrations/20261118000012_live_competition_management.sql` | Tables `session_executions`, `competition_pause_intervals`, `competition_status_history`, triggers, and RLS | Applied |
+| `20261118000013` | `supabase/migrations/20261118000013_live_information_display.sql` | Tables `display_settings`, `announcements`, view `v_public_live_display`, triggers, and RLS | Applied |
 
 ---
 
@@ -348,3 +349,31 @@
    - Zero public display exposure (reserved for Phase 13).
 5. **Visual Evidence:**
    - All 13 Phase 12 screenshots captured in `docs/screenshots/phase-12/`.
+
+---
+
+## Phase 13 Deliverables: Live Information Display & Screen Broadcasting (Completed & Ready for Review)
+
+1. **ONE Unified Live Display Webpage (`/display/main`):**
+   - Built a single responsive webpage combining Section A (Main Live Dashboard), Section B (Venue-wise Live Status), and Section C (Full Competition Schedule with Auto-Rotation).
+   - Read-only, publicly accessible without login, optimized for LED walls, TVs, projectors, and monitors.
+2. **Strict Section-Only Schedule Rotation:**
+   - Section C rotates its schedule pages every 20 seconds (configurable by administrators).
+   - Section A (Happening Now + Upcoming Queue) and Section B (Venue Status Matrix) remain permanently visible at all times.
+3. **Database-Driven Zero Preload Compliance:**
+   - Venues derive strictly from the database. Zero invented or hardcoded venue records.
+   - Graceful empty state ("No venues have been created yet.") when database is empty.
+4. **Live Announcements Subsystem:**
+   - Broadcast ticker on public display supporting `NORMAL`, `IMPORTANT`, and `URGENT` priority badges.
+   - Admin control desk for creating, publishing, archiving, and deleting announcements.
+   - Sanitized HTML to prevent XSS. Expired announcements automatically hidden.
+5. **Privacy Shield & Public API:**
+   - Secure non-cached public API (`/api/display/live-data`) and view (`v_public_live_display`).
+   - Strictly zero exposure of private student records, student IDs, parent phone numbers, teacher phones, registration records, or attendance logs.
+6. **Admin Display Control Center (`/settings/display` & `/live/display-settings`):**
+   - Master broadcast switch (Live vs Standby Maintenance mode).
+   - Default active event day selector (Day 1 / Day 2 / Day 3).
+   - Schedule rotation interval slider (10s, 15s, 20s, 30s, 45s, 60s).
+   - Real-time diagnostic stats.
+7. **Visual Evidence:**
+   - All 14 Phase 13 screenshots captured across desktop, 1080p TV/LED, tablet, and mobile in `docs/screenshots/phase-13/`.
