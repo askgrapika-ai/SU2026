@@ -1,16 +1,24 @@
 import React from "react";
-import { BarChart3 } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { CompetitionReportsView } from "@/components/reports/competition-reports-view";
+import { getCompetitionAnalyticsReportAction } from "@/lib/reports/actions";
 
-export default function CompetitionReportsHubPage() {
+export const metadata = {
+  title: "Competition Reports & Analytics | Bharatiya Samskruti Utsav 2026",
+  description: "Participation, unique student counts, institution breakdowns, and schedules for all 14 competitions.",
+};
+
+export default async function CompetitionReportsPage() {
+  const data = await getCompetitionAnalyticsReportAction();
+
   return (
-    <PlaceholderPage
-      title="Competition Reports"
-      description="Roster sheets, scoring ledgers, and participant attendance per competition."
-      phaseNumber={12}
-      phaseName="Analytics Dashboard & Multi-Format Reporting"
-      icon={BarChart3}
-      subfeatures={["14 Competition Sheets", "Individual vs Group Stats", "Printable Judge Sheets"]}
-    />
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
+      <CompetitionReportsView
+        initialItems={data.items}
+        totals={{
+          totalCompetitions: data.totalCompetitions,
+          totalParticipants: data.totalParticipants,
+        }}
+      />
+    </div>
   );
 }

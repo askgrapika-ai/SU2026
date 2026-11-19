@@ -117,4 +117,17 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
     - `attendance_audit_history`: Immutable audit trail tracking participant ID, participant name, previous status, new status, audit reason, coordinator attribution, and timestamp.
   - Automated timestamp triggers: `trg_student_attendance_updated_at`, `trg_team_attendance_updated_at`, `trg_team_member_attendance_updated_at`, `trg_teacher_attendance_updated_at`.
   - Row Level Security (RLS) policies allowing authenticated organizational reads and authorized roll-call writes.
-- Subsequent modules in Phases 11 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 11 Reports & Analytics Migration:** `20261118000011_reports_and_analytics.sql` creates:
+  - Analytical Views:
+    - `v_analytics_overview`: System-wide KPI rollups (unique students, registrations, institutions, attendance percentages).
+    - `v_institution_analytics`: Institution participation ranks, branch counts, student enrollments, and competition entries.
+    - `v_competition_analytics`: Competition capacities, format distributions, attendance percentages, and registration cutoffs.
+    - `v_day_wise_analytics`: Day 1, Day 2, and Day 3 comparative load, registrations, attendees, and venues.
+  - Performance Composite Indexes:
+    - `idx_registrations_comp_status` on `registrations(competition_id, registration_status)`
+    - `idx_registrations_inst_status` on `registrations(institution_id, registration_status)`
+    - `idx_registrations_type` on `registrations(registration_type, participation_type)`
+    - `idx_student_attendance_comp_status` on `student_attendance(competition_code, status)`
+    - `idx_student_attendance_day_status` on `student_attendance(event_day, status)`
+  - Row Level Security (RLS) policies granting authenticated members and administrators read access to analytical views and reporting datasets.
+- Subsequent modules in Phases 12 through 14 will apply versioned migrations without altering previously finalized structures.

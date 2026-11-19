@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 9 Completed & Verified (Awaiting User Sign-off for Phase 10)  
-**Overall Completion:** 64.3% (9 of 14 Phases Completed)  
+**Current Status:** Phase 11 Completed & Verified (Awaiting User Sign-off for Phase 12)  
+**Overall Completion:** 78.6% (11 of 14 Phases Completed)  
 
 ---
 
@@ -18,11 +18,11 @@
 | **Phase 06** | Teacher Management (Faculty Master, Mentorship & Coordinators) | 🟢 Completed | Approved |
 | **Phase 07** | Competition Management & Custom Venues | 🟢 Completed | Approved |
 | **Phase 08** | Event Days & Multi-Venue Scheduling | 🟢 Completed | Approved |
-| **Phase 09** | Registration Closing Automation (T-10m) | 🟢 Completed | Ready for User Review |
-| **Phase 10** | Live Competition Control & State Machine | ⚪ Queued | Awaiting Phase 9 Approval |
-| **Phase 11** | Central LED Live Display & Privacy Shield | ⚪ Not Started | Awaiting Phase 10 Approval |
-| **Phase 12** | Competition Attendance Management | ⚪ Not Started | Awaiting Phase 11 Approval |
-| **Phase 13** | Analytics Dashboard & Multi-Format Reporting | ⚪ Not Started | Awaiting Phase 12 Approval |
+| **Phase 09** | Registration Closing Automation (T-10m) | 🟢 Completed | Approved |
+| **Phase 10** | Attendance Management System | 🟢 Completed | Approved |
+| **Phase 11** | Reports & Analytics Management | 🟢 Completed | Ready for User Review |
+| **Phase 12** | Live Competition Management & Stage Operations | ⚪ Queued | Awaiting Phase 11 Approval |
+| **Phase 13** | Live Information Display & Screen Broadcasting | ⚪ Not Started | Awaiting Phase 12 Approval |
 | **Phase 14** | End-to-End System Audit & Deployment | ⚪ Not Started | Awaiting Phase 13 Approval |
 
 ---
@@ -278,6 +278,7 @@
 | `20261118000008` | `supabase/migrations/20261118000008_event_days_and_venue_scheduling.sql` | Sequence `schedule_seq_2026`, tables `event_days_config`, `competition_schedules`, `schedule_registrations`, `schedule_teacher_assignments`, collision trigger, and RLS | Applied |
 | `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |
 | `20261118000010` | `supabase/migrations/20261118000010_attendance_management.sql` | Tables `student_attendance`, `team_attendance`, `team_member_attendance`, `teacher_attendance`, `attendance_audit_history`, triggers, and RLS | Applied |
+| `20261118000011` | `supabase/migrations/20261118000011_reports_and_analytics.sql` | Analytical views `v_analytics_overview`, `v_institution_analytics`, `v_competition_analytics`, `v_day_wise_analytics`, composite analytical indexes | Applied |
 
 ---
 
@@ -300,3 +301,21 @@
    - Roll call data is strictly internal and excluded from public screens and the central LED wall.
 6. **Visual Evidence:**
    - All 10 Phase 10 screenshots captured in `docs/screenshots/phase-10/`.
+
+---
+
+## Phase 11 Deliverables: Reports & Analytics Management (Completed & Ready for Review)
+
+1. **Integrated Multi-Dimensional Reporting:**
+   - 11 distinct analytical report pages covering Institutions, Students, Registrations, Competitions, Day-wise schedule load, Age categories, Faculty assignments, Group troupes, Attendance statistics, Custom venues, and Cutoff automation.
+2. **Dynamic Analytics Command Center (`/reports` & `/reports/analytics`):**
+   - 14 real-time KPI metric cards computed directly from database records without hardcoding.
+   - 5 dynamic Recharts charts (Day-wise trends, Category distribution, Attendance breakdown, Institution types, Solo vs Team format ratios).
+3. **True Deduplicated Student Analytics:**
+   - Master student totals strictly count each participant once (`unique_students`), while individual competition registration tallies are tracked distinctly.
+4. **Accurate Attendance Ratio Engine:**
+   - Formulas strictly exclude `NOT_MARKED` (pending roll call) from the denominator to avoid deflating actual turnout rates.
+5. **Universal Export Center (`/reports/export`):**
+   - Direct download of Excel (`.xlsx`) workbooks and CSV spreadsheets across 11 key data collections.
+6. **Visual Evidence:**
+   - All 15 Phase 11 screenshots captured in `docs/screenshots/phase-11/`.

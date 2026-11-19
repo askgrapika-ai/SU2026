@@ -1,16 +1,18 @@
 import React from "react";
-import { BarChart3 } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { DayWiseReportsView } from "@/components/reports/day-wise-reports-view";
+import { getDayWiseAnalyticsReportAction } from "@/lib/reports/actions";
 
-export default function DayWiseReportsPage() {
+export const metadata = {
+  title: "Day-Wise Festival Analytics | Bharatiya Samskruti Utsav 2026",
+  description: "Operational summaries, student headcounts, venue activity, and attendance across all 3 festival days.",
+};
+
+export default async function DayWiseReportsPage() {
+  const days = await getDayWiseAnalyticsReportAction();
+
   return (
-    <PlaceholderPage
-      title="Day-Wise Reports"
-      description="Daily event summaries across Day 1, Day 2, and Day 3."
-      phaseNumber={12}
-      phaseName="Analytics Dashboard & Multi-Format Reporting"
-      icon={BarChart3}
-      subfeatures={["Day 1 Digest", "Day 2 Digest", "Day 3 Digest", "Daily Registration Metrics"]}
-    />
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
+      <DayWiseReportsView days={days} />
+    </div>
   );
 }

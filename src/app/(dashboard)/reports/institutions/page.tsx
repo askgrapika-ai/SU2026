@@ -1,16 +1,27 @@
 import React from "react";
-import { BarChart3 } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { InstitutionReportsView } from "@/components/reports/institution-reports-view";
+import { getInstitutionAnalyticsReportAction } from "@/lib/reports/actions";
 
-export default function InstitutionReportsHubPage() {
+export const metadata = {
+  title: "Institution Reports & Analytics | Bharatiya Samskruti Utsav 2026",
+  description: "Participation metrics, student cohort breakdowns, and attendance for schools and colleges.",
+};
+
+export default async function InstitutionReportsPage() {
+  const data = await getInstitutionAnalyticsReportAction();
+
   return (
-    <PlaceholderPage
-      title="Institution Ledgers"
-      description="School and college performance, attendance, and student volume reports."
-      phaseNumber={12}
-      phaseName="Analytics Dashboard & Multi-Format Reporting"
-      icon={BarChart3}
-      subfeatures={["School vs College Ledgers", "Branch Participation", "Institution Summary Certificates"]}
-    />
+    <div className="container mx-auto p-4 md:p-6 space-y-6">
+      <InstitutionReportsView
+        initialItems={data.items}
+        totals={{
+          totalInstitutions: data.totalInstitutions,
+          totalSchools: data.totalSchools,
+          totalColleges: data.totalColleges,
+          totalEnrolledStudents: data.totalEnrolledStudents,
+          totalRegistrations: data.totalRegistrations,
+        }}
+      />
+    </div>
   );
 }

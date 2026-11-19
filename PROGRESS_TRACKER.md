@@ -2,8 +2,8 @@
 
 **Event:** భారతీయ సంస్కృతి ఉత్సవ్ - 2026 (Bharatiya Samskruti Utsav - 2026)  
 **Location:** `E:\anti gravity\SU2026`  
-**Current Phase:** Phase 10 Completed & Verified (Awaiting User Sign-off for Phase 11)  
-**Overall Completion:** 71.4% (10 of 14 Phases Completed)  
+**Current Phase:** Phase 11 Completed & Verified (Awaiting User Sign-off for Phase 12)  
+**Overall Completion:** 78.6% (11 of 14 Phases Completed)  
 
 ---
 
@@ -20,11 +20,11 @@
 | **Phase 07** | Competition Management & Custom Venues (14 Competitions, Zero-Preload Venues, Eligibility Matrix) | 🟢 Completed | Yes | Approved |
 | **Phase 08** | Event Days & Multi-Venue Scheduling (3 Days, Conflict Prevention, Timetables) | 🟢 Completed | Yes | Approved |
 | **Phase 09** | Registration Closing Automation (T-10m Cutoff, Countdown, Server Deadlines) | 🟢 Completed | Yes | Approved |
-| **Phase 10** | Attendance Management System (Students, Teams, Teachers, History, Reports) | 🟢 Completed | Yes | Ready for Review |
-| **Phase 11** | Central LED Live Display & Privacy Shield (Realtime Sync, Zero PII Leaks) | ⚪ Queued | Yes | Pending |
-| **Phase 12** | Live Competition Control & State Machine (Start, Pause, Resume, Complete) | ⚪ Not Started | Yes | Pending |
-| **Phase 13** | Analytics, Reporting & Multi-Format Exporter (XLSX, CSV, PDF, Charts) | ⚪ Not Started | Yes | Pending |
-| **Phase 14** | End-to-End System Audit, Performance Testing & Deployment Readiness | ⚪ Not Started | Yes | Pending |
+| **Phase 10** | Attendance Management System (Students, Teams, Teachers, History, Reports) | 🟢 Completed | Yes | Approved |
+| **Phase 11** | Reports & Analytics Management (11 Distinct Reports, Dynamic Visualizations, Export Center) | 🟢 Completed | Yes | Ready for Review |
+| **Phase 12** | Live Competition Management & Stage Operations (Live Scoring, Round Control) | ⚪ Queued | Yes | Pending |
+| **Phase 13** | Live Information Display & Screen Broadcasting (LED Wall, Public Feeds) | ⚪ Not Started | Yes | Pending |
+| **Phase 14** | Final Testing, Security Hardening & Production Deployment | ⚪ Not Started | Yes | Pending |
 
 ---
 
@@ -251,6 +251,30 @@
 
 ---
 
+## Phase 11 Deliverables & Verification Checklist (Ready for Review)
+
+- [x] Created database migration: `supabase/migrations/20261118000011_reports_and_analytics.sql`
+- [x] Defined analytical views: `v_analytics_overview`, `v_institution_analytics`, `v_competition_analytics`, `v_day_wise_analytics`
+- [x] Created performance composite indexes for fast querying on registrations and attendance tables
+- [x] Implemented Analytics Command Center (`/reports` & `/reports/analytics`) with 14 dynamic KPI metric cards and 5 Recharts visualizations
+- [x] Implemented Institution Reports (`/reports/institutions`) with school vs college metrics and participation rankings
+- [x] Implemented Student Reports (`/reports/students`) with deduplicated unique student counts, category filters, and multi-contest indicators
+- [x] Implemented Registration Reports (`/reports/registrations`) with Pre vs Spot and Individual vs Team format breakdowns
+- [x] Implemented Competition Reports (`/reports/competitions`) with day grouping, capacity tracking, attendance rates, and cutoff badges
+- [x] Implemented Day-wise Reports (`/reports/day-wise`) for Day 1, Day 2, and Day 3 comparative turnout and venue load
+- [x] Implemented Category-wise Reports (`/reports/categories`) for Shishu, Bala, Kishore, and Taruna age divisions
+- [x] Implemented Teacher Reports (`/reports/teachers`) showing duty allocations, venue assignments, and standby faculty
+- [x] Implemented Team/Group Reports (`/reports/teams`) with troupe codes, leader details, member rosters, and attendance status
+- [x] Implemented Attendance Analytics (`/reports/attendance`) with strict turnout calculation excluding NOT_MARKED from denominator
+- [x] Implemented Venue & Schedule Reports (`/reports/venues`) with room capacities and registration cutoff timelines
+- [x] Implemented Export Center (`/reports/export`) with instant Excel (`.xlsx`) and CSV generation for 11 distinct datasets
+- [x] Updated main dashboard sidebar navigation with 12 Reports & Analytics sub-routes
+- [x] Captured all 15 Phase 11 visual verification screenshots in `docs/screenshots/phase-11/`
+- [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
+- [x] Verified zero Next.js production build errors (`npm run build` across 86 App Router routes)
+
+---
+
 ## Database Migration Log
 
 | Version | Migration Script | Description | Status |
@@ -265,6 +289,7 @@
 | `20261118000008` | `supabase/migrations/20261118000008_event_days_and_venue_scheduling.sql` | Sequence `schedule_seq_2026`, tables `event_days_config`, `competition_schedules`, `schedule_registrations`, `schedule_teacher_assignments`, collision trigger, and RLS | Applied |
 | `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |
 | `20261118000010` | `supabase/migrations/20261118000010_attendance_management.sql` | Tables `student_attendance`, `team_attendance`, `team_member_attendance`, `teacher_attendance`, `attendance_audit_history`, triggers, and RLS | Applied |
+| `20261118000011` | `supabase/migrations/20261118000011_reports_and_analytics.sql` | Analytical views `v_analytics_overview`, `v_institution_analytics`, `v_competition_analytics`, `v_day_wise_analytics`, composite analytical indexes | Applied |
 
 ---
 
@@ -279,4 +304,5 @@
 - **Phase 7 Completion:** Approved by user.
 - **Phase 8 Completion:** Approved by user.
 - **Phase 9 Completion:** Approved by user.
-- **Phase 10 Completion:** Ready for user review and approval.
+- **Phase 10 Completion:** Approved by user.
+- **Phase 11 Completion:** Ready for user review and approval.

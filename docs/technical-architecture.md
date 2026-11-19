@@ -360,3 +360,30 @@ src/app/
    - 8 dynamic KPI metrics calculated without dummy figures.
    - 4-step wizard: Day &rarr; Competition &rarr; Session/Venue &rarr; Launch Roll Call.
    - Live roll-call activity stream displaying recent status transitions.
+
+---
+
+## 13. Phase 11: Reports & Analytics Management Architecture
+
+### 13.1 Overview & Design Principles
+Phase 11 provides a unified reporting and intelligence center synthesizing data across all event subsystems:
+- **Zero Hardcoded Figures:** Every count, percentage, and ratio is computed directly from actual database views and runtime state.
+- **Master Deduplication:** Students participating in multiple competitions are counted as exactly **ONE** unique student in master totals, while registration tallies are tracked distinctly.
+- **Accurate Mathematical Ratios:** 
+  $$\text{Turnout Percentage} = \frac{\text{Present}}{\text{Present} + \text{Absent}} \times 100$$
+  `NOT_MARKED` (pending roll call) is excluded from the denominator to prevent turnout distortion.
+- **Centralized Data Export:** Native Excel (`.xlsx`) generation via SheetJS and standard CSV formatting across 11 key data views.
+
+### 13.2 Analytical Sub-Modules
+1. **Analytics Dashboard (`/reports` & `/reports/analytics`):** 14 dynamic KPI cards, 5 Recharts visualizations.
+2. **Institution Analytics (`/reports/institutions`):** School vs college breakdowns, branch counts, participation ranks.
+3. **Student Analytics (`/reports/students`):** Deduplicated student roster, category distributions, multi-contest metrics.
+4. **Registration Analytics (`/reports/registrations`):** Pre vs Spot, Individual vs Team format breakdowns.
+5. **Competition Analytics (`/reports/competitions`):** Day-wise groupings, capacity tracking, cutoff status.
+6. **Day-wise Analytics (`/reports/day-wise`):** Day 1, Day 2, Day 3 comparative turnout and venue load.
+7. **Category-wise Analytics (`/reports/categories`):** Shishu, Bala, Kishore, and Taruna divisional distributions.
+8. **Teacher Analytics (`/reports/teachers`):** Faculty duty allocations, venue assignments, and standby faculty.
+9. **Team / Group Analytics (`/reports/teams`):** Troupe codes, leader details, member rosters, and attendance status.
+10. **Attendance Analytics (`/reports/attendance`):** Cross-dimensional attendance analysis with strict turnout calculations.
+11. **Venue & Schedule Analytics (`/reports/venues`):** Room capacities, session scheduling density, cutoff automation.
+12. **Export Center (`/reports/export`):** Central command station for downloading filtered datasets in Excel and CSV formats.
