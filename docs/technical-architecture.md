@@ -118,3 +118,23 @@ src/app/
 - **Static Assets & Serverless Functions:** Hosted on Vercel with automatic edge SSL and CDN caching.
 - **Database & Storage:** Hosted on Supabase (PostgreSQL with automated daily point-in-time backups).
 - **Environment Management:** Configuration provided via environment variables with `.env.example` reference.
+
+
+---
+
+## 5. Phase 3 Architecture: Institution & Branch Management Module
+
+### Module Data Flow & Precedence
+1. **Master Directory Engine (src/components/institutions/institution-directory.tsx):**
+   - Centralized, multi-mode directory servicing /institutions (All), /institutions/schools (Schools), and /institutions/colleges (Colleges).
+   - Real-time debounced query processing against institution code, name, contact, email, and location.
+   - Comprehensive multi-faceted filtering (Type, Status, City, District, Branch structure).
+2. **Atomic Entity Code Generation:**
+   - Dedicated PostgreSQL sequences ins_id_seq_2026 and rn_id_seq_2026 guarantee collision-free, gapless ID allocation (INS-2026-XXXXX and BRN-2026-XXXXX).
+   - Immutability enforced: Institution and branch codes can never be altered or reassigned once issued.
+3. **Branch Network Relation:**
+   - Independent institution_branches entity maintaining strict 1:N foreign-key relationship to parent institutions(id) with cascading rules.
+   - Automated sync_institution_has_branches() trigger dynamically updates the parent institution's branch presence indicator.
+4. **Soft Deactivation & Historical Preservation:**
+   - Strict business rule: Physical deletions are blocked for active Trust participants.
+   - Deactivating an institution or campus branch toggles status to INACTIVE while preserving all linked historical records.

@@ -50,4 +50,14 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Sequences: `stu_id_seq_2026`, `reg_id_seq_2026`
   - Helper generation functions: `generate_student_id()`, `generate_registration_id()`
   - Reference tables: `event_days`, `student_categories`, `grade_mappings`, `venues`, `system_settings`
-- Subsequent modules in Phases 2–14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 2 Authentication & RBAC Migration:** 20261118000002_authentication_and_rbac.sql creates:
+  - Tables: user_profiles, oles, permissions, ole_permissions, user_roles, user_permissions, user_venue_assignments, ctivity_logs
+  - Immutable audit logs trigger: 	rg_prevent_activity_log_tampering
+  - Row Level Security (RLS) policies across all auth tables
+- **Phase 3 Institution Management Migration:** 20261118000003_institution_management.sql creates:
+  - Sequences: ins_id_seq_2026, rn_id_seq_2026
+  - Helper generation functions: generate_institution_code(), generate_branch_code()
+  - Tables: institutions, institution_branches
+  - Automated timestamp and branch synchronization triggers: 	rg_institutions_updated_at, 	rg_branches_updated_at, 	rg_sync_institution_branches
+  - Row Level Security (RLS) policies for viewing, creating, updating, and managing institutions and branches
+- Subsequent modules in Phases 4 through 14 will apply versioned migrations without altering previously finalized structures.

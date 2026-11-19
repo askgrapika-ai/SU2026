@@ -1,23 +1,12 @@
 import React from "react";
-import { Building2 } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { InstitutionDirectory } from "@/components/institutions/institution-directory";
 
-export default function InstitutionsPage() {
+export default function AllInstitutionsPage() {
   return (
-    <PlaceholderPage
-      title="Institution Management"
-      description="Manage participating schools, colleges, and branch locations across the festival."
-      phaseNumber={3}
-      phaseName="Institution Management"
-      icon={Building2}
-      subfeatures={[
-        "Schools Directory",
-        "Colleges Directory",
-        "Multi-Branch Support",
-        "Contact & Principal Directory",
-        "Institution Enrollment History",
-        "Excel Import/Export for Institutions",
-      ]}
+    <InstitutionDirectory
+      initialType="ALL"
+      pageTitle="All Institutions"
+      pageDescription="Central directory of all registered schools, colleges, and multi-branch networks for Bharatiya Samskruti Utsav 2026."
     />
   );
 }
