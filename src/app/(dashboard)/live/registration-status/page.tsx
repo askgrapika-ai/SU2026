@@ -1,16 +1,15 @@
 import React from "react";
-import { Radio } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { RegistrationControlDashboard } from "@/components/cutoffs/registration-control-dashboard";
+
+export const metadata = {
+  title: "Live Registration Status & Cutoffs | Bharatiya Samskruti Utsav 2026",
+  description: "Live T-10m closing automation, server-synchronized countdowns, and administrative overrides.",
+};
 
 export default function LiveRegistrationStatusPage() {
   return (
-    <PlaceholderPage
-      title="Registration Status & Cutoffs"
-      description="Monitor automatic T-10m registration closures and exercise administrative overrides."
-      phaseNumber={8}
-      phaseName="Registration Closing Automation"
-      icon={Radio}
-      subfeatures={["Server-Side Deadline Enforcement", "Status Progression (Open -> Closing -> Closed)", "Admin Override: Extend / Reopen", "Audit Log Recording"]}
-    />
+    <div className="p-6 max-w-7xl mx-auto space-y-6">
+      <RegistrationControlDashboard />
+    </div>
   );
 }

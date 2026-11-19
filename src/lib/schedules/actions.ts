@@ -30,6 +30,7 @@ import {
   removeTeacherFromSchedule,
   getScheduleReportsData,
 } from "./store";
+import { recalculateCutoffOnScheduleChange } from "@/lib/cutoffs/store";
 
 const DEFAULT_ACTOR = {
   id: "user-super-admin-01",
@@ -116,7 +117,16 @@ export async function createScheduleAction(input: CreateScheduleInput) {
 export async function updateScheduleAction(id: string, input: UpdateScheduleInput) {
   try {
     const result = updateSchedule(id, input, DEFAULT_ACTOR);
-    if (result.success) {
+    if (result.success && result.schedule) {
+      // Recalculate cutoff for Phase 9
+      recalculateCutoffOnScheduleChange(
+        result.schedule.id,
+        result.schedule.start_time,
+        result.schedule.event_day,
+        DEFAULT_ACTOR
+      );
+      revalidatePath("/registrations/control");
+      revalidatePath("/live/registration-status");
       revalidatePath("/event");
       revalidatePath("/event/schedules");
       revalidatePath(`/event/schedules/${id}`);
@@ -137,7 +147,16 @@ export async function updateScheduleAction(id: string, input: UpdateScheduleInpu
 export async function rescheduleScheduleAction(id: string, input: RescheduleInput) {
   try {
     const result = rescheduleSchedule(id, input, DEFAULT_ACTOR);
-    if (result.success) {
+    if (result.success && result.schedule) {
+      // Recalculate cutoff for Phase 9
+      recalculateCutoffOnScheduleChange(
+        result.schedule.id,
+        result.schedule.start_time,
+        result.schedule.event_day,
+        DEFAULT_ACTOR
+      );
+      revalidatePath("/registrations/control");
+      revalidatePath("/live/registration-status");
       revalidatePath("/event");
       revalidatePath("/event/schedules");
       revalidatePath(`/event/schedules/${id}`);

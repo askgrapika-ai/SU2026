@@ -101,4 +101,11 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Strict Conflict Prevention Trigger: `trg_check_venue_schedule_collision` executing `check_venue_schedule_collision()`, utilizing half-open intervals `[start, end)` (`NEW.start_time < end_time AND NEW.end_time > start_time`) to block physical venue clashes while permitting back-to-back sessions and concurrent competitions across different venues.
   - Automated timestamp triggers: `trg_event_days_config_updated_at`, `trg_competition_schedules_updated_at`, `trg_schedule_registrations_updated_at`, `trg_schedule_teacher_assignments_updated_at`.
   - Row Level Security (RLS) policies allowing public/authenticated reads and restricting write operations to authorized administrators.
-- Subsequent modules in Phases 9 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 9 Registration Automation & Cutoff Management Migration:** `20261118000009_registration_cutoff_automation.sql` creates:
+  - Tables:
+    - `registration_cutoffs`: Central source of truth for competition registration availability, linking `competition_id`, `schedule_id`, `automatic_cutoff_at`, `effective_cutoff_at`, `override_type` (`NONE`, `EXTENDED`, `REOPENED`, `MANUALLY_CLOSED`), `override_reason`, `is_accepting_registrations`, `allow_unscheduled_registration`, and `status_label`.
+    - `registration_cutoff_history`: Immutable chronological audit ledger tracking all cutoff actions (`SCHEDULE_INITIALIZED`, `SCHEDULE_CHANGED`, `EXTENDED`, `REOPENED`, `MANUALLY_CLOSED`, `RESET_TO_AUTOMATIC`, `UNSCHEDULED_PERMISSION_TOGGLED`), previous/new deadlines, reasons, and actors.
+  - Backend Enforcement Trigger: `trg_verify_registration_cutoff` on `registrations` executing `verify_registration_cutoff_gate()` to reject any registration inserted after the effective cutoff timestamp or when manually closed at the transactional level.
+  - Automated timestamp trigger: `trg_registration_cutoffs_updated_at`.
+  - Row Level Security (RLS) policies allowing public reads and restricting cutoff overrides to authorized administrative users.
+- Subsequent modules in Phases 10 through 14 will apply versioned migrations without altering previously finalized structures.

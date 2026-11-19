@@ -299,3 +299,41 @@ src/app/
    - **2D Timeline Matrix:** Interactive grid displaying time buckets (08:00 to 18:00) along the X-axis and physical venues along the Y-axis.
 8. **10 Core Schedule Reports:**
    - Total Scheduled Sessions, Day 1/2/3 Breakdowns, Venue-wise Allocation, Venue Utilization %, Unscheduled Competitions, Rescheduled Sessions, Cancelled Sessions, Individual vs Group Sessions, and Total Participant Allocation Headcount.
+
+---
+
+## 11. Phase 9 Architecture: Registration Automation & Cutoff Management
+
+### Module Architecture & Principles
+1. **Automatic Registration Cutoff Rule:**
+   - Enforces the mathematical deadline:
+     $$\text{Registration Cutoff} = \text{Competition Start Time} - 10\text{ minutes}$$
+   - Applied consistently across all entry types: Individual Pre-Registration, Group Pre-Registration, Individual Spot Registration, and Group Spot Registration.
+2. **Registration Status Progression & Separation of Concerns:**
+   - Strictly separates *Registration Availability* (accepting submissions) from *Competition Execution Status* (scheduled, live, paused, completed). Closing registration does NOT start the competition.
+   - 7 Standard Registration Statuses:
+     - `OPEN`: More than 10 minutes remaining before cutoff (Availability: Accepting)
+     - `CLOSING_SOON`: 5 to 10 minutes remaining before cutoff (Availability: Accepting)
+     - `FIVE_MINUTES_LEFT`: 0 to 5 minutes remaining before cutoff (Availability: Accepting)
+     - `CLOSED`: Cutoff timestamp has passed (Availability: Rejected)
+     - `EXTENDED`: Admin override pushing deadline into the future (Availability: Accepting)
+     - `REOPENED`: Admin override reopening a previously closed contest (Availability: Accepting)
+     - `MANUALLY_CLOSED`: Admin directive closing registration early (Availability: Rejected)
+3. **Backend Enforcement & Database Security:**
+   - Client countdowns are for user convenience only; all incoming submissions pass through the backend gatekeeper (`checkRegistrationAllowed`) and database trigger `trg_verify_registration_cutoff`.
+   - Authoritative server time in `Asia/Kolkata` (IST +05:30) is evaluated; client system clocks are never trusted.
+   - Any registration attempted after the effective cutoff is transactionally rolled back and rejected with an explicit deadline error.
+4. **Administrative Override Console:**
+   - Dedicated dashboard at `/registrations/control` and `/live/registration-status`.
+   - **Extend Registration:** Allows extending deadline with mandatory justification and confirmation.
+   - **Reopen Registration:** Allows reopening closed competitions for late-arriving contingents with audit logging.
+   - **Manually Close Registration:** Allows closing registration early with mandatory reason.
+   - **Audit History:** Full chronological ledger (`registration_cutoff_history`) tracking all modifications, previous/new cutoffs, actors, and timestamps.
+5. **Schedule Integration & Cutoff Recalculation:**
+   - When a competition schedule is modified or rescheduled (Phase 8), the automatic cutoff is recalculated immediately.
+   - Override reconciliation policy: Valid existing extensions or reopenings are preserved; if an override deadline conflicts with a revised start time, the system reconciles it to the new automatic cutoff and logs the adjustment.
+   - Existing Registration IDs, Student IDs, and Team rosters remain 100% immutable and preserved.
+6. **Multiple Sessions Support:**
+   - Each scheduled session maintains its own discrete cutoff time. Unallocated registrations prompt administrators to assign a session slot.
+7. **Unscheduled Competitions Protection:**
+   - Unscheduled contests display `SCHEDULE NOT AVAILABLE` and block registration by default. Administrators can explicitly enable unscheduled registrations with the label `NO AUTOMATIC CUTOFF`.

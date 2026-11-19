@@ -21,6 +21,7 @@ import { Badge } from "@/components/ui/badge";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { EmptyState } from "@/components/shared/empty-state";
 import { EVENT_INFO, INITIAL_COMPETITIONS } from "@/lib/constants";
+import { DashboardCutoffWidget } from "@/components/cutoffs/dashboard-cutoff-widget";
 import Link from "next/link";
 
 export default function DashboardPage() {
@@ -74,6 +75,9 @@ export default function DashboardPage() {
           </span>
         </div>
       </div>
+
+      {/* Phase 9 Live Cutoff Countdown Widget */}
+      <DashboardCutoffWidget />
 
       {/* 8 Required Summary Cards */}
       <DashboardSection

@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 8 Completed & Verified (Awaiting User Sign-off for Phase 9)  
-**Overall Completion:** 57.1% (8 of 14 Phases Completed)  
+**Current Status:** Phase 9 Completed & Verified (Awaiting User Sign-off for Phase 10)  
+**Overall Completion:** 64.3% (9 of 14 Phases Completed)  
 
 ---
 
@@ -17,9 +17,9 @@
 | **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Approved |
 | **Phase 06** | Teacher Management (Faculty Master, Mentorship & Coordinators) | 🟢 Completed | Approved |
 | **Phase 07** | Competition Management & Custom Venues | 🟢 Completed | Approved |
-| **Phase 08** | Event Days & Multi-Venue Scheduling | 🟢 Completed | Ready for User Review |
-| **Phase 09** | Registration Closing Automation (T-10m) | ⚪ Queued | Awaiting Phase 8 Approval |
-| **Phase 10** | Live Competition Control & State Machine | ⚪ Not Started | Awaiting Phase 9 Approval |
+| **Phase 08** | Event Days & Multi-Venue Scheduling | 🟢 Completed | Approved |
+| **Phase 09** | Registration Closing Automation (T-10m) | 🟢 Completed | Ready for User Review |
+| **Phase 10** | Live Competition Control & State Machine | ⚪ Queued | Awaiting Phase 9 Approval |
 | **Phase 11** | Central LED Live Display & Privacy Shield | ⚪ Not Started | Awaiting Phase 10 Approval |
 | **Phase 12** | Competition Attendance Management | ⚪ Not Started | Awaiting Phase 11 Approval |
 | **Phase 13** | Analytics Dashboard & Multi-Format Reporting | ⚪ Not Started | Awaiting Phase 12 Approval |
@@ -237,6 +237,33 @@
 
 ---
 
+## Phase 9 Deliverables: Registration Automation & Automatic Cutoff Management (Ready for Review)
+
+1. **Automatic Registration Cutoff Engine:**
+   - Evaluates authoritative deadline: $\text{Cutoff} = \text{Start Time} - 10\text{ minutes}$ in Asia/Kolkata (IST).
+   - Dynamic 7-stage status progression: `OPEN`, `CLOSING_SOON` (10m left), `FIVE_MINUTES_LEFT`, `CLOSED`, `EXTENDED`, `REOPENED`, `MANUALLY_CLOSED`.
+   - Strict separation between registration availability and competition execution status (zero auto-start of contests).
+2. **Backend Enforcement & Database Transaction Gate:**
+   - Enforced across all registration paths: Individual Pre-Registration, Group Pre-Registration, Individual Spot Registration, Group Spot Registration, and Excel Bulk Import.
+   - Database trigger `trg_verify_registration_cutoff` on `registrations` blocks any late submission at the transactional level.
+3. **Registration Control Dashboard (`/registrations/control` & `/live/registration-status`):**
+   - 8 summary KPI cards: Total, Open, Closing Soon, 5m Left, Closed, Extended, Reopened, Manually Closed.
+   - Live search, event day filters, status filters, format filters, and CSV export.
+   - Live testing & simulation bar for evaluating pre-cutoff, closing soon, 5m left, and closed states.
+4. **Administrative Overrides & History:**
+   - Dedicated modal workflows for Extend Registration, Reopen Registration, and Manually Close Early.
+   - Full chronological audit history (`registration_cutoff_history`) and Phase 2 activity log attribution.
+5. **Phase 8 Schedule Integration:**
+   - Automatic cutoff recalculation and override reconciliation upon schedule adjustments.
+   - Preservation of Student IDs, Registration IDs, and existing submissions.
+6. **Multiple Sessions & Unscheduled Competitions:**
+   - Discrete cutoff evaluation per scheduled session.
+   - Unscheduled competitions protected with `SCHEDULE NOT AVAILABLE` notice and explicit admin toggle.
+7. **Visual Evidence:**
+   - All 14 Phase 9 screenshots captured and cataloged in `docs/screenshots/phase-9/`.
+
+---
+
 ## Database Migration Log
 
 | Version | Migration Script | Description | Status |
@@ -249,3 +276,4 @@
 | `20261118000006` | `supabase/migrations/20261118000006_teacher_management.sql` | Sequence `teacher_id_seq_2026`, tables `teachers`, `teacher_student_assignments`, `teacher_competition_assignments`, `teacher_venue_assignments`, triggers, and RLS | Applied |
 | `20261118000007` | `supabase/migrations/20261118000007_competition_and_venue_management.sql` | Sequences `venue_id_seq_2026`, `competition_id_seq_2026`, tables `venues` (zero preload), `competitions`, `competition_categories`, triggers, and RLS | Applied |
 | `20261118000008` | `supabase/migrations/20261118000008_event_days_and_venue_scheduling.sql` | Sequence `schedule_seq_2026`, tables `event_days_config`, `competition_schedules`, `schedule_registrations`, `schedule_teacher_assignments`, collision trigger, and RLS | Applied |
+| `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |

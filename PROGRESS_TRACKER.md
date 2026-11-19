@@ -2,8 +2,8 @@
 
 **Event:** భారతీయ సంస్కృతి ఉత్సవ్ - 2026 (Bharatiya Samskruti Utsav - 2026)  
 **Location:** `E:\anti gravity\SU2026`  
-**Current Phase:** Phase 8 Completed & Verified (Awaiting User Sign-off for Phase 9)  
-**Overall Completion:** 57.1% (8 of 14 Phases Completed)  
+**Current Phase:** Phase 9 Completed & Verified (Awaiting User Sign-off for Phase 10)  
+**Overall Completion:** 64.3% (9 of 14 Phases Completed)  
 
 ---
 
@@ -18,9 +18,9 @@
 | **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Yes | Approved |
 | **Phase 06** | Teacher Management (Faculty Master, Mentorship & Competition Coordinators) | 🟢 Completed | Yes | Approved |
 | **Phase 07** | Competition Management & Custom Venues (14 Competitions, Zero-Preload Venues, Eligibility Matrix) | 🟢 Completed | Yes | Approved |
-| **Phase 08** | Event Days & Multi-Venue Scheduling (3 Days, Conflict Prevention, Timetables) | 🟢 Completed | Yes | Ready for Review |
-| **Phase 09** | Registration Closing Automation (T-10m Cutoff, Countdown, Server Deadlines) | ⚪ Queued | Yes | Pending |
-| **Phase 10** | Live Competition Control & State Machine (Start, Pause, Resume, Complete) | ⚪ Not Started | Yes | Pending |
+| **Phase 08** | Event Days & Multi-Venue Scheduling (3 Days, Conflict Prevention, Timetables) | 🟢 Completed | Yes | Approved |
+| **Phase 09** | Registration Closing Automation (T-10m Cutoff, Countdown, Server Deadlines) | 🟢 Completed | Yes | Ready for Review |
+| **Phase 10** | Live Competition Control & State Machine (Start, Pause, Resume, Complete) | ⚪ Queued | Yes | Pending |
 | **Phase 11** | Central LED Live Display & Privacy Shield (Realtime Sync, Zero PII Leaks) | ⚪ Not Started | Yes | Pending |
 | **Phase 12** | Attendance Management (Student, Team, Teacher Tracking) | ⚪ Not Started | Yes | Pending |
 | **Phase 13** | Analytics, Reporting & Multi-Format Exporter (XLSX, CSV, PDF, Charts) | ⚪ Not Started | Yes | Pending |
@@ -207,6 +207,31 @@
 
 ---
 
+## Phase 9 Deliverables & Verification Checklist (Ready for Review)
+
+- [x] Created database migration `20261118000009_registration_cutoff_automation.sql`
+- [x] Established `registration_cutoffs` source-of-truth table and `registration_cutoff_history` audit ledger
+- [x] Implemented database transaction cutoff verification trigger `trg_verify_registration_cutoff` on `registrations`
+- [x] Implemented authoritative automatic cutoff formula: $\text{Cutoff} = \text{Start Time} - 10\text{ minutes}$ in Asia/Kolkata IST
+- [x] Supported all 7 standard registration statuses: `OPEN`, `CLOSING_SOON`, `FIVE_MINUTES_LEFT`, `CLOSED`, `EXTENDED`, `REOPENED`, `MANUALLY_CLOSED`
+- [x] Strictly maintained separation between Registration Availability and Competition Execution Status (zero auto-start of contests)
+- [x] Built live, server-synchronized Countdown component (`CountdownTimer`) with auto-tick interval and custom palette badges
+- [x] Built dedicated Registration Control Dashboard (`/registrations/control` and `/live/registration-status`) with 8 summary KPI cards
+- [x] Built Admin Override dialogues: Extend Registration, Reopen Registration, and Manually Close Early with mandatory reasons
+- [x] Built Cutoff Audit History modal displaying chronological actions, actors, and previous/new deadlines
+- [x] Integrated cutoff gatekeeper inside `createIndividualRegistrationAction`, `createGroupRegistrationAction`, and spot registrations
+- [x] Implemented cutoff recalculation and active override reconciliation upon Phase 8 schedule modifications
+- [x] Supported multiple sessions per competition with discrete session cutoff evaluation
+- [x] Protected unscheduled competitions with `SCHEDULE NOT AVAILABLE` notice and explicit administrative toggle
+- [x] Built live Countdown Widget on the main Admin Dashboard (`/dashboard`)
+- [x] Embedded live cutoff status alert and disabled submit protection inside `/registrations/individual` and `/registrations/spot`
+- [x] Integrated with Phase 2 RBAC (`Registrations.view`, `Registrations.create`, `Registrations.edit`, `Registrations.manage`)
+- [x] Captured all 14 Phase 9 visual verification screenshots in `docs/screenshots/phase-9/`
+- [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
+- [x] Verified zero Next.js production build errors (`npm run build` across 77 App Router routes)
+
+---
+
 ## Database Migration Log
 
 | Version | Migration Script | Description | Status |
@@ -219,6 +244,7 @@
 | `20261118000006` | `supabase/migrations/20261118000006_teacher_management.sql` | Sequence `teacher_id_seq_2026`, tables `teachers`, `teacher_student_assignments`, `teacher_competition_assignments`, `teacher_venue_assignments`, triggers, and RLS | Applied |
 | `20261118000007` | `supabase/migrations/20261118000007_competition_and_venue_management.sql` | Sequences `venue_id_seq_2026`, `competition_id_seq_2026`, tables `venues` (zero preload), `competitions`, `competition_categories`, triggers, and RLS | Applied |
 | `20261118000008` | `supabase/migrations/20261118000008_event_days_and_venue_scheduling.sql` | Sequence `schedule_seq_2026`, tables `event_days_config`, `competition_schedules`, `schedule_registrations`, `schedule_teacher_assignments`, collision trigger, and RLS | Applied |
+| `20261118000009` | `supabase/migrations/20261118000009_registration_cutoff_automation.sql` | Tables `registration_cutoffs`, `registration_cutoff_history`, transaction verification trigger `trg_verify_registration_cutoff`, and RLS | Applied |
 
 ---
 
@@ -231,4 +257,5 @@
 - **Phase 5 Completion:** Approved by user.
 - **Phase 6 Completion:** Approved by user.
 - **Phase 7 Completion:** Approved by user.
-- **Phase 8 Completion:** Ready for user review and approval.
+- **Phase 8 Completion:** Approved by user.
+- **Phase 9 Completion:** Ready for user review and approval.

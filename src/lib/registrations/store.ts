@@ -29,7 +29,14 @@ import { INITIAL_STUDENTS, INITIAL_CLASSES, getStudentById } from "@/lib/student
 import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
 
 // =====================================================================
-// 1. COMPETITIONS CATALOG (14 Core Competitions)
+// CUTOFF VALIDATOR HOOK (Phase 9 Integration without circular import)
+// =====================================================================
+type CutoffValidator = (compId: string, schedId?: string) => { is_allowed: boolean; reason?: string };
+let cutoffValidatorFn: CutoffValidator | null = null;
+
+export function registerCutoffValidator(fn: CutoffValidator | null) {
+  cutoffValidatorFn = fn;
+}
 // =====================================================================
 export const COMPETITIONS_CATALOG: Competition[] = INITIAL_COMPETITIONS.map((c, idx) => {
   // Determine participation format based on festival guidelines
@@ -1134,6 +1141,17 @@ export function createIndividualRegistration(
     };
   }
 
+  // 4b. Phase 9 Backend Cutoff Enforcement (Authoritative Server Deadline Check)
+  if (cutoffValidatorFn) {
+    const cutoffCheck = cutoffValidatorFn(competition.id, (input as any).scheduleId);
+    if (!cutoffCheck.is_allowed) {
+      return {
+        success: false,
+        error: cutoffCheck.reason || `Registration Closed: The registration deadline for ${competition.name_english} has passed.`,
+      };
+    }
+  }
+
   // 5. Generate Atomic Registration ID
   const newRegistrationCode = getNextRegistrationCode();
 
@@ -1254,6 +1272,17 @@ export function createGroupRegistration(
           error: `Team member "${s.student_name}" is already registered for this competition (${dup.matchedRegistration?.registration_code}).`,
         };
       }
+    }
+  }
+
+  // 7b. Phase 9 Backend Cutoff Enforcement (Authoritative Server Deadline Check)
+  if (cutoffValidatorFn) {
+    const cutoffCheck = cutoffValidatorFn(competition.id, (input as any).scheduleId);
+    if (!cutoffCheck.is_allowed) {
+      return {
+        success: false,
+        error: cutoffCheck.reason || `Registration Closed: The registration deadline for ${competition.name_english} has passed.`,
+      };
     }
   }
 

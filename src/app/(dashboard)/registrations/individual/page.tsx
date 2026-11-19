@@ -16,6 +16,7 @@ import {
   Trophy,
   ArrowRight,
   ShieldCheck,
+  AlertCircle,
 } from "lucide-react";
 import { Competition, Registration, RegistrationType } from "@/types/registration";
 import { Student } from "@/types/student";
@@ -24,6 +25,8 @@ import {
   createIndividualRegistrationAction,
   checkDuplicateRegistrationAction,
 } from "@/lib/registrations/actions";
+import { checkRegistrationAllowedAction } from "@/lib/cutoffs/actions";
+import { CutoffCheckResult } from "@/types/cutoff";
 import { getStudentsAction } from "@/lib/students/actions";
 import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
 
@@ -35,6 +38,7 @@ export default function IndividualRegistrationPage() {
   const [eventDay, setEventDay] = useState<number>(1);
   const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>("");
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [cutoffCheck, setCutoffCheck] = useState<CutoffCheckResult | null>(null);
 
   // Section B: Student Selection
   const [studentSearchQuery, setStudentSearchQuery] = useState("");
@@ -71,6 +75,9 @@ export default function IndividualRegistrationPage() {
   useEffect(() => {
     if (activeCompetition) {
       setEventDay(activeCompetition.event_day);
+      checkRegistrationAllowedAction(activeCompetition.id).then(setCutoffCheck);
+    } else {
+      setCutoffCheck(null);
     }
   }, [activeCompetition]);
 
@@ -350,15 +357,45 @@ export default function IndividualRegistrationPage() {
           </div>
 
           {activeCompetition && (
-            <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-2">
-              <span className="font-semibold text-slate-700">Eligible Categories:</span>
-              {activeCompetition.eligible_categories.map((c) => (
-                <span key={c} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
-                  {c}
-                </span>
-              ))}
-              <span className="text-slate-400">•</span>
-              <span>Scheduled Day: <strong>Day {activeCompetition.event_day}</strong></span>
+            <div className="space-y-2">
+              <div className="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs text-slate-600 flex flex-wrap items-center gap-2">
+                <span className="font-semibold text-slate-700">Eligible Categories:</span>
+                {activeCompetition.eligible_categories.map((c) => (
+                  <span key={c} className="px-2 py-0.5 rounded bg-white border border-slate-200 text-slate-700">
+                    {c}
+                  </span>
+                ))}
+                <span className="text-slate-400">•</span>
+                <span>Scheduled Day: <strong>Day {activeCompetition.event_day}</strong></span>
+              </div>
+
+              {/* Phase 9 Cutoff Alert Banner */}
+              {cutoffCheck && (
+                <div
+                  className={`p-3 rounded-lg border text-xs flex items-center justify-between gap-3 ${
+                    cutoffCheck.is_allowed
+                      ? "bg-[#E8F0EB] border-[#829B91]/30 text-[#2D5A43]"
+                      : "bg-rose-50 border-rose-200 text-rose-800"
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    {cutoffCheck.is_allowed ? (
+                      <CheckCircle2 className="w-4 h-4 text-[#2D5A43] shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
+                    )}
+                    <span>
+                      <strong>Registration Status:</strong>{" "}
+                      {cutoffCheck.is_allowed
+                        ? `OPEN (${cutoffCheck.effective_cutoff_formatted ? `Cutoff: ${cutoffCheck.effective_cutoff_formatted}` : "Accepting submissions"})`
+                        : cutoffCheck.reason}
+                    </span>
+                  </div>
+                  <span className="text-[10px] font-mono uppercase px-2 py-0.5 rounded bg-white/70 border border-current font-bold">
+                    {cutoffCheck.status.replace(/_/g, " ")}
+                  </span>
+                </div>
+              )}
             </div>
           )}
         </div>
@@ -572,6 +609,7 @@ export default function IndividualRegistrationPage() {
               !activeCompetition ||
               !isEligible ||
               Boolean(duplicateWarning) ||
+              Boolean(cutoffCheck && !cutoffCheck.is_allowed) ||
               isSubmitting
             }
             className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-[#829B91] hover:bg-[#6e837b] disabled:opacity-40 disabled:cursor-not-allowed shadow-md transition-all shrink-0"
