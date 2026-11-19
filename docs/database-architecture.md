@@ -76,4 +76,13 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Deterministic 4-point duplicate check: `idx_duplicate_reg_lookup` and query logic
   - Automated timestamp triggers: `trg_registrations_updated_at`, `trg_teams_updated_at`
   - Row Level Security (RLS) policies across all registration entities
-- Subsequent modules in Phases 6 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 6 Teacher Management Migration:** `20261118000006_teacher_management.sql` creates:
+  - Sequences: `teacher_id_seq_2026` (utilized for `TCH-2026-XXXXX`)
+  - Helper generation function: `generate_teacher_id()` returning atomic `TCH-2026-XXXXX`
+  - Tables: `teachers` (central master catalog), `teacher_student_assignments` (many-to-many mentorship allocations), `teacher_competition_assignments` (many-to-many competition coordinator assignments), `teacher_venue_assignments` (prepared architecture for Phase 8 Venue Management)
+  - Constraints & Foreign Keys: `teachers.institution_id` -> `institutions(id)`, `teachers.branch_id` -> `institution_branches(id)`, `teacher_student_assignments.student_id` -> `students(id)`, `teacher_competition_assignments.competition_id` -> `competitions(id)`
+  - Duplicate Active Prevention: Unique partial indexes `idx_teacher_student_unique_active` on `(teacher_id, student_id) WHERE status = 'ACTIVE'` and `idx_teacher_comp_unique_active` on `(teacher_id, competition_id) WHERE status = 'ACTIVE'`
+  - Soft Removal & Audit Preservation: Assignment records transition to `REMOVED` with `removed_at` and `removed_by` preserving full history
+  - Automated timestamp triggers: `trg_teachers_updated_at`, `trg_teacher_student_assignments_updated_at`, `trg_teacher_competition_assignments_updated_at`, `trg_teacher_venue_assignments_updated_at`
+  - Row Level Security (RLS) policies for viewing, creating, updating, and managing teachers and assignments
+- Subsequent modules in Phases 7 through 14 will apply versioned migrations without altering previously finalized structures.

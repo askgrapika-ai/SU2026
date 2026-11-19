@@ -65,8 +65,9 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     icon: GraduationCap,
     subItems: [
       { title: "All Teachers", href: "/teachers" },
-      { title: "Add Teachers", href: "/teachers/add" },
+      { title: "Add Teacher", href: "/teachers/new" },
       { title: "Teacher Assignments", href: "/teachers/assignments" },
+      { title: "Teacher Reports", href: "/teachers/reports" },
     ],
   },
   {

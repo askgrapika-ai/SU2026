@@ -56,6 +56,8 @@ export function getCompetitions(): Competition[] {
   return COMPETITIONS_CATALOG;
 }
 
+export { COMPETITIONS_CATALOG as INITIAL_COMPETITIONS };
+
 export function getCompetitionById(idOrCode: string): Competition | undefined {
   return COMPETITIONS_CATALOG.find(
     (c) => c.id === idOrCode || c.competition_code === idOrCode

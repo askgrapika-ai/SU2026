@@ -200,3 +200,41 @@ src/app/
    - Transaction-safe batch execution and Excel error report generation.
 7. **Soft Cancellation & Audit Trail:**
    - Deletions are strictly prohibited. Registrations can be cancelled with mandatory reason, actor attribution, and timestamp while preserving historical data.
+
+---
+
+## 8. Phase 6 Architecture: Teacher Management Module
+
+### Module Architecture & Principles
+1. **Master Teacher Database:**
+   - Teachers are maintained as independent master records in `teachers`.
+   - Each teacher receives an immutable, permanent Teacher ID formatted as `TCH-2026-XXXXX` powered by the sequence `teacher_id_seq_2026`.
+   - The Teacher ID is generated on the server side and remains completely unchanged across profile edits.
+   - Deactivated or archived teachers never have their IDs reused.
+2. **Institution & Branch Affiliation:**
+   - Every teacher is linked via foreign key to an existing participating institution (`institution_id`).
+   - Branch affiliation (`branch_id`) is optional; when supplied, the system strictly verifies branch ownership (`branch.institution_id === teacher.institution_id`).
+   - Free-text institution names cannot replace relational integrity.
+3. **Many-to-Many Student Mentorship Allocations:**
+   - Supported via `teacher_student_assignments`.
+   - A single teacher can mentor multiple students; a single student can have multiple assigned faculty guides.
+   - Assignment types include: `CLASS_COORDINATOR`, `STUDENT_COORDINATOR`, `GENERAL_COORDINATOR`.
+   - Integrity Rules: Assigned students must belong to the same institution. If the teacher is assigned to a branch, branch matching is enforced by default with an administrative cross-branch override option.
+   - Duplicate Active Prevention: Unique partial index `(teacher_id, student_id) WHERE status = 'ACTIVE'`.
+   - Soft Removal: Assignments are never physically deleted; they transition to `status = 'REMOVED'` with `removed_at` and `removed_by` for full audit preservation.
+4. **Competition Coordinator Duty Assignments:**
+   - Supported via `teacher_competition_assignments`.
+   - Directly integrated with the 14 festival competitions established in Phase 5.
+   - Assignment roles: `COMPETITION_COORDINATOR`, `INSTITUTION_COORDINATOR`, `TEAM_COORDINATOR`, `GENERAL_COORDINATOR`.
+   - Duplicate Active Prevention: Unique partial index `(teacher_id, competition_id) WHERE status = 'ACTIVE'`.
+5. **Venue Assignment Architecture (Prepared for Phase 8):**
+   - Architectural table `teacher_venue_assignments` established in PostgreSQL schema.
+   - Ready for foreign key link to `venues(id)` when Phase 8 Venue Management is formally introduced.
+   - In accordance with strict phase boundaries, no fake venue records are created prior to Phase 8.
+6. **Search, Advanced Filters & Multi-Format Reporting:**
+   - Debounced search-while-typing across Teacher ID, Name, Institution, Branch, Contact, Designation.
+   - Server-side filtering by institution type (Schools vs Colleges), institution, branch, designation, and status.
+   - 10 core relational reports with instant XLSX, CSV, and printable document exports.
+7. **Permission Enforcement & Activity Audit:**
+   - Reuses Phase 2 RBAC (`teachers.view`, `teachers.create`, `teachers.edit`, `teachers.delete`, `teachers.export`, `teachers.manage_student_assignments`, `teachers.manage_competition_assignments`, `teachers.manage_venue_assignments`).
+   - All profile creations, edits, status transitions, and assignment additions/removals are logged in `activity_logs`.

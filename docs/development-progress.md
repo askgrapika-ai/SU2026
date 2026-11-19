@@ -1,8 +1,8 @@
 # Development Progress — Bharatiya Samskruti Utsav 2026
 
 **Project Location:** `E:\anti gravity\SU2026`  
-**Current Status:** Phase 5 Completed & Verified (Awaiting User Sign-off for Phase 6)  
-**Overall Completion:** 35.7% (5 of 14 Phases Completed)  
+**Current Status:** Phase 6 Completed & Verified (Awaiting User Sign-off for Phase 7)  
+**Overall Completion:** 42.9% (6 of 14 Phases Completed)  
 
 ---
 
@@ -14,15 +14,15 @@
 | **Phase 02** | Authentication & Role-Based Access Control | 🟢 Completed | Approved |
 | **Phase 03** | Institution & Branch Management | 🟢 Completed | Approved |
 | **Phase 04** | Student Management (Central Master & Auto Categories) | 🟢 Completed | Approved |
-| **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Ready for User Review |
-| **Phase 06** | Competition Catalog & Eligibility Rules | ⚪ Queued | Awaiting Phase 5 Approval |
-| **Phase 07** | Event Days & Multi-Venue Scheduling | ⚪ Not Started | Awaiting Phase 6 Approval |
-| **Phase 08** | Registration Closing Automation (T-10m) | ⚪ Not Started | Awaiting Phase 7 Approval |
-| **Phase 09** | Live Competition Control & State Machine | ⚪ Not Started | Awaiting Phase 8 Approval |
-| **Phase 10** | Central LED Live Display & Privacy Shield | ⚪ Not Started | Awaiting Phase 9 Approval |
-| **Phase 11** | Competition Attendance Management | ⚪ Not Started | Awaiting Phase 10 Approval |
-| **Phase 12** | Analytics Dashboard & Multi-Format Reporting | ⚪ Not Started | Awaiting Phase 11 Approval |
-| **Phase 13** | Bulk Excel Import & Validation Engine | ⚪ Not Started | Awaiting Phase 12 Approval |
+| **Phase 05** | Registration Management (Pre/Spot, Ind/Group, Duplicates, Excel) | 🟢 Completed | Approved |
+| **Phase 06** | Teacher Management (Faculty Master, Mentorship & Coordinators) | 🟢 Completed | Ready for User Review |
+| **Phase 07** | Competition Management & Eligibility Rules | ⚪ Queued | Awaiting Phase 6 Approval |
+| **Phase 08** | Event Days & Multi-Venue Scheduling | ⚪ Not Started | Awaiting Phase 7 Approval |
+| **Phase 09** | Registration Closing Automation (T-10m) | ⚪ Not Started | Awaiting Phase 8 Approval |
+| **Phase 10** | Live Competition Control & State Machine | ⚪ Not Started | Awaiting Phase 9 Approval |
+| **Phase 11** | Central LED Live Display & Privacy Shield | ⚪ Not Started | Awaiting Phase 10 Approval |
+| **Phase 12** | Competition Attendance Management | ⚪ Not Started | Awaiting Phase 11 Approval |
+| **Phase 13** | Analytics Dashboard & Multi-Format Reporting | ⚪ Not Started | Awaiting Phase 12 Approval |
 | **Phase 14** | End-to-End System Audit & Deployment | ⚪ Not Started | Awaiting Phase 13 Approval |
 
 ---
@@ -139,6 +139,40 @@
 
 ---
 
+## Phase 6 Deliverables: Teacher Management (Completed & Verified)
+
+1. **Central Faculty Master Database:**
+   - Dedicated `teachers` table with atomic, immutable sequence `TCH-2026-XXXXX` powered by `teacher_id_seq_2026`.
+   - Teacher IDs are generated on the server side, never manually edited, preserved across profile updates, and never reused.
+   - Preserves historical records through soft deactivation (`ACTIVE` / `INACTIVE`).
+2. **Institution & Branch Affiliation:**
+   - Strict foreign key relationship with participating schools and colleges.
+   - Dynamic branch filtering and relational ownership validation (`branch.institution_id === teacher.institution_id`).
+3. **Many-to-Many Student Mentorship Allocations (`/teachers/[id]/students`):**
+   - Faculty can mentor multiple students; students can have multiple faculty advisors.
+   - Assignment types: `CLASS_COORDINATOR`, `STUDENT_COORDINATOR`, `GENERAL_COORDINATOR`.
+   - Enforces same-institution rules and branch matching with optional cross-branch administrative override.
+   - Duplicate active prevention via partial unique index `idx_teacher_student_unique_active`.
+   - Soft removal (`status = 'REMOVED'`) preserving audit attribution (`removed_at`, `removed_by`).
+4. **Competition Coordinator Duty Allocations (`/teachers/[id]/competitions`):**
+   - Directly integrated with the 14 festival competitions seeded in Phase 5.
+   - Roles: `COMPETITION_COORDINATOR`, `INSTITUTION_COORDINATOR`, `TEAM_COORDINATOR`, `GENERAL_COORDINATOR`.
+   - Prevents duplicate active coordinator assignments.
+5. **Venue Assignment Architecture Preparation (`/teachers/[id]/venues`):**
+   - Established table `teacher_venue_assignments` ready for foreign key integration with `venues(id)` in Phase 8.
+   - In accordance with phase boundaries, no phantom venues are created prior to Phase 8.
+6. **Teacher Directory & Quick Views (`/teachers`):**
+   - Search-while-typing across ID, name, institution, branch, contact, and designation.
+   - 5 Quick Tab Views: All, Active, Inactive, Schools, Colleges.
+   - Direct CSV export and responsive data table with action dropdowns.
+7. **Teacher Reports & Analytics (`/teachers/reports`):**
+   - 10 core report metrics across institutions, branches, designations, student loads, competition duty, and roles.
+   - Export utilities: XLSX (`.xlsx` via native SheetJS), CSV, and printable views.
+8. **Visual Verification:**
+   - All 8 Phase 6 screenshots captured and cataloged in `docs/screenshots/phase-6/`.
+
+---
+
 ## Database Migration Log
 
 | Version | Migration Script | Description | Status |
@@ -148,3 +182,4 @@
 | `20261118000003` | `supabase/migrations/20261118000003_institution_management.sql` | Sequences `ins_id_seq_2026`, `brn_id_seq_2026`, tables `institutions`, `institution_branches`, triggers, and RLS | Applied |
 | `20261118000004` | `supabase/migrations/20261118000004_student_management.sql` | Tables `classes`, `students`, composite duplicate index, triggers, and RLS policies | Applied |
 | `20261118000005` | `supabase/migrations/20261118000005_registration_management.sql` | Sequences, tables `competitions`, `registrations`, `teams`, duplicate indexes, triggers, and RLS | Applied |
+| `20261118000006` | `supabase/migrations/20261118000006_teacher_management.sql` | Sequence `teacher_id_seq_2026`, tables `teachers`, `teacher_student_assignments`, `teacher_competition_assignments`, `teacher_venue_assignments`, triggers, and RLS | Applied |
