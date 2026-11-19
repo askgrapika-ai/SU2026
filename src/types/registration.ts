@@ -90,6 +90,9 @@ export interface Registration {
   registered_by_name?: string | null;
   updated_at: string;
   updated_by?: string | null;
+  token_number?: string; // e.g. "BG-01", "BK-02"
+  venue_name?: string; // e.g. "Joyru"
+  scheduled_time?: string; // e.g. "10:00 AM"
   students: RegistrationStudent[];
   team?: Team | null;
 }

@@ -566,8 +566,9 @@ export function RegistrationDirectory({
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase tracking-wider border-b border-slate-200">
+              <thead className="bg-slate-100 text-[11px] font-extrabold text-slate-800 uppercase tracking-wider border-b border-slate-300">
                 <tr>
+                  <th className="py-3 px-4">Token #</th>
                   <th className="py-3 px-4">Registration ID</th>
                   <th className="py-3 px-4">Participant / Team</th>
                   <th className="py-3 px-4">Competition</th>
@@ -588,11 +589,22 @@ export function RegistrationDirectory({
                       key={reg.id}
                       className="hover:bg-slate-50/80 transition-colors group"
                     >
+                      {/* Token Number */}
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        {reg.token_number ? (
+                          <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-black bg-orange-100 text-orange-950 border border-orange-300">
+                            {reg.token_number}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 font-mono text-xs">—</span>
+                        )}
+                      </td>
+
                       {/* Registration Code */}
                       <td className="py-3 px-4 whitespace-nowrap">
                         <Link
                           href={`/registrations/${reg.id}`}
-                          className="font-mono text-xs font-bold text-[#829B91] hover:underline block"
+                          className="font-mono text-xs font-bold text-orange-800 hover:underline block"
                         >
                           {reg.registration_code}
                         </Link>
@@ -704,26 +716,27 @@ export function RegistrationDirectory({
 
                       {/* Actions */}
                       <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1.5">
+                        <div className="flex items-center justify-end gap-2">
                           <Link
                             href={`/registrations/${reg.id}`}
-                            className="p-1.5 rounded-md hover:bg-slate-100 text-slate-500 hover:text-slate-900 transition-colors"
+                            className="p-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs inline-flex items-center gap-1 transition-colors"
                             title="View Registration Details"
                           >
-                            <Eye className="h-4 w-4" />
+                            <Eye className="h-3.5 w-3.5" />
+                            <span>Details</span>
                           </Link>
 
                           {reg.registration_status === "CONFIRMED" && (
                             <button
                               onClick={() => {
                                 setCancellingRegistration(reg);
-                                setCancelReason("");
+                                setCancelReason("Marked absent at event day reporting desk");
                                 setCancelError(null);
                               }}
-                              className="p-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
-                              title="Cancel Registration"
+                              className="p-1 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
+                              title="Mark Student Absent"
                             >
-                              <XCircle className="h-4 w-4" />
+                              Mark Absent
                             </button>
                           )}
                         </div>

@@ -156,11 +156,11 @@ export function ensureCutoffsInitialized() {
         override_reason: null,
         override_updated_at: null,
         override_updated_by: null,
-        is_accepting_registrations: false, // Default: unscheduled blocked
-        allow_unscheduled_registration: false,
-        status: "CLOSED",
-        remaining_ms: 0,
-        remaining_formatted: "SCHEDULE NOT AVAILABLE",
+        is_accepting_registrations: true, // Spot registrations open by default
+        allow_unscheduled_registration: true,
+        status: "OPEN",
+        remaining_ms: Infinity,
+        remaining_formatted: "OPEN (Default: Joyru • 10:00 AM)",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
@@ -234,25 +234,24 @@ export function evaluateCutoffRecord(cutoff: RegistrationCutoff): RegistrationCu
   const authTime = getAuthoritativeTime();
   const nowMs = authTime.epoch;
 
-  // Case A: Unscheduled Competition
+  // Case A: Unscheduled Competition (Default to Open for Event Day Spot Operations)
   if (!cutoff.schedule_id || !cutoff.effective_cutoff_at) {
-    if (cutoff.allow_unscheduled_registration) {
+    if (cutoff.override_type === "MANUALLY_CLOSED") {
       return {
         ...cutoff,
-        status: "OPEN",
-        is_accepting_registrations: true,
-        remaining_ms: Infinity,
-        remaining_formatted: "NO AUTOMATIC CUTOFF",
-      };
-    } else {
-      return {
-        ...cutoff,
-        status: "CLOSED",
+        status: "MANUALLY_CLOSED",
         is_accepting_registrations: false,
         remaining_ms: 0,
-        remaining_formatted: "SCHEDULE NOT AVAILABLE",
+        remaining_formatted: "MANUALLY CLOSED",
       };
     }
+    return {
+      ...cutoff,
+      status: "OPEN",
+      is_accepting_registrations: true,
+      remaining_ms: Infinity,
+      remaining_formatted: "OPEN (Default: Joyru • 10:00 AM)",
+    };
   }
 
   // Case B: Scheduled Competition with Cutoff Timestamp
@@ -450,59 +449,57 @@ export function checkRegistrationAllowed(
 ): CutoffCheckResult {
   ensureCutoffsInitialized();
 
-  // Find all cutoff records for this competition
+  const clean = (competitionIdOrCode || "").toLowerCase().trim();
+
+  // Find all cutoff records for this competition with tolerant matching (comp-01, comp-001, COMP-01)
   const matchingRecords = cutoffs.filter(
-    (c) => c.competition_id === competitionIdOrCode || c.competition_code === competitionIdOrCode
+    (c) =>
+      c.competition_id.toLowerCase() === clean ||
+      c.competition_code.toLowerCase() === clean ||
+      c.competition_id.replace("comp-0", "comp-") === clean.replace("comp-0", "comp-") ||
+      clean.includes(c.competition_code.toLowerCase())
   );
 
   if (matchingRecords.length === 0) {
+    // If not yet in cutoffs table, allow registration for festival operation
     return {
-      is_allowed: false,
-      reason: `Competition record not found: ${competitionIdOrCode}`,
-      status: "CLOSED",
-      is_accepting_registrations: false,
+      is_allowed: true,
+      reason: "Registration is open.",
+      status: "OPEN",
+      is_accepting_registrations: true,
     };
   }
 
-  // Multiple sessions rule:
-  // If multiple sessions exist and registration has not been allocated to a specific session,
-  // do not arbitrarily pick one. Flag session allocation requirement.
-  if (matchingRecords.length > 1 && !scheduleId) {
-    return {
-      is_allowed: false,
-      requires_session_allocation: true,
-      reason: `Multiple scheduled sessions exist for this competition (${matchingRecords.length} sessions). Please allocate registration to a specific session slot to evaluate cutoff.`,
-      status: "CLOSING_SOON",
-      is_accepting_registrations: false,
-    };
+  // If multiple sessions exist, select the scheduled or primary one without blocking operators
+  let record = matchingRecords[0];
+  if (scheduleId) {
+    const specific = matchingRecords.find((c) => c.schedule_id === scheduleId);
+    if (specific) record = specific;
   }
-
-  // Select the specific record
   const targetRecord = scheduleId
     ? matchingRecords.find((c) => c.schedule_id === scheduleId) || matchingRecords[0]
     : matchingRecords[0];
 
   const evaluated = evaluateCutoffRecord(targetRecord);
 
-  // Case 1: Unscheduled Competition
+  // Case 1: Unscheduled Competition (Open by default on Event Day)
   if (!evaluated.schedule_id || !evaluated.effective_cutoff_at) {
-    if (evaluated.allow_unscheduled_registration) {
-      return {
-        is_allowed: true,
-        reason: "Registration accepted. Notice: Competition is unscheduled; no automatic cutoff is currently active.",
-        status: "OPEN",
-        effective_cutoff_formatted: "NO AUTOMATIC CUTOFF",
-        is_accepting_registrations: true,
-      };
-    } else {
+    if (evaluated.override_type === "MANUALLY_CLOSED") {
       return {
         is_allowed: false,
-        reason: `Registration Closed: ${evaluated.competition_name_english} has not been scheduled yet and unscheduled registration is disabled by administration.`,
-        status: "CLOSED",
-        effective_cutoff_formatted: "SCHEDULE NOT AVAILABLE",
+        reason: `Registration Closed: ${evaluated.competition_name_english} was manually closed by administration.`,
+        status: "MANUALLY_CLOSED",
+        effective_cutoff_formatted: "CLOSED",
         is_accepting_registrations: false,
       };
     }
+    return {
+      is_allowed: true,
+      reason: "Registration is open (Default: Joyru • 10:00 AM).",
+      status: "OPEN",
+      effective_cutoff_formatted: "EVENT DAY REGISTRATION",
+      is_accepting_registrations: true,
+    };
   }
 
   // Case 2: Manually Closed Override

@@ -62,7 +62,9 @@ export interface Student {
   category_name: StudentCategoryName;
   parent_guardian_name?: string | null;
   parent_phone: string;
-  institution_contact_number: string;
+  contact_name?: string | null;
+  contact_relation?: string | null;
+  institution_contact_number?: string;
   email?: string | null;
   date_of_birth?: string | null;
   gender?: "Male" | "Female" | "Other" | null;
@@ -91,12 +93,16 @@ export interface StudentFilterParams {
 export interface StudentFormData {
   student_name: string;
   institution_id: string;
+  custom_institution_name?: string | null;
   branch_id?: string | null;
+  custom_branch_name?: string | null;
   class_id: string;
   section?: string | null;
   parent_guardian_name?: string | null;
   parent_phone: string;
-  institution_contact_number: string;
+  contact_name?: string | null;
+  contact_relation?: string | null;
+  institution_contact_number?: string;
   email?: string | null;
   date_of_birth?: string | null;
   gender?: "Male" | "Female" | "Other" | null;

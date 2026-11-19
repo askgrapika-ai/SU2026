@@ -92,50 +92,75 @@ export async function createStudentAction(
   if (!data.student_name || !data.student_name.trim()) {
     return { success: false, error: "Student name is required." };
   }
-  if (!data.institution_id) {
-    return { success: false, error: "Institution must be selected from the master database." };
+  if (!data.institution_id && !data.custom_institution_name) {
+    return { success: false, error: "School or college must be selected or entered." };
   }
   if (!data.class_id) {
-    return { success: false, error: "Class / Grade must be selected." };
+    return { success: false, error: "Class must be selected." };
   }
   if (!data.parent_phone || !data.parent_phone.trim()) {
-    return { success: false, error: "Parent phone number is required." };
-  }
-  if (!data.institution_contact_number || !data.institution_contact_number.trim()) {
-    return { success: false, error: "Institution contact number is required." };
-  }
-
-  // Validate Institution
-  const institution = INITIAL_INSTITUTIONS.find((i) => i.id === data.institution_id);
-  if (!institution) {
-    return { success: false, error: "Selected institution not found in database." };
-  }
-
-  // Validate Branch if provided
-  let branchName: string | null = null;
-  let branchCode: string | null = null;
-  if (data.branch_id) {
-    const branch = INITIAL_BRANCHES.find((b) => b.id === data.branch_id);
-    if (!branch) {
-      return { success: false, error: "Selected branch not found." };
-    }
-    if (branch.institution_id !== institution.id) {
-      return { success: false, error: "Selected branch does not belong to the chosen institution." };
-    }
-    branchName = branch.branch_name;
-    branchCode = branch.branch_code;
+    return { success: false, error: "Contact phone number is required." };
   }
 
   // Validate Class & Category Mapping
-  const targetClass = INITIAL_CLASSES.find((c) => c.id === data.class_id);
+  const targetClass = INITIAL_CLASSES.find((c) => c.id === data.class_id || c.class_name.toLowerCase() === data.class_id.toLowerCase());
   if (!targetClass) {
     return { success: false, error: "Selected class is invalid." };
   }
-  if (targetClass.institution_type !== institution.institution_type) {
-    return {
-      success: false,
-      error: `Class "${targetClass.class_name}" is only valid for ${targetClass.institution_type.toLowerCase()}s, but "${institution.institution_name}" is a ${institution.institution_type.toLowerCase()}.`,
-    };
+
+  // Validate Institution or dynamically register custom school/college
+  let institution = INITIAL_INSTITUTIONS.find((i) => i.id === data.institution_id);
+  if (!institution && data.custom_institution_name && data.custom_institution_name.trim()) {
+    const customInstName = data.custom_institution_name.trim();
+    const existing = INITIAL_INSTITUTIONS.find(
+      (i) => i.institution_name.toLowerCase() === customInstName.toLowerCase()
+    );
+    if (existing) {
+      institution = existing;
+    } else {
+      const isCollege = targetClass.institution_type === "COLLEGE" || /college|university|degree|junior/i.test(customInstName);
+      const newInstId = `ins-uuid-${Date.now()}`;
+      institution = {
+        id: newInstId,
+        institution_code: `INS-2026-${String(INITIAL_INSTITUTIONS.length + 1).padStart(5, "0")}`,
+        institution_name: customInstName,
+        institution_type: isCollege ? "COLLEGE" : "SCHOOL",
+        address: null,
+        city: "Visakhapatnam",
+        district: "Visakhapatnam",
+        state: "Andhra Pradesh",
+        pincode: null,
+        contact_number: data.parent_phone.trim(),
+        email: null,
+        principal_name: null,
+        teacher_coordinator_name: null,
+        teacher_coordinator_contact: null,
+        has_multiple_branches: false,
+        institution_status: "ACTIVE",
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        created_by: currentUser.id,
+      };
+      INITIAL_INSTITUTIONS.unshift(institution);
+    }
+  }
+
+  if (!institution) {
+    return { success: false, error: "Please choose an existing school or enter a school name." };
+  }
+
+  // Validate Branch if provided or register custom branch
+  let branchName: string | null = null;
+  let branchCode: string | null = null;
+  if (data.branch_id && data.branch_id !== "OTHER") {
+    const branch = INITIAL_BRANCHES.find((b) => b.id === data.branch_id);
+    if (branch) {
+      branchName = branch.branch_name;
+      branchCode = branch.branch_code;
+    }
+  } else if (data.custom_branch_name && data.custom_branch_name.trim()) {
+    branchName = data.custom_branch_name.trim();
+    branchCode = `BRN-2026-${String(INITIAL_BRANCHES.length + 1).padStart(5, "0")}`;
   }
 
   const category = INITIAL_CATEGORIES.find((cat) => cat.id === targetClass.category_id);
@@ -146,6 +171,9 @@ export async function createStudentAction(
   const studentId = `stu-uuid-${Date.now()}`;
   const studentCode = generateNextStudentCode();
   const now = new Date().toISOString();
+  const instContact = data.institution_contact_number?.trim() || institution.contact_number || data.parent_phone.trim();
+  const contactName = data.contact_name?.trim() || data.parent_guardian_name?.trim() || null;
+  const contactRelation = data.contact_relation?.trim() || "Parent";
 
   const newStudent: Student = {
     id: studentId,
@@ -155,7 +183,7 @@ export async function createStudentAction(
     institution_name: institution.institution_name,
     institution_code: institution.institution_code,
     institution_type: institution.institution_type,
-    branch_id: data.branch_id || null,
+    branch_id: data.branch_id && data.branch_id !== "OTHER" ? data.branch_id : null,
     branch_name: branchName,
     branch_code: branchCode,
     class_id: targetClass.id,
@@ -164,9 +192,11 @@ export async function createStudentAction(
     category_id: category.id,
     category_code: category.category_code,
     category_name: category.category_name,
-    parent_guardian_name: data.parent_guardian_name?.trim() || null,
+    parent_guardian_name: contactName,
     parent_phone: data.parent_phone.trim(),
-    institution_contact_number: data.institution_contact_number.trim(),
+    contact_name: contactName,
+    contact_relation: contactRelation,
+    institution_contact_number: instContact,
     email: data.email?.trim() || null,
     date_of_birth: data.date_of_birth || null,
     gender: data.gender || null,

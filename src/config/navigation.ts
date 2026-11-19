@@ -49,9 +49,10 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     href: "/registrations",
     icon: ClipboardList,
     subItems: [
+      { title: "Fast Spot Desk", href: "/registrations/spot" },
+      { title: "Pre-Reg Verification", href: "/registrations/pre" },
+      { title: "🖨️ Judge Calling Sheets", href: "/reports/judge-sheets" },
       { title: "All Registrations", href: "/registrations" },
-      { title: "Pre-Registrations", href: "/registrations/pre" },
-      { title: "Spot Registrations", href: "/registrations/spot" },
       { title: "Individual Registration", href: "/registrations/individual" },
       { title: "Group Registration", href: "/registrations/group" },
       { title: "Duplicate Records", href: "/registrations/duplicates" },
@@ -135,6 +136,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     href: "/reports",
     icon: BarChart3,
     subItems: [
+      { title: "🖨️ Judge Calling Sheets", href: "/reports/judge-sheets" },
       { title: "Analytics Dashboard", href: "/reports" },
       { title: "Student Reports", href: "/reports/students" },
       { title: "Institution Reports", href: "/reports/institutions" },

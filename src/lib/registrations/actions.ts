@@ -17,6 +17,7 @@ import {
   getRegistrations,
   getRegistrationById,
   getCompetitions,
+  getCompetitionById,
   checkDuplicateRegistration,
   createIndividualRegistration,
   createGroupRegistration,
@@ -337,5 +338,50 @@ export async function processExcelImportAction(
     importedCount,
     failedCount,
     createdRegistrationCodes,
+  };
+}
+
+/**
+ * Server Action: Get Judge Calling Sheet Data for a Competition
+ */
+export async function getJudgeCallingSheetAction(
+  competitionIdOrCode: string
+): Promise<{
+  success: boolean;
+  competition?: Competition;
+  registrations: Registration[];
+  venueName: string;
+  scheduledTime: string;
+  totalParticipants: number;
+}> {
+  const comp = getCompetitionById(competitionIdOrCode);
+  if (!comp) {
+    return {
+      success: false,
+      registrations: [],
+      venueName: "Joyru",
+      scheduledTime: "10:00 AM",
+      totalParticipants: 0,
+    };
+  }
+
+  // Get all confirmed registrations for this competition
+  const allRegs = getRegistrations({
+    competitionId: comp.id,
+    status: "CONFIRMED",
+    pageSize: 500,
+  }).data;
+
+  const matching = allRegs.filter(
+    (r) => r.competition_code === comp.competition_code || r.competition_id === comp.id
+  );
+
+  return {
+    success: true,
+    competition: comp,
+    registrations: matching,
+    venueName: "Joyru",
+    scheduledTime: "10:00 AM",
+    totalParticipants: matching.length,
   };
 }

@@ -48,7 +48,7 @@ export const COMPETITIONS_CATALOG: Competition[] = INITIAL_COMPETITIONS.map((c, 
   const dayNumber = c.day === "Day 1" ? 1 : c.day === "Day 2" ? 2 : 3;
 
   return {
-    id: `comp-${String(idx + 1).padStart(3, "0")}`,
+    id: `comp-${String(idx + 1).padStart(2, "0")}`, // Unified 2-digit comp-01, comp-02
     competition_code: c.code,
     name_telugu: c.teluguName,
     name_english: c.englishName,
@@ -66,16 +66,27 @@ export function getCompetitions(): Competition[] {
 export { COMPETITIONS_CATALOG as INITIAL_COMPETITIONS };
 
 export function getCompetitionById(idOrCode: string): Competition | undefined {
+  if (!idOrCode) return undefined;
+  const clean = idOrCode.toLowerCase().trim();
   return COMPETITIONS_CATALOG.find(
-    (c) => c.id === idOrCode || c.competition_code === idOrCode
+    (c) =>
+      c.id.toLowerCase() === clean ||
+      c.competition_code.toLowerCase() === clean ||
+      c.id.replace("comp-0", "comp-") === clean.replace("comp-0", "comp-") ||
+      clean.includes(c.competition_code.toLowerCase())
   );
 }
 
 // =====================================================================
-// 2. ATOMIC SEQUENCE COUNTERS
+// 2. ATOMIC SEQUENCE COUNTERS & PER-COMPETITION TOKEN GENERATOR
 // =====================================================================
 let regSequence = 0;
 let teamSequence = 0;
+
+// Per-competition sequential token counters starting from 1 for each competition
+const competitionTokenCounters: Record<string, number> = {};
+
+import { COMPETITION_TOKEN_PREFIXES, DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
 
 export function getNextRegistrationCode(): string {
   regSequence += 1;
@@ -85,6 +96,18 @@ export function getNextRegistrationCode(): string {
 export function getNextTeamCode(): string {
   teamSequence += 1;
   return "TEAM-2026-" + String(teamSequence).padStart(5, "0");
+}
+
+export function getNextCompetitionToken(competitionCodeOrId: string): string {
+  const comp = getCompetitionById(competitionCodeOrId);
+  const code = comp?.competition_code || competitionCodeOrId.toUpperCase();
+  const prefix = COMPETITION_TOKEN_PREFIXES[code] || code.replace("COMP-", "T");
+
+  const currentCount = competitionTokenCounters[code] || 0;
+  const nextCount = currentCount + 1;
+  competitionTokenCounters[code] = nextCount;
+
+  return `${prefix}-${String(nextCount).padStart(2, "0")}`;
 }
 
 // =====================================================================
@@ -361,8 +384,9 @@ export function createIndividualRegistration(
     }
   }
 
-  // 5. Generate Atomic Registration ID
+  // 5. Generate Atomic Registration ID & Competition Token
   const newRegistrationCode = getNextRegistrationCode();
+  const tokenNumber = getNextCompetitionToken(competition.competition_code);
 
   const newReg: Registration = {
     id: `reg-${Date.now()}`,
@@ -383,6 +407,9 @@ export function createIndividualRegistration(
     category_name: student.category_name,
     event_day: input.eventDay || competition.event_day,
     registration_status: "CONFIRMED",
+    token_number: tokenNumber,
+    venue_name: DEFAULT_FESTIVAL_VENUE,
+    scheduled_time: DEFAULT_FESTIVAL_TIME,
     registered_at: new Date().toISOString(),
     registered_by: "usr-admin",
     registered_by_name: actorName,
@@ -495,9 +522,10 @@ export function createGroupRegistration(
     }
   }
 
-  // 8. Generate atomic identifiers
+  // 8. Generate atomic identifiers & Competition Token
   const newRegistrationCode = getNextRegistrationCode();
   const newTeamCode = getNextTeamCode();
+  const tokenNumber = getNextCompetitionToken(competition.competition_code);
 
   const primaryStudent = memberStudents[0]!;
   const leaderId = input.teamLeaderStudentId || primaryStudent.id;
@@ -551,6 +579,9 @@ export function createGroupRegistration(
     category_name: leader.category_name,
     event_day: input.eventDay || competition.event_day,
     registration_status: "CONFIRMED",
+    token_number: tokenNumber,
+    venue_name: DEFAULT_FESTIVAL_VENUE,
+    scheduled_time: DEFAULT_FESTIVAL_TIME,
     registered_at: new Date().toISOString(),
     registered_by: "usr-admin",
     registered_by_name: actorName,

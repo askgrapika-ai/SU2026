@@ -44,10 +44,10 @@ export const EVENT_DAY_DATES: Record<1 | 2 | 3, string> = {
 };
 
 export const CATEGORY_CLASSES_MAP: Record<StudentCategoryName, string[]> = {
-  "Sub Juniors": ["LKG", "UKG", "1st Grade", "2nd Grade"],
-  "Juniors - 1": ["3rd Grade", "4th Grade", "5th Grade"],
-  "Juniors - 2": ["6th Grade", "7th Grade", "8th Grade"],
-  "Seniors": ["9th Grade", "10th Grade", "Intermediate 1st Year", "Intermediate 2nd Year"],
+  "Sub Juniors": ["LKG", "UKG", "1st Class", "2nd Class", "1st Grade", "2nd Grade"],
+  "Juniors - 1": ["3rd Class", "4th Class", "5th Class", "3rd Grade", "4th Grade", "5th Grade"],
+  "Juniors - 2": ["6th Class", "7th Class", "8th Class", "6th Grade", "7th Grade", "8th Grade"],
+  "Seniors": ["9th Class", "10th Class", "Intermediate 1st Year", "Intermediate 2nd Year", "9th Grade", "10th Grade"],
   "Super Seniors": ["Degree", "Postgraduate (PG)"],
 };
 

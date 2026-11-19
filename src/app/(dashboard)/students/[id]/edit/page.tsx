@@ -93,7 +93,7 @@ export default function EditStudentPage() {
           setSection(s.section || "");
           setGuardianName(s.parent_guardian_name || "");
           setParentPhone(s.parent_phone);
-          setInstitutionContact(s.institution_contact_number);
+          setInstitutionContact(s.institution_contact_number || "");
           setEmail(s.email || "");
         } else {
           setError(stuRes.error || "Student record not found.");

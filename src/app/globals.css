@@ -4,33 +4,33 @@
 
 @layer base {
   :root {
-    --background: 120 7% 97%; /* #F8F9F8 */
-    --foreground: 213 10% 18%; /* #292D32 */
+    --background: 210 20% 98%; /* #F8FAFC */
+    --foreground: 222 47% 11%; /* #0F172A - High Contrast Dark Slate */
 
     --card: 0 0% 100%; /* #FFFFFF */
-    --card-foreground: 213 10% 18%;
+    --card-foreground: 222 47% 11%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 213 10% 18%;
+    --popover-foreground: 222 47% 11%;
 
-    --primary: 157 12% 56%; /* #829B91 */
+    --primary: 20 90% 41%; /* #C2410C - Vibrant Saffron / Ochre */
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 137 10% 70%; /* #A9B9AE */
-    --secondary-foreground: 213 10% 18%;
+    --secondary: 175 77% 26%; /* #0F766E - Deep Peacock Teal */
+    --secondary-foreground: 0 0% 100%;
 
-    --muted: 120 5% 94%;
-    --muted-foreground: 206 6% 48%; /* #737B80 */
+    --muted: 210 40% 96%; /* #F1F5F9 */
+    --muted-foreground: 215 16% 47%; /* #64748B */
 
-    --accent: 140 25% 93%; /* #E8F0EB */
-    --accent-foreground: 157 25% 32%;
+    --accent: 24 95% 53%; /* #F97316 */
+    --accent-foreground: 0 0% 100%;
 
-    --destructive: 0 45% 66%; /* #CF8585 */
+    --destructive: 0 84% 60%; /* #DC2626 */
     --destructive-foreground: 0 0% 100%;
 
-    --border: 120 4% 91%; /* #E8EAE8 */
-    --input: 120 4% 91%;
-    --ring: 157 12% 56%;
+    --border: 214 32% 80%; /* #CBD5E1 - Distinct, visible borders */
+    --input: 214 32% 80%;
+    --ring: 20 90% 41%;
 
     --radius: 12px;
   }
@@ -46,6 +46,19 @@
     margin: 0;
     min-height: 100vh;
   }
+
+  /* Distinct disabled button state - instantly distinguishes from active */
+  button:disabled,
+  button[aria-disabled="true"],
+  input:disabled,
+  select:disabled {
+    opacity: 0.65 !important;
+    background-color: #E2E8F0 !important;
+    color: #94A3B8 !important;
+    border-color: #CBD5E1 !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+  }
 }
 
 /* Custom subtle scrollbar */
@@ -59,10 +72,44 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #d8deda;
+  background: #cbd5e1;
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #bcc6bf;
+  background: #94a3b8;
+}
+
+/* Clean A4 Print Layout for Judge Sheets */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  /* Hide navigation, sidebars, headers, action buttons on print */
+  header,
+  nav,
+  aside,
+  .no-print,
+  button,
+  .print-hide {
+    display: none !important;
+  }
+
+  .print-container {
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 10mm !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 10mm;
+  }
 }

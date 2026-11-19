@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import {
   Zap,
@@ -12,608 +12,846 @@ import {
   Building2,
   Calendar,
   X,
-  Printer,
   ArrowRight,
   Plus,
   RefreshCw,
   Trophy,
+  Pin,
+  MapPin,
+  Clock,
+  Sparkles,
 } from "lucide-react";
 import { Competition, Registration } from "@/types/registration";
-import { Student } from "@/types/student";
+import { Student, ClassGrade } from "@/types/student";
+import { Institution, InstitutionBranch } from "@/types/institution";
 import {
   getCompetitionsAction,
   createIndividualRegistrationAction,
   createGroupRegistrationAction,
   checkDuplicateRegistrationAction,
 } from "@/lib/registrations/actions";
-import { getStudentsAction } from "@/lib/students/actions";
+import {
+  getStudentsAction,
+  getClassesAction,
+  createStudentAction,
+} from "@/lib/students/actions";
+import { getInstitutionsAction } from "@/lib/institutions/actions";
+import { DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
 
 export default function SpotRegistrationDeskPage() {
-  // Step 1: Event Day selection (default Day 1)
-  const [eventDay, setEventDay] = useState<number>(1);
-
-  // Step 2: Competitions
-  const [allCompetitions, setAllCompetitions] = useState<Competition[]>([]);
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>("");
-
-  // Step 3: Student Search & Selection
-  const [studentSearchQuery, setStudentSearchQuery] = useState("");
-  const [studentSearchResults, setStudentSearchResults] = useState<Student[]>([]);
-  const [searchingStudents, setSearchingStudents] = useState(false);
-  const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
-
-  // Format selection
+  // Format Selection (Individual vs Group)
   const [participationFormat, setParticipationFormat] = useState<"INDIVIDUAL" | "GROUP">("INDIVIDUAL");
 
-  // Group Details (if group)
-  const [teamName, setTeamName] = useState("");
-  const [additionalMembers, setAdditionalMembers] = useState<Student[]>([]);
+  // Reference Data
+  const [allCompetitions, setAllCompetitions] = useState<Competition[]>([]);
+  const [allClasses, setAllClasses] = useState<ClassGrade[]>([]);
+  const [allInstitutions, setAllInstitutions] = useState<Institution[]>([]);
+  const [loadingInitial, setLoadingInitial] = useState(true);
 
-  // Duplicate Check & Validation
-  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
-  const [duplicateRegistrationCode, setDuplicateRegistrationCode] = useState<string | null>(null);
+  // Selected Competition
+  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>("");
+
+  // Pinned School (The 30+ Students feature)
+  const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>("");
+  const [isOtherInstitution, setIsOtherInstitution] = useState(false);
+  const [customInstitutionName, setCustomInstitutionName] = useState("");
+  const [customBranchName, setCustomBranchName] = useState("");
+  const [isSchoolPinned, setIsSchoolPinned] = useState(true);
+
+  // Participant Form
+  const [studentName, setStudentName] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState("");
+  const [contactNumber, setContactNumber] = useState("");
+  const [contactName, setContactName] = useState("");
+  const [contactRelation, setContactRelation] = useState("Father");
+
+  // Group Details (if Group format)
+  const [teamName, setTeamName] = useState("");
+  const [groupMembers, setGroupMembers] = useState<Array<{ name: string; classId: string; phone: string }>>([]);
+  const [newMemberName, setNewMemberName] = useState("");
+
+  // Auto-search existing students in the festival
+  const [existingStudentSearch, setExistingStudentSearch] = useState("");
+  const [searchResults, setSearchResults] = useState<Student[]>([]);
+  const [searchingExisting, setSearchingExisting] = useState(false);
+  const [selectedMasterStudent, setSelectedMasterStudent] = useState<Student | null>(null);
+
+  // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
+  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
-  // Success State
-  const [successRegistration, setSuccessRegistration] = useState<Registration | null>(null);
+  // Success State (Clean card popup)
+  const [successDetails, setSuccessDetails] = useState<{
+    tokenNumber: string;
+    studentName: string;
+    competitionName: string;
+    schoolName: string;
+    className: string;
+    venue: string;
+    time: string;
+  } | null>(null);
 
-  // Load competitions
+  const studentNameInputRef = useRef<HTMLInputElement>(null);
+
+  // 1. Load Reference Data
   useEffect(() => {
-    async function loadComps() {
-      const comps = await getCompetitionsAction();
-      setAllCompetitions(comps);
-      // Auto select first competition for current day
-      const dayComps = comps.filter((c) => c.event_day === eventDay);
-      if (dayComps.length > 0) {
-        setSelectedCompetitionId(dayComps[0].id);
+    async function init() {
+      setLoadingInitial(true);
+      try {
+        const [comps, clsRes, instRes] = await Promise.all([
+          getCompetitionsAction(),
+          getClassesAction(),
+          getInstitutionsAction({ limit: 100 }),
+        ]);
+
+        setAllCompetitions(comps);
+        setAllClasses(clsRes);
+        setAllInstitutions(instRes.institutions);
+
+        // Select first individual competition by default
+        const indComps = comps.filter((c) => c.participation_format !== "GROUP");
+        if (indComps.length > 0) {
+          setSelectedCompetitionId(indComps[0].id);
+        }
+
+        // Select first school if available
+        if (instRes.institutions.length > 0) {
+          setSelectedInstitutionId(instRes.institutions[0].id);
+        }
+      } catch (err) {
+        console.error("Failed to load reference data", err);
+      } finally {
+        setLoadingInitial(false);
       }
     }
-    loadComps();
+    init();
   }, []);
 
-  // Update selected competition when event day changes
-  useEffect(() => {
-    const dayComps = allCompetitions.filter((c) => c.event_day === eventDay);
-    if (dayComps.length > 0 && !dayComps.some((c) => c.id === selectedCompetitionId)) {
-      setSelectedCompetitionId(dayComps[0].id);
+  // Filter Competitions based on format (Individual vs Group)
+  const availableCompetitions = useMemo(() => {
+    if (participationFormat === "GROUP") {
+      return allCompetitions.filter((c) => c.participation_format === "GROUP" || c.participation_format === "BOTH");
     }
-  }, [eventDay, allCompetitions]);
+    return allCompetitions.filter((c) => c.participation_format === "INDIVIDUAL" || c.participation_format === "BOTH");
+  }, [allCompetitions, participationFormat]);
+
+  // When format switches, auto-select a valid competition
+  useEffect(() => {
+    if (availableCompetitions.length > 0) {
+      if (!availableCompetitions.some((c) => c.id === selectedCompetitionId)) {
+        setSelectedCompetitionId(availableCompetitions[0].id);
+      }
+    }
+  }, [availableCompetitions, selectedCompetitionId]);
 
   const activeCompetition = useMemo(() => {
     return allCompetitions.find((c) => c.id === selectedCompetitionId);
   }, [allCompetitions, selectedCompetitionId]);
 
-  // Adjust participation format if competition only allows one format
-  useEffect(() => {
-    if (activeCompetition) {
-      if (activeCompetition.participation_format === "GROUP") {
-        setParticipationFormat("GROUP");
-      } else if (activeCompetition.participation_format === "INDIVIDUAL") {
-        setParticipationFormat("INDIVIDUAL");
-      }
-    }
-  }, [activeCompetition]);
+  // Selected Class details
+  const activeClass = useMemo(() => {
+    return allClasses.find((c) => c.id === selectedClassId || c.class_name === selectedClassId);
+  }, [allClasses, selectedClassId]);
 
-  // Search Students debounce
+  // Selected School details
+  const activeInstitution = useMemo(() => {
+    return allInstitutions.find((i) => i.id === selectedInstitutionId);
+  }, [allInstitutions, selectedInstitutionId]);
+
+  const effectiveSchoolName = isOtherInstitution
+    ? customInstitutionName.trim() || "Custom School"
+    : activeInstitution?.institution_name || "Unassigned School";
+
+  // Real-Time Category Eligibility Check
+  const eligibility = useMemo(() => {
+    if (!activeCompetition || !activeClass) return null;
+    const isEligible = activeCompetition.eligible_categories.includes(activeClass.category_name);
+    return {
+      isEligible,
+      categoryName: activeClass.category_name,
+      competitionName: activeCompetition.name_english,
+      eligibleCategories: activeCompetition.eligible_categories,
+    };
+  }, [activeCompetition, activeClass]);
+
+  // Existing student search debounce
   useEffect(() => {
-    if (!studentSearchQuery || studentSearchQuery.trim().length < 2) {
-      setStudentSearchResults([]);
+    if (!existingStudentSearch || existingStudentSearch.trim().length < 2) {
+      setSearchResults([]);
       return;
     }
-
     const timer = setTimeout(async () => {
-      setSearchingStudents(true);
+      setSearchingExisting(true);
       try {
-        const res = await getStudentsAction({
-          query: studentSearchQuery.trim(),
-          page: 1,
-          limit: 6,
-        });
-        setStudentSearchResults(res.students);
+        const res = await getStudentsAction({ query: existingStudentSearch.trim(), page: 1, limit: 5 });
+        setSearchResults(res.students);
       } catch (err) {
         console.error("Student search error", err);
       } finally {
-        setSearchingStudents(false);
+        setSearchingExisting(false);
       }
-    }, 200);
-
+    }, 250);
     return () => clearTimeout(timer);
-  }, [studentSearchQuery]);
+  }, [existingStudentSearch]);
 
-  // Check Eligibility
-  const isStudentEligible = useMemo(() => {
-    if (!selectedStudent || !activeCompetition) return false;
-    return activeCompetition.eligible_categories.includes(selectedStudent.category_name);
-  }, [selectedStudent, activeCompetition]);
+  // When an existing student is selected from search
+  const handleSelectExistingStudent = (st: Student) => {
+    setSelectedMasterStudent(st);
+    setStudentName(st.student_name);
+    setSelectedClassId(st.class_id);
+    setContactNumber(st.parent_phone);
+    setContactName(st.parent_guardian_name || "");
+    setContactRelation(st.contact_relation || "Father");
 
-  // Check Duplicate Registration on student selection
+    // Also select their institution if present
+    if (st.institution_id) {
+      setSelectedInstitutionId(st.institution_id);
+      setIsOtherInstitution(false);
+    }
+    setExistingStudentSearch("");
+    setSearchResults([]);
+  };
+
+  // Duplicate Check
   useEffect(() => {
-    async function runDupCheck() {
-      if (!selectedStudent || !activeCompetition) {
+    async function checkDup() {
+      if (!studentName.trim() || !activeClass || !activeCompetition) {
         setDuplicateWarning(null);
-        setDuplicateRegistrationCode(null);
         return;
       }
-
       const dup = await checkDuplicateRegistrationAction({
-        studentName: selectedStudent.student_name,
-        institutionId: selectedStudent.institution_id,
-        className: selectedStudent.class_name,
+        studentName: studentName.trim(),
+        institutionId: selectedInstitutionId || "other",
+        className: activeClass.class_name,
         competitionId: activeCompetition.id,
-        studentId: selectedStudent.id,
       });
-
-      if (dup.isDuplicate && dup.matchedRegistration) {
-        setDuplicateWarning(
-          `Student "${selectedStudent.student_name}" is already registered for this competition under ${dup.matchedRegistration.registration_code}.`
-        );
-        setDuplicateRegistrationCode(dup.matchedRegistration.registration_code);
+      if (dup.isDuplicate) {
+        setDuplicateWarning(dup.message || "This student is already registered for this competition.");
       } else {
         setDuplicateWarning(null);
-        setDuplicateRegistrationCode(null);
       }
     }
+    const t = setTimeout(checkDup, 300);
+    return () => clearTimeout(t);
+  }, [studentName, activeClass, activeCompetition, selectedInstitutionId]);
 
-    runDupCheck();
-  }, [selectedStudent, activeCompetition]);
+  // Submit Handler
+  const handleEnrollParticipant = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmissionError(null);
 
-  // Submit Spot Registration
-  const handleSubmitSpotRegistration = async () => {
-    if (!selectedStudent || !activeCompetition) return;
-    if (!isStudentEligible) {
-      setSubmissionError("Student category is not eligible for this competition.");
+    if (!studentName.trim()) {
+      setSubmissionError("Please enter the student's full name.");
       return;
     }
-    if (duplicateWarning) {
-      setSubmissionError("Cannot register: Duplicate registration detected for this competition.");
+    if (!selectedClassId) {
+      setSubmissionError("Please select the student's class.");
+      return;
+    }
+    if (!contactNumber.trim()) {
+      setSubmissionError("Please enter a contact mobile number.");
+      return;
+    }
+    if (isOtherInstitution && !customInstitutionName.trim()) {
+      setSubmissionError("Please enter the name of the school or college.");
+      return;
+    }
+    if (!activeCompetition) {
+      setSubmissionError("Please select a competition.");
+      return;
+    }
+
+    if (eligibility && !eligibility.isEligible) {
+      setSubmissionError(
+        `Eligibility Mismatch: Class ${activeClass?.class_name} falls under "${eligibility.categoryName}", which is not eligible for ${activeCompetition.name_english}.`
+      );
       return;
     }
 
     setIsSubmitting(true);
-    setSubmissionError(null);
 
     try {
-      if (participationFormat === "INDIVIDUAL") {
-        const res = await createIndividualRegistrationAction({
-          registrationType: "SPOT_REGISTRATION",
-          eventDay,
-          competitionId: activeCompetition.id,
-          institutionId: selectedStudent.institution_id,
-          branchId: selectedStudent.branch_id,
-          studentId: selectedStudent.id,
+      let finalStudentId = selectedMasterStudent?.id;
+
+      // If new student, create master record first
+      if (!finalStudentId) {
+        const studentRes = await createStudentAction({
+          student_name: studentName.trim(),
+          institution_id: isOtherInstitution ? "OTHER" : selectedInstitutionId,
+          custom_institution_name: isOtherInstitution ? customInstitutionName.trim() : null,
+          custom_branch_name: isOtherInstitution ? customBranchName.trim() : null,
+          class_id: selectedClassId,
+          parent_phone: contactNumber.trim(),
+          contact_name: contactName.trim() || null,
+          contact_relation: contactRelation.trim() || "Parent",
         });
 
-        if (res.success && res.registration) {
-          setSuccessRegistration(res.registration);
-        } else {
-          setSubmissionError(res.error || "Failed to create spot registration.");
+        if (!studentRes.success || !studentRes.student) {
+          setSubmissionError(studentRes.error || "Could not register student profile.");
+          setIsSubmitting(false);
+          return;
         }
-      } else {
-        // Group / Team Spot Registration
+        finalStudentId = studentRes.student.id;
+      }
+
+      // Enroll into Competition
+      if (participationFormat === "GROUP") {
         if (!teamName.trim()) {
-          setSubmissionError("Please provide a Team Name for group registration.");
+          setSubmissionError("Please enter a Troupe / Team name.");
           setIsSubmitting(false);
           return;
         }
 
-        const memberIds = [selectedStudent.id, ...additionalMembers.map((m) => m.id)];
-        const res = await createGroupRegistrationAction({
-          registrationType: "SPOT_REGISTRATION",
-          eventDay,
-          competitionId: activeCompetition.id,
-          institutionId: selectedStudent.institution_id,
-          branchId: selectedStudent.branch_id,
+        const groupRes = await createGroupRegistrationAction({
           teamName: teamName.trim(),
-          teamLeaderStudentId: selectedStudent.id,
-          memberStudentIds: memberIds,
+          institutionId: selectedInstitutionId || "other",
+          competitionId: activeCompetition.id,
+          registrationType: "SPOT_REGISTRATION",
+          eventDay: activeCompetition.event_day,
+          memberStudentIds: [finalStudentId],
+          teamLeaderStudentId: finalStudentId,
         });
 
-        if (res.success && res.registration) {
-          setSuccessRegistration(res.registration);
-        } else {
-          setSubmissionError(res.error || "Failed to create group spot registration.");
+        if (!groupRes.success || !groupRes.registration) {
+          setSubmissionError(groupRes.error || "Failed to confirm group registration.");
+          setIsSubmitting(false);
+          return;
         }
+
+        setSuccessDetails({
+          tokenNumber: groupRes.registration.token_number || "TK-01",
+          studentName: `${teamName.trim()} (Lead: ${studentName.trim()})`,
+          competitionName: `${activeCompetition.name_telugu} (${activeCompetition.name_english})`,
+          schoolName: effectiveSchoolName,
+          className: activeClass?.class_name || "",
+          venue: groupRes.registration.venue_name || DEFAULT_FESTIVAL_VENUE,
+          time: groupRes.registration.scheduled_time || DEFAULT_FESTIVAL_TIME,
+        });
+      } else {
+        // Individual Registration
+        const regRes = await createIndividualRegistrationAction({
+          studentId: finalStudentId,
+          institutionId: selectedInstitutionId || "other",
+          competitionId: activeCompetition.id,
+          registrationType: "SPOT_REGISTRATION",
+          eventDay: activeCompetition.event_day,
+        });
+
+        if (!regRes.success || !regRes.registration) {
+          setSubmissionError(regRes.error || "Failed to confirm spot registration.");
+          setIsSubmitting(false);
+          return;
+        }
+
+        setSuccessDetails({
+          tokenNumber: regRes.registration.token_number || "TK-01",
+          studentName: studentName.trim(),
+          competitionName: `${activeCompetition.name_telugu} (${activeCompetition.name_english})`,
+          schoolName: effectiveSchoolName,
+          className: activeClass?.class_name || "",
+          venue: regRes.registration.venue_name || DEFAULT_FESTIVAL_VENUE,
+          time: regRes.registration.scheduled_time || DEFAULT_FESTIVAL_TIME,
+        });
       }
-    } catch (e: any) {
-      setSubmissionError(e.message || "An unexpected error occurred.");
+    } catch (err: any) {
+      console.error("Registration error:", err);
+      setSubmissionError(err?.message || "An unexpected error occurred.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Reset for next spot registration
-  const handleResetForNext = () => {
-    setSelectedStudent(null);
-    setStudentSearchQuery("");
-    setStudentSearchResults([]);
-    setAdditionalMembers([]);
-    setTeamName("");
+  // Next Student Action (Keeps school pinned!)
+  const handleEnrollNext = () => {
+    setSuccessDetails(null);
+    setStudentName("");
+    setSelectedMasterStudent(null);
     setDuplicateWarning(null);
-    setDuplicateRegistrationCode(null);
     setSubmissionError(null);
-    setSuccessRegistration(null);
+    setTeamName("");
+
+    // If school was NOT pinned, reset it
+    if (!isSchoolPinned) {
+      setIsOtherInstitution(false);
+      setCustomInstitutionName("");
+      setCustomBranchName("");
+    }
+
+    // Auto-focus student name input for immediate next entry
+    setTimeout(() => {
+      studentNameInputRef.current?.focus();
+    }, 100);
   };
 
-  return (
-    <div className="max-w-5xl mx-auto space-y-6">
-      {/* Header Banner */}
-      <div className="bg-linear-to-r from-amber-600 to-amber-700 text-white p-6 rounded-2xl shadow-md flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-        <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white mb-2">
-            <Zap className="h-3.5 w-3.5 fill-current" />
-            Fast Spot Registration Desk — Event Days
-          </div>
-          <h1 className="text-2xl font-black tracking-tight">Spot Registration Counter</h1>
-          <p className="text-sm text-amber-100 max-w-xl mt-1">
-            Rapid single-click spot registrations. Search existing students by ID or name, verify category eligibility, and instantly issue atomic Registration IDs.
-          </p>
-        </div>
+  if (loadingInitial) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[400px] space-y-3">
+        <RefreshCw className="h-8 w-8 text-orange-600 animate-spin" />
+        <p className="text-sm font-semibold text-slate-700">Loading Spot Registration Desk...</p>
+      </div>
+    );
+  }
 
-        <Link
-          href="/registrations"
-          className="px-4 py-2 text-xs font-semibold rounded-lg bg-white/10 hover:bg-white/20 text-white border border-white/20 transition-all shrink-0"
-        >
-          View All Registrations
-        </Link>
+  return (
+    <div className="max-w-4xl mx-auto space-y-6 pb-12">
+      {/* High-Contrast Classic Header */}
+      <div className="bg-gradient-to-r from-orange-700 via-amber-700 to-orange-800 text-white p-6 rounded-2xl shadow-lg border border-orange-900">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white mb-2 backdrop-blur-xs">
+              <Zap className="h-3.5 w-3.5 fill-current text-amber-300" />
+              Event Days Spot Enrollment Counter
+            </div>
+            <h1 className="text-2xl font-black tracking-tight text-white">
+              Fast Spot Registration Desk
+            </h1>
+            <p className="text-sm text-orange-100 mt-1">
+              Akondi Simhachalam Services Trust • Bharatiya Samskruti Utsav 2026
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Link
+              href="/reports/judge-sheets"
+              className="px-4 py-2 bg-white text-orange-800 rounded-xl font-bold text-xs hover:bg-orange-50 transition-colors shadow-sm inline-flex items-center gap-2"
+            >
+              <span>🖨️ Judge Calling Sheets</span>
+            </Link>
+          </div>
+        </div>
       </div>
 
-      {/* SUCCESS CONFIRMATION MODAL */}
-      {successRegistration && (
-        <div className="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-6 shadow-lg animate-in zoom-in-95 duration-200 space-y-4">
+      {/* Main Registration Form */}
+      <form onSubmit={handleEnrollParticipant} className="space-y-6">
+        {/* Step 1: Format Toggle (Individual vs Group) */}
+        <div className="bg-white p-4 rounded-xl border-2 border-slate-300 shadow-xs flex items-center justify-between gap-4">
+          <div>
+            <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
+              Step 1: Participation Format
+            </span>
+            <strong className="text-base text-slate-900 font-extrabold">
+              {participationFormat === "INDIVIDUAL" ? "Individual Solo Contestant" : "Group / Troupe Performance"}
+            </strong>
+          </div>
+          <div className="inline-flex rounded-xl p-1 bg-slate-100 border border-slate-300">
+            <button
+              type="button"
+              onClick={() => setParticipationFormat("INDIVIDUAL")}
+              className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                participationFormat === "INDIVIDUAL"
+                  ? "bg-orange-700 text-white shadow-sm"
+                  : "text-slate-700 hover:text-slate-900"
+              }`}
+            >
+              <User className="h-3.5 w-3.5" />
+              <span>Individual</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setParticipationFormat("GROUP")}
+              className={`px-4 py-2 rounded-lg text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                participationFormat === "GROUP"
+                  ? "bg-orange-700 text-white shadow-sm"
+                  : "text-slate-700 hover:text-slate-900"
+              }`}
+            >
+              <Users className="h-3.5 w-3.5" />
+              <span>Group / Troupe</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Step 2: Select Competition (Clean Telugu & English Names, NO CODES) */}
+        <div className="bg-white p-5 rounded-xl border-2 border-slate-300 shadow-xs space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="h-12 w-12 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold shadow-md">
-                <CheckCircle2 className="h-7 w-7" />
-              </div>
-              <div>
-                <span className="text-xs font-bold tracking-widest uppercase text-emerald-700 block">
-                  Spot Registration Issued Successfully!
-                </span>
-                <h2 className="text-2xl font-black font-mono text-emerald-900">
-                  {successRegistration.registration_code}
-                </h2>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-800 shadow-xs"
-              >
-                <Printer className="h-3.5 w-3.5" />
-                Print Entry Slip
-              </button>
-              <button
-                onClick={handleResetForNext}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
-              >
-                Next Student
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-            </div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
+              Step 2: Select Competition (Day 1, 2, or 3)
+            </label>
+            <span className="text-xs font-semibold text-slate-500">
+              Showing {availableCompetitions.length} {participationFormat.toLowerCase()} events
+            </span>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 pt-3 border-t border-emerald-200 text-xs">
-            <div>
-              <span className="text-emerald-700 font-semibold block">Participant:</span>
-              <strong className="text-slate-900 text-sm">
-                {successRegistration.team
-                  ? successRegistration.team.team_name
-                  : successRegistration.students[0]?.student_name}
-              </strong>
-            </div>
-            <div>
-              <span className="text-emerald-700 font-semibold block">Competition:</span>
-              <strong className="text-slate-900">
-                {successRegistration.competition_name_english} ({successRegistration.competition_code})
-              </strong>
-            </div>
-            <div>
-              <span className="text-emerald-700 font-semibold block">Institution:</span>
-              <span className="text-slate-800">{successRegistration.institution_name}</span>
-            </div>
-            <div>
-              <span className="text-emerald-700 font-semibold block">Category & Day:</span>
-              <span className="text-slate-800">
-                {successRegistration.category_name} • Day {successRegistration.event_day}
-              </span>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* DESK WORKFLOW FORM */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-6 space-y-6">
-        {/* STEP 1: EVENT DAY SELECTOR */}
-        <div>
-          <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-2">
-            Step 1: Select Festival Event Day
-          </label>
-          <div className="grid grid-cols-3 gap-3">
-            {[
-              { day: 1, label: "Day 1", date: "17 Dec 2026 (Thursday)" },
-              { day: 2, label: "Day 2", date: "18 Dec 2026 (Friday)" },
-              { day: 3, label: "Day 3", date: "19 Dec 2026 (Saturday)" },
-            ].map((d) => (
-              <button
-                key={d.day}
-                type="button"
-                onClick={() => setEventDay(d.day)}
-                className={`p-3 rounded-xl border text-left transition-all ${
-                  eventDay === d.day
-                    ? "border-amber-600 bg-amber-50/80 ring-2 ring-amber-600/20"
-                    : "border-slate-200 hover:border-slate-300 hover:bg-slate-50"
-                }`}
-              >
-                <div className="flex items-center justify-between mb-1">
-                  <span
-                    className={`text-sm font-bold ${
-                      eventDay === d.day ? "text-amber-800" : "text-slate-800"
-                    }`}
-                  >
-                    {d.label}
-                  </span>
-                  {eventDay === d.day && (
-                    <span className="h-2 w-2 rounded-full bg-amber-600" />
-                  )}
-                </div>
-                <span className="text-xs text-slate-500 block">{d.date}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* STEP 2: COMPETITION PICKER */}
-        <div>
-          <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block mb-2">
-            Step 2: Select Competition (Day {eventDay})
-          </label>
           <select
             value={selectedCompetitionId}
             onChange={(e) => setSelectedCompetitionId(e.target.value)}
-            className="w-full p-3 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 font-semibold focus:outline-hidden focus:ring-2 focus:ring-amber-500 focus:border-amber-500 text-sm"
+            className="w-full px-4 py-3 bg-white border-2 border-slate-400 rounded-xl text-base font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-orange-600 focus:border-orange-600 shadow-xs"
           >
-            {allCompetitions
-              .filter((c) => c.event_day === eventDay)
-              .map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.competition_code}: {c.name_english} ({c.name_telugu}) — [
-                  {c.participation_format}]
-                </option>
-              ))}
+            {availableCompetitions.map((comp) => (
+              <option key={comp.id} value={comp.id} className="py-2">
+                {comp.name_telugu} ({comp.name_english}) — Day {comp.event_day}
+              </option>
+            ))}
           </select>
 
-          {activeCompetition && (
-            <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600">
-              <span className="font-semibold text-slate-700">Eligible Categories:</span>
-              {activeCompetition.eligible_categories.map((cat) => (
-                <span
-                  key={cat}
-                  className="px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 font-medium"
-                >
-                  {cat}
-                </span>
-              ))}
-              <span className="text-slate-400">•</span>
-              <span className="font-semibold text-slate-700">Format:</span>
-              <span className="font-mono text-amber-700 font-bold">
-                {activeCompetition.participation_format}
-              </span>
-            </div>
-          )}
+          {/* Venue & Default Time Information */}
+          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 pt-1">
+            <span className="inline-flex items-center gap-1.5 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg text-orange-900 font-bold">
+              <MapPin className="h-3.5 w-3.5 text-orange-700" />
+              Venue: {DEFAULT_FESTIVAL_VENUE}
+            </span>
+            <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg text-blue-900 font-bold">
+              <Clock className="h-3.5 w-3.5 text-blue-700" />
+              Scheduled Time: {DEFAULT_FESTIVAL_TIME}
+            </span>
+            <span className="text-slate-500">
+              Eligible Categories: <strong className="text-slate-800">{activeCompetition?.eligible_categories.join(", ")}</strong>
+            </span>
+          </div>
         </div>
 
-        {/* STEP 3: STUDENT SEARCH & SELECTION */}
-        <div>
-          <div className="flex items-center justify-between mb-2">
-            <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
-              Step 3: Search Existing Student Master Record
+        {/* Step 3: Pinned School Bar (The 30+ Students Feature) */}
+        <div className="bg-amber-50/70 p-5 rounded-xl border-2 border-amber-300 shadow-xs space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Pin className="h-4 w-4 text-orange-700 fill-orange-700" />
+              <label className="text-xs font-extrabold uppercase tracking-wider text-orange-950">
+                Step 3: School / College (Pinned for Batch Entry)
+              </label>
+            </div>
+            <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={isSchoolPinned}
+                onChange={(e) => setIsSchoolPinned(e.target.checked)}
+                className="rounded-sm border-slate-400 text-orange-700 focus:ring-orange-600 h-4 w-4"
+              />
+              <span>Keep school pinned for next students (30+ students batch)</span>
             </label>
-            <Link
-              href="/students/add"
-              target="_blank"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-[#829B91] hover:underline"
-            >
-              <Plus className="h-3 w-3" />
-              Not found? Add student to master catalog
-            </Link>
           </div>
 
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              placeholder="Search by Student ID (STU-2026-XXXXX), Student Name, Parent Phone, or School..."
-              value={studentSearchQuery}
-              onChange={(e) => setStudentSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-sm focus:outline-hidden focus:ring-2 focus:ring-amber-500 focus:border-amber-500"
-            />
-            {searchingStudents && (
-              <RefreshCw className="absolute right-3.5 top-1/2 -translate-y-1/2 h-4 w-4 text-amber-600 animate-spin" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div>
+              <label className="text-xs font-bold text-slate-700 block mb-1">
+                Select Existing School / College
+              </label>
+              <select
+                value={isOtherInstitution ? "OTHER" : selectedInstitutionId}
+                onChange={(e) => {
+                  if (e.target.value === "OTHER") {
+                    setIsOtherInstitution(true);
+                  } else {
+                    setIsOtherInstitution(false);
+                    setSelectedInstitutionId(e.target.value);
+                  }
+                }}
+                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-orange-600 focus:border-orange-600"
+              >
+                {allInstitutions.map((inst) => (
+                  <option key={inst.id} value={inst.id}>
+                    {inst.institution_name} ({inst.city})
+                  </option>
+                ))}
+                <option value="OTHER" className="font-extrabold text-orange-800">
+                  ➕ Other (Type School / College Name)
+                </option>
+              </select>
+            </div>
+
+            {isOtherInstitution && (
+              <div className="space-y-2 md:col-span-2 bg-white p-3 rounded-xl border border-amber-300">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div>
+                    <label className="text-xs font-bold text-slate-800 block mb-1">
+                      School / College Full Name *
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. Sri Chaitanya Techno School"
+                      value={customInstitutionName}
+                      onChange={(e) => setCustomInstitutionName(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-orange-600"
+                      required={isOtherInstitution}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-bold text-slate-800 block mb-1">
+                      Branch / Campus Name (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="e.g. MVP Colony Branch"
+                      value={customBranchName}
+                      onChange={(e) => setCustomBranchName(e.target.value)}
+                      className="w-full px-3 py-2 bg-slate-50 border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-orange-600"
+                    />
+                  </div>
+                </div>
+              </div>
             )}
           </div>
-
-          {/* Search Results Dropdown */}
-          {studentSearchResults.length > 0 && !selectedStudent && (
-            <div className="mt-2 border border-slate-200 rounded-xl overflow-hidden divide-y divide-slate-100 bg-white shadow-lg max-h-60 overflow-y-auto">
-              {studentSearchResults.map((st) => (
-                <button
-                  key={st.id}
-                  type="button"
-                  onClick={() => {
-                    setSelectedStudent(st);
-                    setStudentSearchQuery("");
-                    setStudentSearchResults([]);
-                  }}
-                  className="w-full p-3 text-left hover:bg-amber-50/70 transition-colors flex items-center justify-between gap-3"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <strong className="text-sm font-bold text-slate-900">
-                        {st.student_name}
-                      </strong>
-                      <span className="font-mono text-xs px-1.5 py-0.5 rounded bg-slate-100 text-slate-700">
-                        {st.student_code}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-500 mt-0.5">
-                      {st.institution_name} • {st.class_name} ({st.category_name})
-                    </p>
-                  </div>
-                  <div className="text-right shrink-0">
-                    <span className="text-xs text-slate-400 font-mono block">
-                      {st.parent_phone}
-                    </span>
-                    <span className="text-[11px] font-bold text-amber-600">Select →</span>
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-
-          {/* SELECTED STUDENT DOSSIER CARD */}
-          {selectedStudent && (
-            <div className="mt-4 p-4 rounded-xl border border-slate-200 bg-slate-50/60 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-              <div className="flex items-start gap-3">
-                <div className="h-10 w-10 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center font-bold shrink-0">
-                  <User className="h-5 w-5" />
-                </div>
-                <div>
-                  <div className="flex items-center gap-2">
-                    <h4 className="text-base font-bold text-slate-900">
-                      {selectedStudent.student_name}
-                    </h4>
-                    <span className="font-mono text-xs font-semibold px-2 py-0.5 rounded-full bg-slate-200 text-slate-800">
-                      {selectedStudent.student_code}
-                    </span>
-                  </div>
-                  <p className="text-xs text-slate-600 mt-0.5">
-                    {selectedStudent.institution_name}{" "}
-                    {selectedStudent.branch_name && `(${selectedStudent.branch_name})`} •{" "}
-                    <strong>{selectedStudent.class_name}</strong>
-                  </p>
-                  <div className="flex items-center gap-2 mt-1 text-xs text-slate-500">
-                    <span>Category: <strong>{selectedStudent.category_name}</strong></span>
-                    <span>•</span>
-                    <span>Parent: {selectedStudent.parent_phone}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-3">
-                {/* Eligibility Pill */}
-                {isStudentEligible ? (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Eligible for {activeCompetition?.name_english}
-                  </span>
-                ) : (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
-                    <AlertTriangle className="h-3.5 w-3.5" />
-                    Category Ineligible ({selectedStudent.category_name})
-                  </span>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedStudent(null)}
-                  className="text-xs font-semibold text-slate-400 hover:text-slate-600 border border-slate-200 bg-white px-2.5 py-1 rounded-md"
-                >
-                  Change
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
-        {/* DUPLICATE WARNING ALERT */}
-        {duplicateWarning && (
-          <div className="p-4 rounded-xl border border-rose-300 bg-rose-50 text-rose-900 text-sm space-y-2 animate-in fade-in">
-            <div className="flex items-center gap-2 font-bold text-rose-800">
-              <AlertTriangle className="h-5 w-5 text-rose-600 shrink-0" />
-              Duplicate Registration Detected!
+        {/* Step 4: Participant Entry Fields (No DOB, No Email, Simplified Contact) */}
+        <div className="bg-white p-5 rounded-xl border-2 border-slate-300 shadow-xs space-y-4">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <label className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+              Step 4: Participant Details
+            </label>
+            <div className="relative">
+              <input
+                type="text"
+                placeholder="Search previously enrolled student..."
+                value={existingStudentSearch}
+                onChange={(e) => setExistingStudentSearch(e.target.value)}
+                className="text-xs px-3 py-1.5 pl-8 bg-slate-50 border border-slate-300 rounded-lg w-64 focus:bg-white focus:ring-2 focus:ring-orange-600"
+              />
+              <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+              {searchingExisting && (
+                <RefreshCw className="h-3 w-3 text-orange-600 animate-spin absolute right-2.5 top-1/2 -translate-y-1/2" />
+              )}
+
+              {/* Search dropdown */}
+              {searchResults.length > 0 && (
+                <div className="absolute right-0 top-full mt-1 w-80 bg-white border-2 border-slate-400 rounded-xl shadow-xl z-30 divide-y divide-slate-100 max-h-48 overflow-y-auto">
+                  {searchResults.map((s) => (
+                    <button
+                      key={s.id}
+                      type="button"
+                      onClick={() => handleSelectExistingStudent(s)}
+                      className="w-full text-left p-2.5 hover:bg-orange-50 transition-colors flex items-center justify-between"
+                    >
+                      <div>
+                        <strong className="text-xs font-bold text-slate-900 block">{s.student_name}</strong>
+                        <span className="text-[11px] text-slate-500 block">
+                          {s.class_name} • {s.institution_name}
+                        </span>
+                      </div>
+                      <span className="text-[11px] font-mono text-slate-400">{s.parent_phone}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-            <p className="text-xs text-rose-700">{duplicateWarning}</p>
-            {duplicateRegistrationCode && (
-              <div className="pt-1">
-                <Link
-                  href={`/registrations/${duplicateRegistrationCode}`}
-                  target="_blank"
-                  className="text-xs font-bold text-rose-800 underline hover:text-rose-950"
-                >
-                  Inspect Existing Registration ({duplicateRegistrationCode}) →
-                </Link>
-              </div>
-            )}
           </div>
-        )}
 
-        {/* STEP 4: GROUP / SQUAD EXTRA FIELDS (IF GROUP) */}
-        {activeCompetition?.participation_format === "GROUP" && selectedStudent && (
-          <div className="p-4 rounded-xl border border-indigo-200 bg-indigo-50/50 space-y-4">
-            <div className="flex items-center gap-2 text-indigo-900 font-bold text-sm">
-              <Users className="h-4 w-4 text-indigo-700" />
-              Team Squad Configuration
-            </div>
-
+          {/* Group Name (if group format) */}
+          {participationFormat === "GROUP" && (
             <div>
-              <label className="text-xs font-semibold text-slate-700 block mb-1">
-                Team Name (Required):
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Troupe / Team Name *
               </label>
               <input
                 type="text"
-                placeholder="e.g. Timpany Cultural Troupe, Sri Krishna Brundam..."
+                placeholder="e.g. Vijayanagara Folk Dance Troupe"
                 value={teamName}
                 onChange={(e) => setTeamName(e.target.value)}
-                className="w-full p-2.5 text-sm bg-white border border-slate-300 rounded-lg focus:outline-hidden focus:ring-2 focus:ring-indigo-500"
+                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                required
+              />
+            </div>
+          )}
+
+          {/* Student Name & Class */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                {participationFormat === "GROUP" ? "Team Leader / Primary Student Name *" : "Student Full Name *"}
+              </label>
+              <input
+                ref={studentNameInputRef}
+                type="text"
+                placeholder="e.g. Chanakya Akondi"
+                value={studentName}
+                onChange={(e) => setStudentName(e.target.value)}
+                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-base font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                required
               />
             </div>
 
-            <p className="text-xs text-slate-500">
-              Team Leader: <strong>{selectedStudent.student_name}</strong> ({selectedStudent.student_code}). Additional members can be added below or modified anytime before registration cutoff.
-            </p>
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Class * (Auto-assigns Category)
+              </label>
+              <select
+                value={selectedClassId}
+                onChange={(e) => setSelectedClassId(e.target.value)}
+                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                required
+              >
+                <option value="">-- Select Class --</option>
+                {allClasses.map((cls) => (
+                  <option key={cls.id} value={cls.id}>
+                    {cls.class_name} ({cls.category_name})
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        )}
 
-        {/* SUBMISSION ERROR */}
+          {/* Real-Time Category Eligibility Banner */}
+          {eligibility && (
+            <div
+              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                eligibility.isEligible
+                  ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold"
+                  : "bg-red-50 border-red-300 text-red-900 font-bold"
+              }`}
+            >
+              <div className="flex items-center gap-2">
+                {eligibility.isEligible ? (
+                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
+                ) : (
+                  <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
+                )}
+                <span>
+                  Category: <strong>{eligibility.categoryName}</strong> —{" "}
+                  {eligibility.isEligible
+                    ? `Eligible for ${activeCompetition?.name_english}`
+                    : `NOT ELIGIBLE for ${activeCompetition?.name_english} (Requires: ${eligibility.eligibleCategories.join(", ")})`}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* Duplicate Warning */}
+          {duplicateWarning && (
+            <div className="p-3 rounded-xl bg-amber-50 border-2 border-amber-400 text-amber-900 text-xs font-bold flex items-center gap-2">
+              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
+              <span>{duplicateWarning}</span>
+            </div>
+          )}
+
+          {/* Contact Details (Simplified to 3 simple text inputs) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Contact Mobile Number *
+              </label>
+              <input
+                type="tel"
+                placeholder="e.g. 9100604935"
+                value={contactNumber}
+                onChange={(e) => setContactNumber(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                required
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Contact Person Name
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. S. V. Murthy"
+                value={contactName}
+                onChange={(e) => setContactName(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+              />
+            </div>
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Relation (Text)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Father / Mother / Teacher"
+                value={contactRelation}
+                onChange={(e) => setContactRelation(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Error message */}
         {submissionError && (
-          <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
-            {submissionError}
+          <div className="p-4 rounded-xl bg-red-100 border-2 border-red-500 text-red-950 text-sm font-bold flex items-center gap-2.5 shadow-sm">
+            <AlertTriangle className="h-5 w-5 text-red-700 shrink-0" />
+            <span>{submissionError}</span>
           </div>
         )}
 
-        {/* SUBMISSION BUTTON */}
-        <div className="pt-4 border-t flex items-center justify-between">
-          <p className="text-xs text-slate-500">
-            * Spot registrations are finalized immediately with atomic sequence number.
-          </p>
+        {/* Action Buttons */}
+        <div className="flex items-center justify-end gap-3 pt-2">
           <button
-            type="button"
-            disabled={
-              !selectedStudent ||
-              !activeCompetition ||
-              !isStudentEligible ||
-              Boolean(duplicateWarning) ||
-              isSubmitting
-            }
-            onClick={handleSubmitSpotRegistration}
-            className="inline-flex items-center gap-2 px-6 py-3 rounded-xl font-bold text-sm text-white bg-amber-600 hover:bg-amber-700 disabled:opacity-40 disabled:cursor-not-allowed shadow-md transition-all"
+            type="submit"
+            disabled={isSubmitting || Boolean(eligibility && !eligibility.isEligible)}
+            className="w-full sm:w-auto px-8 py-3.5 bg-orange-700 hover:bg-orange-800 text-white rounded-xl font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSubmitting ? (
               <>
-                <RefreshCw className="h-4 w-4 animate-spin" />
-                Issuing Registration...
+                <RefreshCw className="h-5 w-5 animate-spin" />
+                <span>Confirming Spot Registration...</span>
               </>
             ) : (
               <>
-                <Zap className="h-4 w-4 fill-current" />
-                Confirm & Issue Spot Registration
+                <Zap className="h-5 w-5 fill-current text-amber-300" />
+                <span>⚡ Confirm & Issue Spot Registration</span>
               </>
             )}
           </button>
         </div>
-      </div>
+      </form>
+
+      {/* Clean Success Confirmation Pop-up Card */}
+      {successDetails && (
+        <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in">
+          <div className="bg-white rounded-2xl border-4 border-emerald-600 max-w-md w-full p-6 shadow-2xl text-center space-y-4">
+            <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto shadow-inner">
+              <CheckCircle2 className="h-8 w-8" />
+            </div>
+
+            <div>
+              <span className="text-xs font-black uppercase tracking-widest text-emerald-700 block">
+                Registration Successful
+              </span>
+              <h2 className="text-xl font-black text-slate-900 mt-1">
+                Participant Enrolled
+              </h2>
+            </div>
+
+            {/* Prominent Token Number Badge */}
+            <div className="bg-gradient-to-br from-orange-50 to-amber-100 border-2 border-orange-500 rounded-2xl p-4 shadow-sm">
+              <span className="text-xs font-extrabold text-orange-800 block uppercase tracking-wider">
+                Assigned Token Number
+              </span>
+              <div className="text-4xl font-black text-orange-900 tracking-tight my-1">
+                {successDetails.tokenNumber}
+              </div>
+              <span className="text-[11px] font-semibold text-slate-600 block">
+                Hand over physical pre-printed token card <strong>{successDetails.tokenNumber}</strong>
+              </span>
+            </div>
+
+            {/* Clean Participant Details */}
+            <div className="text-left bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
+              <div className="flex justify-between">
+                <span className="text-slate-500 font-semibold">Participant:</span>
+                <strong className="text-slate-900 font-bold">{successDetails.studentName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 font-semibold">Class:</span>
+                <strong className="text-slate-900 font-bold">{successDetails.className}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 font-semibold">Competition:</span>
+                <strong className="text-slate-900 font-bold">{successDetails.competitionName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500 font-semibold">School:</span>
+                <strong className="text-slate-900 font-bold">{successDetails.schoolName}</strong>
+              </div>
+              <div className="flex justify-between pt-1 border-t border-slate-200 text-orange-800">
+                <span className="font-semibold">Venue & Time:</span>
+                <strong className="font-extrabold">{successDetails.venue} • {successDetails.time}</strong>
+              </div>
+            </div>
+
+            {/* Single Action: Register Next Student */}
+            <div className="pt-2">
+              <button
+                type="button"
+                onClick={handleEnrollNext}
+                className="w-full py-3 bg-orange-700 hover:bg-orange-800 text-white rounded-xl font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>+ Enroll Next Participant (Same School)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

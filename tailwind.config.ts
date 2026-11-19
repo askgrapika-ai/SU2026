@@ -18,63 +18,63 @@ const config: Config = {
     extend: {
       colors: {
         // Core Palette
-        background: "#F8F9F8",
+        background: "#F8FAFC",
         surface: "#FFFFFF",
         card: {
           DEFAULT: "#FFFFFF",
-          foreground: "#292D32",
+          foreground: "#0F172A",
         },
         popover: {
           DEFAULT: "#FFFFFF",
-          foreground: "#292D32",
+          foreground: "#0F172A",
         },
         primary: {
-          DEFAULT: "#829B91",
+          DEFAULT: "#C2410C",
           foreground: "#FFFFFF",
-          hover: "#728A81",
+          hover: "#9A3412",
         },
         secondary: {
-          DEFAULT: "#A9B9AE",
-          foreground: "#292D32",
-          hover: "#98A99D",
+          DEFAULT: "#0F766E",
+          foreground: "#FFFFFF",
+          hover: "#115E59",
         },
         accent: {
-          DEFAULT: "#829B91",
+          DEFAULT: "#EA580C",
           foreground: "#FFFFFF",
-          soft: "#E8F0EB",
+          soft: "#FFEDD5",
         },
         muted: {
-          DEFAULT: "#F0F2F0",
-          foreground: "#737B80",
-          dim: "#A0A6AA",
+          DEFAULT: "#F1F5F9",
+          foreground: "#475569",
+          dim: "#94A3B8",
         },
-        border: "#E8EAE8",
-        input: "#E8EAE8",
-        ring: "#829B91",
+        border: "#CBD5E1",
+        input: "#CBD5E1",
+        ring: "#C2410C",
         
         // Soft Indian Cultural Accents
-        "soft-green": "#E8F0EB",
-        "soft-blue": "#EAF0F6",
-        "soft-beige": "#F4F0E8",
-        "soft-peach": "#F7ECE7",
+        "soft-green": "#DCFCE7",
+        "soft-blue": "#DBEAFE",
+        "soft-beige": "#FEF3C7",
+        "soft-peach": "#FFEDD5",
 
         // Text
         ink: {
-          primary: "#292D32",
-          secondary: "#737B80",
-          muted: "#A0A6AA",
+          primary: "#0F172A",
+          secondary: "#334155",
+          muted: "#64748B",
         },
 
         // Status Colors
         status: {
-          success: "#739C83",
-          "success-bg": "#E9F2EB",
-          warning: "#D6A66C",
-          "warning-bg": "#FBF1DF",
-          error: "#CF8585",
-          "error-bg": "#F8E9E7",
-          info: "#829BB5",
-          "info-bg": "#EAF0F6",
+          success: "#059669",
+          "success-bg": "#D1FAE5",
+          warning: "#D97706",
+          "warning-bg": "#FEF3C7",
+          error: "#DC2626",
+          "error-bg": "#FEE2E2",
+          info: "#2563EB",
+          "info-bg": "#DBEAFE",
         },
       },
       borderRadius: {

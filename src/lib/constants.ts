@@ -18,13 +18,33 @@ export const EVENT_INFO = {
   ],
 } as const;
 
+export const DEFAULT_FESTIVAL_VENUE = "Joyru";
+export const DEFAULT_FESTIVAL_TIME = "10:00 AM";
+
 export const STUDENT_CATEGORIES = [
-  { id: "sub-juniors", name: "Sub Juniors", classes: "LKG - 2nd Grade", order: 1 },
-  { id: "juniors-1", name: "Juniors - 1", classes: "3rd - 5th Grade", order: 2 },
-  { id: "juniors-2", name: "Juniors - 2", classes: "6th - 8th Grade", order: 3 },
-  { id: "seniors", name: "Seniors", classes: "9th Grade - Intermediate", order: 4 },
+  { id: "sub-juniors", name: "Sub Juniors", classes: "LKG - 2nd Class", order: 1 },
+  { id: "juniors-1", name: "Juniors - 1", classes: "3rd - 5th Class", order: 2 },
+  { id: "juniors-2", name: "Juniors - 2", classes: "6th - 8th Class", order: 3 },
+  { id: "seniors", name: "Seniors", classes: "9th Class - Intermediate", order: 4 },
   { id: "super-seniors", name: "Super Seniors", classes: "Degree - PG", order: 5 },
 ] as const;
+
+export const COMPETITION_TOKEN_PREFIXES: Record<string, string> = {
+  "COMP-01": "BG", // Bhagavad Gita
+  "COMP-02": "BP", // Bhagavata Padya Parayanam
+  "COMP-03": "BK", // Burrakatha
+  "COMP-04": "RM", // Ramayanam
+  "COMP-05": "BV", // Bharatiya Vignana Vaibhavam
+  "COMP-06": "HK", // Harikatha Paatalu
+  "COMP-07": "RS", // Rama Katha Sudha
+  "COMP-08": "QZ", // Quiz (Jnana Sangamam)
+  "COMP-09": "FD", // Janapada Nrutyalu (Folk Dance)
+  "COMP-10": "ST", // Story Telling
+  "COMP-11": "CW", // Craft Work
+  "COMP-12": "RD", // Retro Indian Dressing
+  "COMP-13": "EL", // Elocution
+  "COMP-14": "PR", // Inspirational Song Dances (Prerana)
+};
 
 export const INITIAL_COMPETITIONS = [
   // Day 1

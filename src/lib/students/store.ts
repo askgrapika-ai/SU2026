@@ -19,28 +19,28 @@ export const INITIAL_CATEGORIES: StudentCategory[] = [
     id: "cat-uuid-0001",
     category_code: "CAT-01",
     category_name: "Sub Juniors",
-    eligible_classes_desc: "LKG, UKG, 1st Grade, 2nd Grade",
+    eligible_classes_desc: "LKG, UKG, 1st Class, 2nd Class",
     sort_order: 1,
   },
   {
     id: "cat-uuid-0002",
     category_code: "CAT-02",
     category_name: "Juniors - 1",
-    eligible_classes_desc: "3rd Grade, 4th Grade, 5th Grade",
+    eligible_classes_desc: "3rd Class, 4th Class, 5th Class",
     sort_order: 2,
   },
   {
     id: "cat-uuid-0003",
     category_code: "CAT-03",
     category_name: "Juniors - 2",
-    eligible_classes_desc: "6th Grade, 7th Grade, 8th Grade",
+    eligible_classes_desc: "6th Class, 7th Class, 8th Class",
     sort_order: 3,
   },
   {
     id: "cat-uuid-0004",
     category_code: "CAT-04",
     category_name: "Seniors",
-    eligible_classes_desc: "9th Grade, 10th Grade, Intermediate 1st & 2nd Year",
+    eligible_classes_desc: "9th Class, 10th Class, Intermediate 1st & 2nd Year",
     sort_order: 4,
   },
   {
@@ -81,7 +81,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0003",
     class_code: "CLS-G01",
-    class_name: "1st Grade",
+    class_name: "1st Class",
     education_level: "PRIMARY",
     category_id: "cat-uuid-0001",
     category_code: "CAT-01",
@@ -93,7 +93,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0004",
     class_code: "CLS-G02",
-    class_name: "2nd Grade",
+    class_name: "2nd Class",
     education_level: "PRIMARY",
     category_id: "cat-uuid-0001",
     category_code: "CAT-01",
@@ -105,7 +105,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0005",
     class_code: "CLS-G03",
-    class_name: "3rd Grade",
+    class_name: "3rd Class",
     education_level: "PRIMARY",
     category_id: "cat-uuid-0002",
     category_code: "CAT-02",
@@ -117,7 +117,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0006",
     class_code: "CLS-G04",
-    class_name: "4th Grade",
+    class_name: "4th Class",
     education_level: "PRIMARY",
     category_id: "cat-uuid-0002",
     category_code: "CAT-02",
@@ -129,7 +129,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0007",
     class_code: "CLS-G05",
-    class_name: "5th Grade",
+    class_name: "5th Class",
     education_level: "UPPER_PRIMARY",
     category_id: "cat-uuid-0002",
     category_code: "CAT-02",
@@ -141,7 +141,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0008",
     class_code: "CLS-G06",
-    class_name: "6th Grade",
+    class_name: "6th Class",
     education_level: "UPPER_PRIMARY",
     category_id: "cat-uuid-0003",
     category_code: "CAT-03",
@@ -153,7 +153,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0009",
     class_code: "CLS-G07",
-    class_name: "7th Grade",
+    class_name: "7th Class",
     education_level: "UPPER_PRIMARY",
     category_id: "cat-uuid-0003",
     category_code: "CAT-03",
@@ -165,7 +165,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0010",
     class_code: "CLS-G08",
-    class_name: "8th Grade",
+    class_name: "8th Class",
     education_level: "HIGH_SCHOOL",
     category_id: "cat-uuid-0003",
     category_code: "CAT-03",
@@ -177,7 +177,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0011",
     class_code: "CLS-G09",
-    class_name: "9th Grade",
+    class_name: "9th Class",
     education_level: "HIGH_SCHOOL",
     category_id: "cat-uuid-0004",
     category_code: "CAT-04",
@@ -189,7 +189,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   {
     id: "cls-uuid-0012",
     class_code: "CLS-G10",
-    class_name: "10th Grade",
+    class_name: "10th Class",
     education_level: "HIGH_SCHOOL",
     category_id: "cat-uuid-0004",
     category_code: "CAT-04",
@@ -298,7 +298,7 @@ export function queryStudents(params: StudentFilterParams): {
       const matchInstName = stu.institution_name.toLowerCase().includes(q);
       const matchInstCode = stu.institution_code.toLowerCase().includes(q);
       const matchPhone = stu.parent_phone.includes(q);
-      const matchContact = stu.institution_contact_number.includes(q);
+      const matchContact = (stu.institution_contact_number || "").includes(q);
       const matchParent = (stu.parent_guardian_name || "").toLowerCase().includes(q);
 
       if (
