@@ -119,22 +119,52 @@ src/app/
 - **Database & Storage:** Hosted on Supabase (PostgreSQL with automated daily point-in-time backups).
 - **Environment Management:** Configuration provided via environment variables with `.env.example` reference.
 
-
 ---
 
 ## 5. Phase 3 Architecture: Institution & Branch Management Module
 
 ### Module Data Flow & Precedence
-1. **Master Directory Engine (src/components/institutions/institution-directory.tsx):**
-   - Centralized, multi-mode directory servicing /institutions (All), /institutions/schools (Schools), and /institutions/colleges (Colleges).
+1. **Master Directory Engine (`src/components/institutions/institution-directory.tsx`):**
+   - Centralized, multi-mode directory servicing `/institutions` (All), `/institutions/schools` (Schools), and `/institutions/colleges` (Colleges).
    - Real-time debounced query processing against institution code, name, contact, email, and location.
    - Comprehensive multi-faceted filtering (Type, Status, City, District, Branch structure).
 2. **Atomic Entity Code Generation:**
-   - Dedicated PostgreSQL sequences ins_id_seq_2026 and rn_id_seq_2026 guarantee collision-free, gapless ID allocation (INS-2026-XXXXX and BRN-2026-XXXXX).
+   - Dedicated PostgreSQL sequences `ins_id_seq_2026` and `brn_id_seq_2026` guarantee collision-free, gapless ID allocation (`INS-2026-XXXXX` and `BRN-2026-XXXXX`).
    - Immutability enforced: Institution and branch codes can never be altered or reassigned once issued.
 3. **Branch Network Relation:**
-   - Independent institution_branches entity maintaining strict 1:N foreign-key relationship to parent institutions(id) with cascading rules.
-   - Automated sync_institution_has_branches() trigger dynamically updates the parent institution's branch presence indicator.
+   - Independent `institution_branches` entity maintaining strict 1:N foreign-key relationship to parent `institutions(id)` with cascading rules.
+   - Automated `sync_institution_has_branches()` trigger dynamically updates the parent institution's branch presence indicator.
 4. **Soft Deactivation & Historical Preservation:**
    - Strict business rule: Physical deletions are blocked for active Trust participants.
-   - Deactivating an institution or campus branch toggles status to INACTIVE while preserving all linked historical records.
+   - Deactivating an institution or campus branch toggles status to `INACTIVE` while preserving all linked historical records.
+
+---
+
+## 6. Phase 4 Architecture: Student Management Module
+
+### Module Data Flow & Precedence
+1. **Central Student Master Catalog (`students` table):**
+   - Strictly decoupled from competition registrations. Every student receives exactly one permanent master profile regardless of how many competitions they join in future phases.
+   - Primary identifier is the permanent `student_code` (`STU-2026-XXXXX`), driven by sequence `stu_id_seq_2026`.
+2. **Automatic Category Determination Engine:**
+   - Predefined 16 class grades (`classes` table) mapped to 5 official festival categories:
+     - `CAT-01` Sub Juniors: LKG, UKG, 1st Grade, 2nd Grade
+     - `CAT-02` Juniors–1: 3rd Grade, 4th Grade, 5th Grade
+     - `CAT-03` Juniors–2: 6th Grade, 7th Grade
+     - `CAT-04` Seniors: 8th Grade, 9th Grade, 10th Grade
+     - `CAT-05` Super Seniors: Intermediate 1st/2nd Year, Degree, Post Graduate (PG)
+   - When the user selects a class, the category is automatically identified and dynamically displayed. Manual tampering is prevented.
+3. **Institution-Type Class Filtering:**
+   - Schools are restricted to classes from `LKG` to `10th Grade`.
+   - Colleges are restricted to `Intermediate 1st Year`, `Intermediate 2nd Year`, `Degree`, and `PG`.
+   - Changing the institution dynamically refilters the class grade dropdown and resets incompatible selections.
+4. **Soft Duplicate Detection Algorithm:**
+   - Normalization check on `First Name + Last Name + Institution + Class + Parent Phone`.
+   - Detects potential duplicates in real-time on the enrollment form, rendering a warning banner with direct links to existing records.
+   - Genuine siblings (sharing parent contact) and distinct students with matching names can proceed without artificial constraint blocks.
+5. **Strict ID Immutability:**
+   - The permanent Student ID (`STU-2026-XXXXX`) is locked in both frontend interfaces and server actions.
+   - Editing student demographic details, grade, or institution automatically recalculates the category while preserving the permanent Student ID and registration timestamp.
+6. **Strict Phase Boundary Enforcement:**
+   - Competition registrations, pre/spot registration workflows, registration IDs (`REG-2026-XXXXX`), and attendance are strictly reserved for subsequent phases.
+   - Student profile participation cards explicitly display *"No competition registrations available yet"* with zero dummy or fabricated numbers.

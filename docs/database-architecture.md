@@ -50,14 +50,22 @@ The database layer is built on **PostgreSQL** (managed via Supabase). It strictl
   - Sequences: `stu_id_seq_2026`, `reg_id_seq_2026`
   - Helper generation functions: `generate_student_id()`, `generate_registration_id()`
   - Reference tables: `event_days`, `student_categories`, `grade_mappings`, `venues`, `system_settings`
-- **Phase 2 Authentication & RBAC Migration:** 20261118000002_authentication_and_rbac.sql creates:
-  - Tables: user_profiles, oles, permissions, ole_permissions, user_roles, user_permissions, user_venue_assignments, ctivity_logs
-  - Immutable audit logs trigger: 	rg_prevent_activity_log_tampering
+- **Phase 2 Authentication & RBAC Migration:** `20261118000002_authentication_and_rbac.sql` creates:
+  - Tables: `user_profiles`, `roles`, `permissions`, `role_permissions`, `user_roles`, `user_permissions`, `user_venue_assignments`, `activity_logs`
+  - Immutable audit logs trigger: `trg_prevent_activity_log_tampering`
   - Row Level Security (RLS) policies across all auth tables
-- **Phase 3 Institution Management Migration:** 20261118000003_institution_management.sql creates:
-  - Sequences: ins_id_seq_2026, rn_id_seq_2026
-  - Helper generation functions: generate_institution_code(), generate_branch_code()
-  - Tables: institutions, institution_branches
-  - Automated timestamp and branch synchronization triggers: 	rg_institutions_updated_at, 	rg_branches_updated_at, 	rg_sync_institution_branches
+- **Phase 3 Institution Management Migration:** `20261118000003_institution_management.sql` creates:
+  - Sequences: `ins_id_seq_2026`, `brn_id_seq_2026`
+  - Helper generation functions: `generate_institution_code()`, `generate_branch_code()`
+  - Tables: `institutions`, `institution_branches`
+  - Automated timestamp and branch synchronization triggers: `trg_institutions_updated_at`, `trg_branches_updated_at`, `trg_sync_institution_branches`
   - Row Level Security (RLS) policies for viewing, creating, updating, and managing institutions and branches
-- Subsequent modules in Phases 4 through 14 will apply versioned migrations without altering previously finalized structures.
+- **Phase 4 Student Management Migration:** `20261118000004_student_management.sql` creates:
+  - Sequences: utilizes `stu_id_seq_2026`
+  - Helper generation function: `generate_student_id()` returning `STU-2026-XXXXX`
+  - Tables: `classes` (16 class grades mapped to `student_categories` and `institution_type`), `students` (central master catalog)
+  - Constraints & Foreign Keys: `students.institution_id` -> `institutions(id)`, `students.branch_id` -> `institution_branches(id)`, `students.class_id` -> `classes(id)`, `students.category_id` -> `student_categories(id)`
+  - Performance & Duplicate Index: `idx_students_duplicate_check ON students (lower(trim(first_name)), lower(trim(last_name)), institution_id, class_id, parent_phone)`, `idx_students_code`, `idx_students_category`
+  - Automated timestamp trigger: `trg_students_updated_at`
+  - Row Level Security (RLS) policies for viewing, creating, updating, and status-toggling students across authenticated roles
+- Subsequent modules in Phases 5 through 14 will apply versioned migrations without altering previously finalized structures.

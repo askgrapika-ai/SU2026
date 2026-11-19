@@ -2,8 +2,8 @@
 
 **Event:** భారతీయ సంస్కృతి ఉత్సవ్ - 2026 (Bharatiya Samskruti Utsav - 2026)  
 **Location:** `E:\anti gravity\SU2026`  
-**Current Phase:** Phase 2 Completed & Verified (Awaiting User Sign-off for Phase 3)  
-**Overall Completion:** 14.3% (2 of 14 Phases Completed)  
+**Current Phase:** Phase 4 Completed & Verified (Awaiting User Sign-off for Phase 5)  
+**Overall Completion:** 28.6% (4 of 14 Phases Completed)  
 
 ---
 
@@ -11,11 +11,11 @@
 
 | Phase | Description | Status | Approval Required | Verification |
 | :---: | :--- | :---: | :---: | :---: |
-| **Phase 01** | Project Foundation & Design System (Next.js, TypeScript, Tailwind, Shadcn, Supabase) | 🟢 Completed | Yes | Verified |
-| **Phase 02** | Authentication & Role-Based Access Control (RBAC, Supabase Auth, RLS) | 🟢 Completed | Yes | Verified |
-| **Phase 03** | Institution Management (Schools, Colleges, Branches, Search & Filter) | ⚪ Queued | Yes | Pending |
-| **Phase 04** | Student & Teacher Master Databases (STU-2026-XXXXX, Category Derivation) | ⚪ Not Started | Yes | Pending |
-| **Phase 05** | Registration Engine & Duplicate Detection (Pre/Spot Reg, Group & Single) | ⚪ Not Started | Yes | Pending |
+| **Phase 01** | Project Foundation & Design System (Next.js, TypeScript, Tailwind, Shadcn, Supabase) | 🟢 Completed | Yes | Approved |
+| **Phase 02** | Authentication & Role-Based Access Control (RBAC, Supabase Auth, RLS) | 🟢 Completed | Yes | Approved |
+| **Phase 03** | Institution Management (Schools, Colleges, Branches, Search & Filter) | 🟢 Completed | Yes | Approved |
+| **Phase 04** | Student Management (Central Master, STU-2026-XXXXX, Category Derivation) | 🟢 Completed | Yes | Ready for Review |
+| **Phase 05** | Registration Engine & Duplicate Detection (Pre/Spot Reg, Group & Single) | ⚪ Queued | Yes | Pending |
 | **Phase 06** | Competition Management & Eligibility Rules (Initial 14 Competitions) | ⚪ Not Started | Yes | Pending |
 | **Phase 07** | Event Days & Multi-Venue Scheduling (3 Days, Conflict Prevention) | ⚪ Not Started | Yes | Pending |
 | **Phase 08** | Registration Closing Automation (T-10m Cutoff, Countdown, Server Deadlines) | ⚪ Not Started | Yes | Pending |
@@ -28,7 +28,7 @@
 
 ---
 
-## Phase 2 Deliverables & Verification Checklist
+## Phase 2 Deliverables & Verification Checklist (Approved)
 
 - [x] Implemented Supabase SSR-compatible authentication with cookie session handling
 - [x] Public self-registration disabled; internal account issuance restricted to Super Admin / Admin
@@ -53,28 +53,53 @@
 
 ---
 
+## Phase 3 Deliverables & Verification Checklist (Approved)
 
-### Phase 3: Institution Management (Completed & Ready for Approval)
-- [x] Created database migration: supabase/migrations/20261118000003_institution_management.sql
-- [x] Defined atomic sequences ins_id_seq_2026 and rn_id_seq_2026 for INS-2026-XXXXX and BRN-2026-XXXXX
-- [x] Created institutions and institution_branches tables with constraints, indexes, and triggers
+- [x] Created database migration: `supabase/migrations/20261118000003_institution_management.sql`
+- [x] Defined atomic sequences `ins_id_seq_2026` and `brn_id_seq_2026` for `INS-2026-XXXXX` and `BRN-2026-XXXXX`
+- [x] Created `institutions` and `institution_branches` tables with constraints, indexes, and triggers
 - [x] Implemented Row Level Security (RLS) policies and automated branch synchronization trigger
-- [x] Defined TypeScript types in src/types/institution.ts
-- [x] Created server actions in src/lib/institutions/actions.ts with permission checks and activity logging
-- [x] Built reusable Institution Directory component (src/components/institutions/institution-directory.tsx)
-- [x] Built All Institutions page (/institutions) with debounced search, multi-filters, and CSV export
-- [x] Built dedicated Schools Directory page (/institutions/schools)
-- [x] Built dedicated Colleges Directory page (/institutions/colleges)
-- [x] Built Add Institution page (/institutions/add) with 4 structured sections, duplicate detection, and inline branches
-- [x] Built Edit Institution page (/institutions/[id]/edit) with strict ID immutability enforcement
-- [x] Built Institution Profile page (/institutions/[id]) with overview, leadership, branch table, statistics placeholders, and audit logs
-- [x] Built Branch Management interface (/institutions/branches) with Add/Edit modals and direct parent links
-- [x] Built Institution Reports & Analytics page (/institutions/reports) with 6 KPI cards, city/district demographics, and multi-format exports
+- [x] Defined TypeScript types in `src/types/institution.ts`
+- [x] Created server actions in `src/lib/institutions/actions.ts` with permission checks and activity logging
+- [x] Built reusable Institution Directory component (`src/components/institutions/institution-directory.tsx`)
+- [x] Built All Institutions page (`/institutions`) with debounced search, multi-filters, and CSV export
+- [x] Built dedicated Schools Directory page (`/institutions/schools`)
+- [x] Built dedicated Colleges Directory page (`/institutions/colleges`)
+- [x] Built Add Institution page (`/institutions/add`) with 4 structured sections, duplicate detection, and inline branches
+- [x] Built Edit Institution page (`/institutions/[id]/edit`) with strict ID immutability enforcement
+- [x] Built Institution Profile page (`/institutions/[id]`) with overview, leadership, branch table, statistics placeholders, and audit logs
+- [x] Built Branch Management interface (`/institutions/branches`) with Add/Edit modals and direct parent links
+- [x] Built Institution Reports & Analytics page (`/institutions/reports`) with 6 KPI cards, city/district demographics, and multi-format exports
 - [x] Enforced strict phase boundary: statistics placeholders explicitly indicate integration pending Phase 4 & 5 (zero fake numbers)
-- [x] Captured all 8 Phase 3 visual verification screenshots in docs/screenshots/phase-3/
-- [x] Verified zero TypeScript compilation errors (	sc --noEmit)
-- [x] Verified zero Next.js production build errors (
-pm run build across 64 routes)
+- [x] Captured all 8 Phase 3 visual verification screenshots in `docs/screenshots/phase-3/`
+- [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
+- [x] Verified zero Next.js production build errors (`npm run build`)
+
+---
+
+## Phase 4 Deliverables & Verification Checklist (Ready for Approval)
+
+- [x] Created database migration: `supabase/migrations/20261118000004_student_management.sql`
+- [x] Created `classes` table with 16 pre-seeded classes mapped to `student_categories` and `institution_type`
+- [x] Created `students` table with foreign keys to institutions, branches, classes, and categories
+- [x] Enforced atomic sequence-driven ID generation (`STU-2026-XXXXX` via `stu_id_seq_2026`)
+- [x] Built automatic category determination engine mapping class grade to 5 official categories (`CAT-01` to `CAT-05`)
+- [x] Enforced institution-type aware class filtering (School: LKG-10th; College: Inter, Degree, PG)
+- [x] Created composite index for soft duplicate detection: `(lower(first_name), lower(last_name), institution_id, class_id, parent_phone)`
+- [x] Defined TypeScript types in `src/types/student.ts`
+- [x] Built store and server actions in `src/lib/students/store.ts` and `src/lib/students/actions.ts`
+- [x] Built reusable Student Directory component (`src/components/students/student-directory.tsx`) with All Students + 5 Category tab views
+- [x] Built All Students page (`/students`) with live search while typing, multi-filters, and CSV export
+- [x] Built Add Student page (`/students/add`) with 5 sections, dynamic branch loading, duplicate warning, and auto-category badge
+- [x] Built Edit Student page (`/students/[id]/edit`) with permanent ID lock and category recalculation
+- [x] Built Student Profile Dossier (`/students/[id]`) with 5 tabs/sections and zero fake registration counts ("No competition registrations available yet")
+- [x] Built Student Search page (`/students/search`)
+- [x] Built Student Reports & Analytics page (`/students/reports`) with 6 KPI cards, category/institution bars, and CSV/Excel/Print exports
+- [x] Captured all 9 Phase 4 visual verification screenshots in `docs/screenshots/phase-4/`
+- [x] Verified zero TypeScript compilation errors (`tsc --noEmit`)
+- [x] Verified zero Next.js production build errors (`npm run build` across 64 App Router routes)
+
+---
 
 ## Database Migration Log
 
@@ -82,6 +107,8 @@ pm run build across 64 routes)
 | :---: | :--- | :--- | :---: |
 | `20261118000001` | `supabase/migrations/20261118000001_initial_foundation.sql` | Base sequences, STU/REG generators, enums, event days, categories, grade mappings, venues, and settings | Applied |
 | `20261118000002` | `supabase/migrations/20261118000002_authentication_and_rbac.sql` | User profiles, roles, permissions, role-permissions, overrides, venue assignments, audit logs, and RLS | Applied |
+| `20261118000003` | `supabase/migrations/20261118000003_institution_management.sql` | Sequences `ins_id_seq_2026`, `brn_id_seq_2026`, tables `institutions`, `institution_branches`, triggers, and RLS | Applied |
+| `20261118000004` | `supabase/migrations/20261118000004_student_management.sql` | Tables `classes`, `students`, composite duplicate index, triggers, and RLS policies | Applied |
 
 ---
 
@@ -89,4 +116,5 @@ pm run build across 64 routes)
 
 - **Phase 1 Completion:** Approved by user.
 - **Phase 2 Completion:** Approved by user.
-- **Phase 3 Completion:** Ready for user review and approval.
+- **Phase 3 Completion:** Approved by user.
+- **Phase 4 Completion:** Ready for user review and approval.

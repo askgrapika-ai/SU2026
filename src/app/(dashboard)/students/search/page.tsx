@@ -1,16 +1,11 @@
 import React from "react";
-import { Users } from "lucide-react";
-import { PlaceholderPage } from "@/components/shared/placeholder-page";
+import { StudentDirectory } from "@/components/students/student-directory";
 
 export default function StudentSearchPage() {
   return (
-    <PlaceholderPage
-      title="Student Advanced Search"
-      description="Multi-parameter search engine for instant student record retrieval."
-      phaseNumber={4}
-      phaseName="Student & Teacher Management"
-      icon={Users}
-      subfeatures={["Search while typing", "Filter by Category & Class", "Filter by Institution", "Print/Export Results"]}
+    <StudentDirectory
+      pageTitle="Student Search & Catalog"
+      pageDescription="Search student master records by Student ID, student name, institution, parent phone, or festival category."
     />
   );
 }
