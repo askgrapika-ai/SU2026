@@ -79,16 +79,30 @@ export function formatDuration(seconds: number): string {
 // 2. IN-MEMORY STORES
 // ==============================================================================
 
-let sessionExecutions: SessionExecution[] = [];
-let pauseIntervals: PauseInterval[] = [];
-let statusHistory: CompetitionStatusHistory[] = [];
-let isInitialized = false;
+interface GlobalLiveStore {
+  sessionExecutions: SessionExecution[];
+  pauseIntervals: PauseInterval[];
+  statusHistory: CompetitionStatusHistory[];
+  isInitialized: boolean;
+}
+
+const gLive = globalThis as unknown as { __BSU_LIVE_STORE__?: GlobalLiveStore };
+if (!gLive.__BSU_LIVE_STORE__) {
+  gLive.__BSU_LIVE_STORE__ = {
+    sessionExecutions: [],
+    pauseIntervals: [],
+    statusHistory: [],
+    isInitialized: false,
+  };
+}
+
+const liveStore = gLive.__BSU_LIVE_STORE__!;
 
 /**
  * Initialize default realistic session executions from Phase 8 schedule records
  */
 export function initializeSessionExecutions() {
-  if (isInitialized && sessionExecutions.length > 0) return;
+  if (liveStore.isInitialized && liveStore.sessionExecutions.length > 0) return;
 
   const rawSchedules = getSchedules({ limit: 100 }).schedules;
   // Fallback to initial competitions catalog if schedules are not pre-seeded in build environment
@@ -129,7 +143,7 @@ export function initializeSessionExecutions() {
   const now = new Date();
   const baseTime = now.getTime();
 
-  sessionExecutions = allSchedules.map((sch, index) => {
+  liveStore.sessionExecutions = allSchedules.map((sch, index) => {
     const cutoff = cutoffs.find((c) => c.competition_code === sch.competition_code);
     const attRecords = allAtt.filter((a) => a.competition_code === sch.competition_code);
     const pres = attRecords.filter((a) => a.status === "PRESENT").length;
@@ -224,13 +238,13 @@ export function initializeSessionExecutions() {
   });
 
   // Seed default status history ledger entries
-  const s0 = sessionExecutions[0];
-  const s1 = sessionExecutions[1] || s0;
-  const s4 = sessionExecutions[4] || s0;
-  const s5 = sessionExecutions[5] || s0;
+  const s0 = liveStore.sessionExecutions[0];
+  const s1 = liveStore.sessionExecutions[1] || s0;
+  const s4 = liveStore.sessionExecutions[4] || s0;
+  const s5 = liveStore.sessionExecutions[5] || s0;
 
   if (s0) {
-    statusHistory = [
+    liveStore.statusHistory = [
       {
         id: "HIST-001",
         competition_id: s0.competition_id,
@@ -306,7 +320,7 @@ export function initializeSessionExecutions() {
     ];
   }
 
-  isInitialized = true;
+  liveStore.isInitialized = true;
 }
 
 // Auto-initialize on first import
@@ -376,7 +390,7 @@ export function startCompetition(input: StartCompetitionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -419,7 +433,7 @@ export function startCompetition(input: StartCompetitionInput): {
     is_system_action: false,
     performed_at: nowIso,
   };
-  statusHistory.unshift(historyItem);
+  liveStore.statusHistory.unshift(historyItem);
 
   // Log to central activity log
   INITIAL_ACTIVITY_LOGS.unshift({
@@ -449,7 +463,7 @@ export function pauseCompetition(input: PauseCompetitionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -494,10 +508,10 @@ export function pauseCompetition(input: PauseCompetitionInput): {
     created_at: nowIso,
   };
   session.pause_intervals.push(pInt);
-  pauseIntervals.unshift(pInt);
+  liveStore.pauseIntervals.unshift(pInt);
 
   // Status History
-  statusHistory.unshift({
+  liveStore.statusHistory.unshift({
     id: `HIST-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     competition_id: session.competition_id,
     competition_code: session.competition_code,
@@ -543,7 +557,7 @@ export function resumeCompetition(input: ResumeCompetitionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -586,7 +600,7 @@ export function resumeCompetition(input: ResumeCompetitionInput): {
   session.updated_at = nowIso;
 
   // Status History
-  statusHistory.unshift({
+  liveStore.statusHistory.unshift({
     id: `HIST-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     competition_id: session.competition_id,
     competition_code: session.competition_code,
@@ -632,7 +646,7 @@ export function completeCompetition(input: CompleteCompetitionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -672,7 +686,7 @@ export function completeCompetition(input: CompleteCompetitionInput): {
   refreshSessionMetrics(session, nowMs);
 
   // Status History
-  statusHistory.unshift({
+  liveStore.statusHistory.unshift({
     id: `HIST-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     competition_id: session.competition_id,
     competition_code: session.competition_code,
@@ -717,7 +731,7 @@ export function cancelCompetition(input: CancelCompetitionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -749,7 +763,7 @@ export function cancelCompetition(input: CancelCompetitionInput): {
   session.updated_at = nowIso;
 
   // Status History
-  statusHistory.unshift({
+  liveStore.statusHistory.unshift({
     id: `HIST-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     competition_id: session.competition_id,
     competition_code: session.competition_code,
@@ -794,7 +808,7 @@ export function rescheduleCompetition(input: RescheduleCompetitionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -847,7 +861,7 @@ export function rescheduleCompetition(input: RescheduleCompetitionInput): {
   session.updated_at = nowIso;
 
   // Status History
-  statusHistory.unshift({
+  liveStore.statusHistory.unshift({
     id: `HIST-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     competition_id: session.competition_id,
     competition_code: session.competition_code,
@@ -883,7 +897,7 @@ export function adminCorrection(input: AdminCorrectionInput): {
   session?: SessionExecution;
 } {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === input.schedule_id);
 
   if (!session) {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
@@ -904,7 +918,7 @@ export function adminCorrection(input: AdminCorrectionInput): {
   session.last_action_at = nowIso;
   session.updated_at = nowIso;
 
-  statusHistory.unshift({
+  liveStore.statusHistory.unshift({
     id: `HIST-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     competition_id: session.competition_id,
     competition_code: session.competition_code,
@@ -943,7 +957,7 @@ export function getSessionExecutions(params: LiveCompetitionFilterParams = {}): 
 } {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  let list = sessionExecutions.map((s) => refreshSessionMetrics(s, nowMs));
+  let list = liveStore.sessionExecutions.map((s) => refreshSessionMetrics(s, nowMs));
 
   if (params.event_day && params.event_day !== "ALL") {
     list = list.filter((s) => s.event_day === Number(params.event_day));
@@ -976,7 +990,7 @@ export function getSessionExecutions(params: LiveCompetitionFilterParams = {}): 
 
 export function getSessionExecutionById(scheduleId: string): SessionExecution | null {
   initializeSessionExecutions();
-  const session = sessionExecutions.find((s) => s.schedule_id === scheduleId);
+  const session = liveStore.sessionExecutions.find((s) => s.schedule_id === scheduleId);
   return session ? refreshSessionMetrics(session) : null;
 }
 
@@ -986,7 +1000,7 @@ export function getSessionExecutionById(scheduleId: string): SessionExecution | 
 export function getLiveDashboardSummary(): LiveDashboardSummary {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  const list = sessionExecutions.map((s) => refreshSessionMetrics(s, nowMs));
+  const list = liveStore.sessionExecutions.map((s) => refreshSessionMetrics(s, nowMs));
 
   const live = list.filter((s) => s.status === "LIVE");
   const paused = list.filter((s) => s.status === "PAUSED");
@@ -1044,7 +1058,7 @@ export function getVenueLiveStatuses(eventDay?: 1 | 2 | 3): VenueLiveStatus[] {
 
   return venues.map((venue) => {
     // Sessions at this venue for specified event day
-    const venueSessions = sessionExecutions
+    const venueSessions = liveStore.sessionExecutions
       .filter((s) => s.venue_id === venue.id && s.event_day === activeDay)
       .map((s) => refreshSessionMetrics(s, nowMs));
 
@@ -1108,7 +1122,7 @@ export function getVenueLiveStatuses(eventDay?: 1 | 2 | 3): VenueLiveStatus[] {
 export function getMultiSessionAggregations(eventDay?: 1 | 2 | 3): MultiSessionAggregation[] {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  let list = sessionExecutions.map((s) => refreshSessionMetrics(s, nowMs));
+  let list = liveStore.sessionExecutions.map((s) => refreshSessionMetrics(s, nowMs));
 
   if (eventDay) {
     list = list.filter((s) => s.event_day === eventDay);
@@ -1169,7 +1183,7 @@ export function getMultiSessionAggregations(eventDay?: 1 | 2 | 3): MultiSessionA
 export function getCurrentlyLiveSessions(): SessionExecution[] {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  return sessionExecutions
+  return liveStore.sessionExecutions
     .filter((s) => s.status === "LIVE")
     .map((s) => refreshSessionMetrics(s, nowMs));
 }
@@ -1177,7 +1191,7 @@ export function getCurrentlyLiveSessions(): SessionExecution[] {
 export function getPausedSessions(): SessionExecution[] {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  return sessionExecutions
+  return liveStore.sessionExecutions
     .filter((s) => s.status === "PAUSED")
     .map((s) => refreshSessionMetrics(s, nowMs));
 }
@@ -1185,7 +1199,7 @@ export function getPausedSessions(): SessionExecution[] {
 export function getUpcomingSessions(): SessionExecution[] {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  return sessionExecutions
+  return liveStore.sessionExecutions
     .filter(
       (s) =>
         s.status === "STARTING_SOON" ||
@@ -1200,7 +1214,7 @@ export function getUpcomingSessions(): SessionExecution[] {
 export function getCompletedSessions(): SessionExecution[] {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  return sessionExecutions
+  return liveStore.sessionExecutions
     .filter((s) => s.status === "COMPLETED")
     .map((s) => refreshSessionMetrics(s, nowMs));
 }
@@ -1208,7 +1222,7 @@ export function getCompletedSessions(): SessionExecution[] {
 export function getCancelledSessions(): SessionExecution[] {
   initializeSessionExecutions();
   const nowMs = Date.now();
-  return sessionExecutions
+  return liveStore.sessionExecutions
     .filter((s) => s.status === "CANCELLED")
     .map((s) => refreshSessionMetrics(s, nowMs));
 }
@@ -1222,7 +1236,7 @@ export function getCompetitionStatusHistory(params: {
   limit?: number;
 } = {}): CompetitionStatusHistory[] {
   initializeSessionExecutions();
-  let list = [...statusHistory];
+  let list = [...liveStore.statusHistory];
 
   if (params.competition_id) {
     list = list.filter((h) => h.competition_id === params.competition_id);

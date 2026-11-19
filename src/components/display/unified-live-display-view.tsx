@@ -176,10 +176,10 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   );
 
   useEffect(() => {
-    // Poll every 12 seconds
+    // Poll every 4 seconds for instant live reflection
     const interval = setInterval(() => {
       fetchData(selectedDay);
-    }, 12000);
+    }, 4000);
     return () => clearInterval(interval);
   }, [selectedDay, fetchData]);
 

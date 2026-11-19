@@ -41,6 +41,8 @@ function revalidateLiveRoutes() {
   revalidatePath("/live/cancelled");
   revalidatePath("/live/history");
   revalidatePath("/dashboard");
+  revalidatePath("/display/main");
+  revalidatePath("/api/display/live-data");
 }
 
 /**

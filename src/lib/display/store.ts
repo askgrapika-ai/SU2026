@@ -316,8 +316,14 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
   const rawVenues = getVenues({ limit: 100 }).venues;
 
   // A. Currently Running Competitions (LIVE or PAUSED)
-  const liveCompetitions: PublicLiveCompetition[] = sessions
-    .filter((s) => s.status === "LIVE" || s.status === "PAUSED")
+  // Check active day first, then fallback to any active live sessions across the festival
+  const allLive = getSessionExecutions().sessions.filter(
+    (s) => s.status === "LIVE" || s.status === "PAUSED"
+  );
+  const dayLive = sessions.filter((s) => s.status === "LIVE" || s.status === "PAUSED");
+  const displayLive = dayLive.length > 0 ? dayLive : allLive;
+
+  const liveCompetitions: PublicLiveCompetition[] = displayLive
     .map((s) => ({
       schedule_id: s.schedule_id,
       schedule_code: s.schedule_code,
