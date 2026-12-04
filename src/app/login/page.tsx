@@ -272,9 +272,11 @@ function LoginForm() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {[
                     { label: "👑 Chanakya (Super Admin)", role: "super_admin" as RoleName, email: "chanakya@akonditrust.com" },
-                    { label: "🎙️ Live Manager (Stages & LED)", role: "live_manager" as RoleName, email: "live@akonditrust.com" },
-                    { label: "📋 Lavanya / Tejaswi (Org Member)", role: "organization_member" as RoleName, email: "lavanya@akonditrust.com" },
-                    { label: "🖨️ Printing Desk (Calling Sheets)", role: "printing_desk" as RoleName, email: "printing@akonditrust.com" },
+                    { label: "🎙️ Harsha / Chanakya (Live & LED)", role: "live_manager" as RoleName, email: "harsha@akonditrust.com" },
+                    { label: "📋 Lavanya & Teju (Pre-Reg / Arrival)", role: "organization_member" as RoleName, email: "lavanya@akonditrust.com" },
+                    { label: "⚡ Sriram & Vani (Spot Registration)", role: "registration_team" as RoleName, email: "sriram@akonditrust.com" },
+                    { label: "🖨️ Shiva (Printing Desk)", role: "printing_desk" as RoleName, email: "shiva@akonditrust.com" },
+                    { label: "🏆 Admin (Winners & WhatsApp)", role: "admin" as RoleName, email: "admin@akonditrust.com" },
                   ].map((item) => (
                     <button
                       key={item.role}

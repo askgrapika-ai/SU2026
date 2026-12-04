@@ -30,8 +30,16 @@ export async function loginAction(
     const usernameMatch = m.email.toLowerCase().split("@")[0] === cleanInput;
     const nameMatch = m.full_name.toLowerCase() === cleanInput;
     const aliasMatch =
-      (cleanInput === "printing@akonditrust.com" || cleanInput === "printing") &&
-      m.role === "printing_desk";
+      ((cleanInput === "printing@akonditrust.com" ||
+        cleanInput === "printer@akonditrust.com" ||
+        cleanInput === "printing" ||
+        cleanInput === "printer") &&
+        m.role === "printing_desk") ||
+      ((cleanInput === "live@akonditrust.com" || cleanInput === "live") &&
+        m.role === "live_manager") ||
+      ((cleanInput === "teju" || cleanInput === "teju@akonditrust.com") &&
+        m.id === "usr-tejaswi") ||
+      (cleanInput === "admin" && m.role === "admin");
     return emailMatch || usernameMatch || nameMatch || aliasMatch;
   });
 
