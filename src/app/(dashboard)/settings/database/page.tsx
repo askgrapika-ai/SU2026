@@ -4,6 +4,7 @@ import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 import { getPersistenceStatus } from "@/lib/persistence/cloud-store";
 import { getRegistrationStats } from "@/lib/registrations/store";
 import { getWinnerStats } from "@/lib/winners/store";
+import { DatabaseResetPanel } from "@/components/settings/database-reset-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -97,6 +98,9 @@ CREATE POLICY "Allow full access for BSU2026 app"
           <div className="text-2xl font-bold text-slate-900 mt-1">{winStats.totalWinners}</div>
         </div>
       </div>
+
+      {/* Danger Zone / Clear & Backup Data */}
+      <DatabaseResetPanel />
 
       {/* 3-Step Supabase Setup Guide for Vercel */}
       <div className="bg-white border rounded-2xl p-6 space-y-4">

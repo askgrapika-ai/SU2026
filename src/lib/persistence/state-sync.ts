@@ -10,12 +10,29 @@ import {
   loadAllStateSlices,
   saveStateSlice,
 } from "./cloud-store";
-import { getInstitutionsSnapshot, hydrateInstitutionsSnapshot } from "@/lib/institutions/store";
-import { getStudentsSnapshot, hydrateStudentsSnapshot } from "@/lib/students/store";
-import { getRegistrationsSnapshot, hydrateRegistrationsSnapshot } from "@/lib/registrations/store";
-import { getWinnersSnapshot, hydrateWinnersSnapshot } from "@/lib/winners/store";
+import {
+  getInstitutionsSnapshot,
+  hydrateInstitutionsSnapshot,
+  resetInstitutionsStore,
+} from "@/lib/institutions/store";
+import {
+  getStudentsSnapshot,
+  hydrateStudentsSnapshot,
+  resetStudentsStore,
+} from "@/lib/students/store";
+import {
+  getRegistrationsSnapshot,
+  hydrateRegistrationsSnapshot,
+  resetRegistrationsStore,
+} from "@/lib/registrations/store";
+import {
+  getWinnersSnapshot,
+  hydrateWinnersSnapshot,
+  resetWinnersStore,
+} from "@/lib/winners/store";
 import { getLiveSnapshot, hydrateLiveSnapshot } from "@/lib/live/store";
 import { getDisplaySnapshot, hydrateDisplaySnapshot } from "@/lib/display/store";
+import { resetAttendanceStore } from "@/lib/attendance/store";
 
 export type StateSliceKey =
   | "institutions"
@@ -97,6 +114,22 @@ export async function persistAppState(slices: StateSliceKey[]): Promise<void> {
   await Promise.all(tasks);
   runtime.hydratedAtMs = Date.now();
   if (mode === "LOCAL_DISK") runtime.localLoaded = true;
+}
+
+export async function clearAllUploadedFestivalData(
+  scope: "ALL_PARTICIPANT_DATA" | "REGISTRATIONS_AND_WINNERS_ONLY" = "ALL_PARTICIPANT_DATA"
+): Promise<void> {
+  resetRegistrationsStore();
+  resetWinnersStore();
+  resetAttendanceStore();
+
+  if (scope === "ALL_PARTICIPANT_DATA") {
+    resetStudentsStore();
+    resetInstitutionsStore();
+    await persistAppState(["institutions", "students", "registrations", "winners"]);
+  } else {
+    await persistAppState(["registrations", "winners"]);
+  }
 }
 
 export function exportFullBackupJson() {

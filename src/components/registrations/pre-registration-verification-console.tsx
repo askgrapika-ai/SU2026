@@ -128,6 +128,10 @@ export function PreRegistrationVerificationConsole() {
 
   // Update batch student map when school changes or registrations refresh
   useEffect(() => {
+    if (!batchSchoolId && allInstitutions.length > 0) {
+      setBatchSchoolId(allInstitutions[0].id);
+      return;
+    }
     if (!batchSchoolId) return;
     const schoolRegs = registrations.filter((r) => r.institution_id === batchSchoolId);
     const initialMap: Record<string, AttendanceStatus> = {};

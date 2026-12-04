@@ -1290,3 +1290,11 @@ export function getAttendanceReports(
     overallTurnout,
   };
 }
+
+export function resetAttendanceStore() {
+  studentAttendance = [];
+  teamAttendance = [];
+  teacherAttendance = [];
+  auditHistory = [];
+  isInitialized = false;
+}

@@ -54,9 +54,14 @@ export function hydrateWinnersSnapshot(snap: {
   if (Array.isArray(snap.winners)) {
     winnersStore.winners.splice(0, winnersStore.winners.length, ...snap.winners);
   }
-  if (typeof snap.winnerSequence === "number" && snap.winnerSequence > winnersStore.winnerSequence) {
+  if (typeof snap.winnerSequence === "number") {
     winnersStore.winnerSequence = snap.winnerSequence;
   }
+}
+
+export function resetWinnersStore() {
+  winnersStore.winners.splice(0, winnersStore.winners.length);
+  winnersStore.winnerSequence = 0;
 }
 
 export function getWinners(params: WinnerFilterParams = {}): {

@@ -204,62 +204,7 @@ export const INITIAL_MEMBERS: UserProfile[] = [
   },
 ];
 
-export const INITIAL_ACTIVITY_LOGS: ActivityLog[] = [
-  {
-    id: "act-001",
-    user_name: "S. V. Ramana Murthy (Super Admin)",
-    action: "System Initialized",
-    module: "System Settings",
-    record_id: "SYS-001",
-    description: "Initial Phase 1 & 2 security policies and RBAC architecture configured",
-    created_at: "2026-11-18T10:00:00Z",
-  },
-  {
-    id: "act-002",
-    user_name: "S. V. Ramana Murthy (Super Admin)",
-    action: "Role Assigned",
-    module: "User Management",
-    record_id: "usr-2026-0002",
-    description: "Assigned Admin role to B. Lakshmi Narayana",
-    created_at: "2026-11-18T10:15:00Z",
-  },
-  {
-    id: "act-003",
-    user_name: "S. V. Ramana Murthy (Super Admin)",
-    action: "User Created",
-    module: "User Management",
-    record_id: "usr-2026-0003",
-    description: "Created organization account for K. Padmavathi (Registration Team)",
-    created_at: "2026-11-18T10:30:00Z",
-  },
-  {
-    id: "act-004",
-    user_name: "S. V. Ramana Murthy (Super Admin)",
-    action: "Venue Assigned",
-    module: "User Management",
-    record_id: "usr-2026-0004",
-    description: "Assigned Main Stage and Hall 01 to G. Srinivasa Rao (Venue Coordinator)",
-    created_at: "2026-11-18T11:00:00Z",
-  },
-  {
-    id: "act-005",
-    user_name: "S. V. Ramana Murthy (Super Admin)",
-    action: "Account Suspended",
-    module: "User Management",
-    record_id: "usr-2026-0008",
-    description: "Account access suspended for V. Ashok Varma pending administrative review",
-    created_at: "2026-11-18T13:45:00Z",
-  },
-  {
-    id: "act-006",
-    user_name: "B. Lakshmi Narayana (Admin)",
-    action: "Password Reset Sent",
-    module: "User Management",
-    record_id: "usr-2026-0005",
-    description: "Dispatched secure password recovery token to M. Venkat",
-    created_at: "2026-11-18T15:20:00Z",
-  },
-];
+export const INITIAL_ACTIVITY_LOGS: ActivityLog[] = [];
 
 export interface VolunteerMember {
   id: string;

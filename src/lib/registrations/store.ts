@@ -108,16 +108,9 @@ const gReg = globalThis as unknown as { __BSU_REG_STORE__?: GlobalRegistrationSt
 if (!gReg.__BSU_REG_STORE__) {
   gReg.__BSU_REG_STORE__ = {
     registrations: [...initialRegistrations],
-    regSequence: 16,
+    regSequence: 0,
     teamSequence: 0,
-    competitionTokenCounters: {
-      "COMP-01": 6,
-      "COMP-02": 4,
-      "COMP-04": 4,
-      "COMP-05": 3,
-      "COMP-06": 1,
-      "COMP-07": 1,
-    },
+    competitionTokenCounters: {},
   };
 }
 
@@ -161,22 +154,25 @@ export function hydrateRegistrationsSnapshot(snap: {
   teamSequence?: number;
   competitionTokenCounters?: Record<string, number>;
 }) {
-  if (Array.isArray(snap.registrations) && snap.registrations.length > 0) {
+  if (Array.isArray(snap.registrations)) {
     regStore.registrations.splice(0, regStore.registrations.length, ...snap.registrations);
   }
-  if (typeof snap.regSequence === "number" && snap.regSequence > regStore.regSequence) {
+  if (typeof snap.regSequence === "number") {
     regStore.regSequence = snap.regSequence;
   }
-  if (typeof snap.teamSequence === "number" && snap.teamSequence > regStore.teamSequence) {
+  if (typeof snap.teamSequence === "number") {
     regStore.teamSequence = snap.teamSequence;
   }
   if (snap.competitionTokenCounters) {
-    for (const [k, v] of Object.entries(snap.competitionTokenCounters)) {
-      if (typeof v === "number" && v > (regStore.competitionTokenCounters[k] || 0)) {
-        regStore.competitionTokenCounters[k] = v;
-      }
-    }
+    regStore.competitionTokenCounters = { ...snap.competitionTokenCounters };
   }
+}
+
+export function resetRegistrationsStore() {
+  regStore.registrations.splice(0, regStore.registrations.length);
+  regStore.regSequence = 0;
+  regStore.teamSequence = 0;
+  regStore.competitionTokenCounters = {};
 }
 
 export { initialRegistrations as INITIAL_REGISTRATIONS };

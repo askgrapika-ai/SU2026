@@ -13,7 +13,7 @@ import { InstitutionType } from "@/types/institution";
 import { INITIAL_INSTITUTIONS, INITIAL_BRANCHES } from "@/lib/institutions/store";
 import { SEED_PRE_STUDENTS } from "@/lib/registrations/seed-pre-registrations";
 
-let nextStudentNumber = 17;
+let nextStudentNumber = 1;
 
 export const INITIAL_CATEGORIES: StudentCategory[] = [
   {
@@ -414,12 +414,17 @@ export function hydrateStudentsSnapshot(snap: {
   students?: Student[];
   nextStudentNumber?: number;
 }) {
-  if (Array.isArray(snap.students) && snap.students.length > 0) {
+  if (Array.isArray(snap.students)) {
     INITIAL_STUDENTS.splice(0, INITIAL_STUDENTS.length, ...snap.students);
   }
-  if (typeof snap.nextStudentNumber === "number" && snap.nextStudentNumber > nextStudentNumber) {
+  if (typeof snap.nextStudentNumber === "number") {
     nextStudentNumber = snap.nextStudentNumber;
   }
+}
+
+export function resetStudentsStore() {
+  INITIAL_STUDENTS.splice(0, INITIAL_STUDENTS.length);
+  nextStudentNumber = 1;
 }
 
 export function resolveClassGradeSmart(

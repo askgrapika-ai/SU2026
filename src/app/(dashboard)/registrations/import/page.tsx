@@ -26,6 +26,7 @@ import {
   validateExcelImportAction,
   processExcelImportAction,
 } from "@/lib/registrations/actions";
+import { DatabaseResetPanel } from "@/components/settings/database-reset-panel";
 
 export default function ExcelImportPage() {
   const [file, setFile] = useState<File | null>(null);
@@ -162,88 +163,7 @@ export default function ExcelImportPage() {
     }
   };
 
-  // 3. LOAD DEMO BATCH (For quick testing)
-  const handleLoadDemoBatch = async () => {
-    setIsValidating(true);
-    setValidationResult(null);
-    setExecutionResult(null);
-
-    const demoRows = [
-      {
-        "Student Name": "Aarav Sharma",
-        "Institution Name": "Sri Sathya Sai Vidya Vihar",
-        "Branch Name": "MVP Colony Campus",
-        "Institution Type": "SCHOOL",
-        "Class": "10th Grade",
-        "Section": "A",
-        "Parent / Guardian Name": "Srinivasa Sharma",
-        "Parent Phone": "98480 12345",
-        "Institution Contact Number": "0891 2555555",
-        "Competition Name": "Retro Indian Dressing (80's)",
-        "Registration Type": "PRE_REGISTRATION",
-      },
-      {
-        "Student Name": "Tanvi Kulkarni",
-        "Institution Name": "Little Angels School",
-        "Branch Name": "Sector 9 Campus",
-        "Institution Type": "SCHOOL",
-        "Class": "7th Grade",
-        "Section": "B",
-        "Parent / Guardian Name": "Makarand Kulkarni",
-        "Parent Phone": "98480 67890",
-        "Institution Contact Number": "0891 2777777",
-        "Competition Name": "Bharatiya Vignana Vaibhavam",
-        "Registration Type": "PRE_REGISTRATION",
-      },
-      {
-        "Student Name": "Aditya Iyer",
-        "Institution Name": "Delhi Public School",
-        "Branch Name": "Steel Plant Campus",
-        "Institution Type": "SCHOOL",
-        "Class": "9th Grade",
-        "Section": "A",
-        "Parent / Guardian Name": "Venkatesh Iyer",
-        "Parent Phone": "98480 78901",
-        "Institution Contact Number": "0891 2333333",
-        "Competition Name": "Ramayanam",
-        "Registration Type": "PRE_REGISTRATION",
-      },
-      {
-        // INTENTIONAL DUPLICATE TEST ROW
-        "Student Name": "Aarav Sharma",
-        "Institution Name": "Sri Sathya Sai Vidya Vihar",
-        "Branch Name": "MVP Colony Campus",
-        "Institution Type": "SCHOOL",
-        "Class": "10th Grade",
-        "Section": "A",
-        "Parent / Guardian Name": "Srinivasa Sharma",
-        "Parent Phone": "98480 12345",
-        "Institution Contact Number": "0891 2555555",
-        "Competition Name": "Bhagavad Gita", // Conflicting registration exists
-        "Registration Type": "PRE_REGISTRATION",
-      },
-      {
-        // INTENTIONAL INVALID ROW (Missing required phone)
-        "Student Name": "Pooja Varma",
-        "Institution Name": "Unknown Academy",
-        "Branch Name": "",
-        "Institution Type": "SCHOOL",
-        "Class": "8th Grade",
-        "Section": "",
-        "Parent / Guardian Name": "",
-        "Parent Phone": "",
-        "Institution Contact Number": "",
-        "Competition Name": "Bhagavad Gita",
-        "Registration Type": "PRE_REGISTRATION",
-      },
-    ];
-
-    const valRes = await validateExcelImportAction(demoRows);
-    setValidationResult(valRes);
-    setIsValidating(false);
-  };
-
-  // 4. EXECUTE IMPORT
+  // 3. EXECUTE IMPORT
   const handleExecuteImport = async () => {
     if (!validationResult) return;
     setIsExecuting(true);
@@ -319,7 +239,7 @@ export default function ExcelImportPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <button
             onClick={handleDownloadTemplate}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs transition-all"
@@ -327,6 +247,7 @@ export default function ExcelImportPage() {
             <Download className="h-4 w-4 text-[#829B91]" />
             Download Excel Template (.xlsx)
           </button>
+          <DatabaseResetPanel compact={true} />
         </div>
       </div>
 
@@ -346,14 +267,12 @@ export default function ExcelImportPage() {
               <li>Duplicate registrations for the same competition are flagged and skipped safely.</li>
               <li>Every imported student automatically gets a chest token &amp; <code>NOT_ARRIVED</code> desk status.</li>
             </ul>
-            <div className="pt-2">
-              <button
-                type="button"
-                onClick={handleLoadDemoBatch}
-                className="w-full py-2 text-xs font-semibold rounded-lg bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 transition-all text-center block"
-              >
-                Load Pre-configured Demo Batch (5 Rows)
-              </button>
+            <div className="pt-2 border-t border-slate-100 text-[11px] text-slate-500">
+              Uploaded a wrong file? Use <strong>Clear / Reset All Data</strong> at the top-right or in{" "}
+              <Link href="/settings/database" className="underline font-semibold text-slate-700">
+                Settings → Database
+              </Link>
+              .
             </div>
           </div>
 

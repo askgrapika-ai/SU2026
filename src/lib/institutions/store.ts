@@ -12,179 +12,10 @@ import {
 } from "@/types/institution";
 
 // Atomic counters for ID generation
-let nextInsNumber = 9;
+let nextInsNumber = 1;
 let nextBrnNumber = 1;
 
-export const INITIAL_INSTITUTIONS: Institution[] = [
-  {
-    id: "ins-uuid-0001",
-    institution_code: "INS-2026-00001",
-    institution_name: "Aditya School (Kamanagaruvu)",
-    institution_type: "SCHOOL",
-    address: "Kamanagaruvu",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-231122",
-    email: "aditya.kmn@aditya.ac.in",
-    principal_name: "Principal",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011223",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T09:00:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0002",
-    institution_code: "INS-2026-00002",
-    institution_name: "Aditya School (Main Branch)",
-    institution_type: "SCHOOL",
-    address: "Main Campus",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-232233",
-    email: "aditya.main@aditya.ac.in",
-    principal_name: "Principal",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011224",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T09:15:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0003",
-    institution_code: "INS-2026-00003",
-    institution_name: "Delhi Public School",
-    institution_type: "SCHOOL",
-    address: "DPS Campus",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-233344",
-    email: "info@dps.edu.in",
-    principal_name: "Principal",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011225",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T09:30:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0004",
-    institution_code: "INS-2026-00004",
-    institution_name: "Mahatma Gandhi Municipal High School",
-    institution_type: "SCHOOL",
-    address: "Municipal Complex",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-234455",
-    email: "mgm.highschool@gov.in",
-    principal_name: "Headmaster",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011226",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T09:45:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0005",
-    institution_code: "INS-2026-00005",
-    institution_name: "Sri Vagdevi School",
-    institution_type: "SCHOOL",
-    address: "Vagdevi Nagar",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-235566",
-    email: "srivagdevi@edu.in",
-    principal_name: "Principal",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011227",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T10:00:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0006",
-    institution_code: "INS-2026-00006",
-    institution_name: "Vidyanidhi School",
-    institution_type: "SCHOOL",
-    address: "Vidyanidhi Campus",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-236677",
-    email: "vidyanidhi@edu.in",
-    principal_name: "Principal",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011228",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T10:15:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0007",
-    institution_code: "INS-2026-00007",
-    institution_name: "ZPBHS",
-    institution_type: "SCHOOL",
-    address: "Zilla Parishad Boys High School",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-237788",
-    email: "zpbhs@gov.in",
-    principal_name: "Headmaster",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011229",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T10:30:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-  {
-    id: "ins-uuid-0008",
-    institution_code: "INS-2026-00008",
-    institution_name: "ZPGHS",
-    institution_type: "SCHOOL",
-    address: "Zilla Parishad Girls High School",
-    city: "Amalapuram",
-    district: "Dr. B. R. Ambedkar Konaseema",
-    state: "Andhra Pradesh",
-    pincode: "533201",
-    contact_number: "08856-238899",
-    email: "zpghs@gov.in",
-    principal_name: "Headmistress",
-    teacher_coordinator_name: "Coordinator",
-    teacher_coordinator_contact: "9848011230",
-    has_multiple_branches: false,
-    institution_status: "ACTIVE",
-    created_at: "2026-11-10T10:45:00Z",
-    updated_at: "2026-11-20T10:00:00Z",
-    created_by: "system",
-  },
-];
+export const INITIAL_INSTITUTIONS: Institution[] = [];
 
 export const INITIAL_BRANCHES: InstitutionBranch[] = [];
 
@@ -381,18 +212,25 @@ export function hydrateInstitutionsSnapshot(snap: {
   nextInsNumber?: number;
   nextBrnNumber?: number;
 }) {
-  if (Array.isArray(snap.institutions) && snap.institutions.length > 0) {
+  if (Array.isArray(snap.institutions)) {
     INITIAL_INSTITUTIONS.splice(0, INITIAL_INSTITUTIONS.length, ...snap.institutions);
   }
   if (Array.isArray(snap.branches)) {
     INITIAL_BRANCHES.splice(0, INITIAL_BRANCHES.length, ...snap.branches);
   }
-  if (typeof snap.nextInsNumber === "number" && snap.nextInsNumber > nextInsNumber) {
+  if (typeof snap.nextInsNumber === "number") {
     nextInsNumber = snap.nextInsNumber;
   }
-  if (typeof snap.nextBrnNumber === "number" && snap.nextBrnNumber > nextBrnNumber) {
+  if (typeof snap.nextBrnNumber === "number") {
     nextBrnNumber = snap.nextBrnNumber;
   }
+}
+
+export function resetInstitutionsStore() {
+  INITIAL_INSTITUTIONS.splice(0, INITIAL_INSTITUTIONS.length);
+  INITIAL_BRANCHES.splice(0, INITIAL_BRANCHES.length);
+  nextInsNumber = 1;
+  nextBrnNumber = 1;
 }
 
 export function findOrCreateInstitutionRecord(params: {
