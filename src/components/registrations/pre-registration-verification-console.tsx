@@ -58,6 +58,11 @@ export function PreRegistrationVerificationConsole() {
   const [selectedInstitution, setSelectedInstitution] = useState<string>("ALL");
   const [selectedAttendanceStatus, setSelectedAttendanceStatus] = useState<AttendanceStatus | "ALL">("ALL");
 
+  // Pagination states (Zero vertical scroll: 8 rows per page)
+  const [indPage, setIndPage] = useState(1);
+  const [batchPage, setBatchPage] = useState(1);
+  const DESK_PAGE_SIZE = 8;
+
   // Batch Teacher Check state
   const [batchSchoolId, setBatchSchoolId] = useState<string>(INITIAL_INSTITUTIONS[0]?.id || "");
   const [batchStudentMap, setBatchStudentMap] = useState<Record<string, AttendanceStatus>>({});
@@ -195,6 +200,21 @@ export function PreRegistrationVerificationConsole() {
       return true;
     });
   }, [registrations, searchQuery, selectedDay, selectedCompetition, selectedInstitution, selectedAttendanceStatus]);
+
+  useEffect(() => {
+    setIndPage(1);
+  }, [searchQuery, selectedDay, selectedCompetition, selectedInstitution, selectedAttendanceStatus]);
+
+  useEffect(() => {
+    setBatchPage(1);
+  }, [batchSchoolId]);
+
+  const indTotalPages = Math.max(1, Math.ceil(filteredRegistrations.length / DESK_PAGE_SIZE));
+  const paginatedIndRegistrations = useMemo(() => {
+    const safePage = Math.min(indPage, indTotalPages);
+    const start = (safePage - 1) * DESK_PAGE_SIZE;
+    return filteredRegistrations.slice(start, start + DESK_PAGE_SIZE);
+  }, [filteredRegistrations, indPage, indTotalPages]);
 
   // Handler: Single Student Attendance Toggle
   const handleMarkAttendance = async (registrationId: string, status: AttendanceStatus) => {
@@ -509,165 +529,238 @@ export function PreRegistrationVerificationConsole() {
             </div>
           </div>
 
-          {/* PARTICIPANTS TABLE */}
+          {/* PARTICIPANTS TABLE (Zero Horizontal & Zero Vertical Scroll) */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-700">
-                <thead className="bg-slate-50 text-xs font-bold text-slate-500 uppercase border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4">Chest Token</th>
-                    <th className="py-3 px-4">Participant & Class</th>
-                    <th className="py-3 px-4">School / Institution</th>
-                    <th className="py-3 px-4">Competition & Venue</th>
-                    <th className="py-3 px-4">Attendance Status</th>
-                    <th className="py-3 px-4 text-right">Desk Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {filteredRegistrations.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <Users className="h-8 w-8 mx-auto mb-2 text-slate-300" />
-                        <p className="font-medium text-slate-500">No pre-registrations match your search criteria.</p>
-                        <p className="text-xs text-slate-400 mt-1">Try clearing filters or search by another keyword.</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredRegistrations.map((reg) => {
-                      const student = reg.students[0];
-                      const isPresent = reg.attendance_status === "PRESENT";
-                      const isAbsent = reg.attendance_status === "ABSENT";
-                      const isPendingArrival = !reg.attendance_status || reg.attendance_status === "NOT_ARRIVED";
-
-                      return (
-                        <tr
-                          key={reg.id}
-                          className={`hover:bg-slate-50/80 transition-colors ${
-                            isPresent ? "bg-emerald-50/25" : isAbsent ? "bg-rose-50/25" : ""
-                          }`}
-                        >
-                          {/* Chest Token & Code */}
-                          <td className="py-3.5 px-4 font-mono">
-                            <span className="inline-flex items-center px-2.5 py-1 rounded-md text-xs font-black bg-slate-900 text-white shadow-xs">
+            {filteredRegistrations.length === 0 ? (
+              <div className="py-12 text-center text-slate-400">
+                <Users className="h-8 w-8 mx-auto mb-2 text-slate-300" />
+                <p className="font-medium text-slate-500">No pre-registrations match your search criteria.</p>
+                <p className="text-xs text-slate-400 mt-1">Try clearing filters or search by another keyword.</p>
+              </div>
+            ) : (
+              <>
+                {/* Mobile Cards (< lg) */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {paginatedIndRegistrations.map((reg) => {
+                    const student = reg.students[0];
+                    const isPresent = reg.attendance_status === "PRESENT";
+                    const isAbsent = reg.attendance_status === "ABSENT";
+                    return (
+                      <div
+                        key={reg.id}
+                        className={`p-4 space-y-2.5 ${
+                          isPresent ? "bg-emerald-50/25" : isAbsent ? "bg-rose-50/25" : ""
+                        }`}
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-slate-900 text-white font-mono">
                               {reg.token_number || "NO TOKEN"}
                             </span>
-                            <div className="text-[11px] text-slate-400 mt-0.5">{reg.registration_code}</div>
-                          </td>
+                            <span className="ml-2 text-[11px] font-mono text-slate-400">
+                              {reg.registration_code}
+                            </span>
+                          </div>
+                          {isPresent ? (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                              Present
+                            </span>
+                          ) : isAbsent ? (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800">
+                              Absent
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 text-amber-800">
+                              Pending
+                            </span>
+                          )}
+                        </div>
+                        <div>
+                          <div className="font-bold text-slate-900 text-sm">{student?.student_name || "Unknown"}</div>
+                          <div className="text-xs text-slate-500">
+                            {reg.institution_name} · {student?.class_name} ({reg.category_name})
+                          </div>
+                          <div className="text-xs font-semibold text-[#426C5B] mt-0.5">
+                            {reg.competition_name_english}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 pt-1">
+                          {!isPresent && (
+                            <button
+                              onClick={() => handleMarkAttendance(reg.id, "PRESENT")}
+                              disabled={isPending}
+                              className="flex-1 py-2 text-xs font-bold rounded-lg bg-emerald-600 text-white"
+                            >
+                              Present
+                            </button>
+                          )}
+                          {!isAbsent && (
+                            <button
+                              onClick={() => handleMarkAttendance(reg.id, "ABSENT")}
+                              disabled={isPending}
+                              className="flex-1 py-2 text-xs font-bold rounded-lg bg-rose-50 text-rose-700 border border-rose-200"
+                            >
+                              Absent
+                            </button>
+                          )}
+                          {(isPresent || isAbsent) && (
+                            <button
+                              onClick={() => handleMarkAttendance(reg.id, "NOT_ARRIVED")}
+                              disabled={isPending}
+                              className="px-3 py-2 text-xs font-semibold text-slate-500 border rounded-lg"
+                            >
+                              Reset
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
 
-                          {/* Student Name & Class */}
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold text-slate-900">{student?.student_name || "Unknown"}</div>
-                            <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5">
-                              <span>{student?.class_name || "Class N/A"}</span>
-                              <span>•</span>
-                              <span className="text-[#426C5B] font-semibold">{reg.category_name}</span>
-                            </div>
-                            {student?.parent_phone && (
-                              <div className="text-[11px] text-slate-400 font-mono mt-0.5">📞 {student.parent_phone}</div>
-                            )}
-                          </td>
+                {/* Desktop Fixed Table (Zero Horizontal Scroll) */}
+                <div className="hidden lg:block w-full">
+                  <table className="w-full table-fixed text-left text-sm text-slate-700">
+                    <thead className="bg-slate-50 text-xs font-bold text-slate-500 uppercase border-b border-slate-200">
+                      <tr>
+                        <th className="py-3 px-3 w-[14%]">Chest Token</th>
+                        <th className="py-3 px-3 w-[25%]">Participant &amp; School</th>
+                        <th className="py-3 px-3 w-[25%]">Competition &amp; Venue</th>
+                        <th className="py-3 px-3 w-[16%]">Status</th>
+                        <th className="py-3 px-3 w-[20%] text-right">Desk Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {paginatedIndRegistrations.map((reg) => {
+                        const student = reg.students[0];
+                        const isPresent = reg.attendance_status === "PRESENT";
+                        const isAbsent = reg.attendance_status === "ABSENT";
 
-                          {/* School */}
-                          <td className="py-3.5 px-4">
-                            <div className="font-medium text-slate-800 line-clamp-1">{reg.institution_name}</div>
-                            <div className="text-xs text-slate-400 flex items-center gap-1 mt-0.5">
-                              <Building2 className="h-3 w-3" />
-                              <span>Amalapuram Area</span>
-                            </div>
-                          </td>
+                        return (
+                          <tr
+                            key={reg.id}
+                            className={`hover:bg-slate-50/80 transition-colors ${
+                              isPresent ? "bg-emerald-50/25" : isAbsent ? "bg-rose-50/25" : ""
+                            }`}
+                          >
+                            <td className="py-3 px-3 font-mono break-words">
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-black bg-slate-900 text-white shadow-xs">
+                                {reg.token_number || "NO TOKEN"}
+                              </span>
+                              <div className="text-[11px] text-slate-400 mt-0.5">{reg.registration_code}</div>
+                            </td>
 
-                          {/* Competition & Venue */}
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-slate-900">{reg.competition_name_english}</div>
-                            <div className="text-xs text-slate-500 font-telugu">{reg.competition_name_telugu}</div>
-                            <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                              <MapPin className="h-3 w-3 text-slate-400" />
-                              <span>{reg.venue_name || "Main Venue"}</span>
-                              <span>•</span>
-                              <span className="font-semibold text-amber-700">{reg.scheduled_time || "Morning Slot"}</span>
-                            </div>
-                          </td>
+                            <td className="py-3 px-3 break-words">
+                              <div className="font-bold text-slate-900">{student?.student_name || "Unknown"}</div>
+                              <div className="text-xs text-slate-600 truncate">{reg.institution_name}</div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {student?.class_name || "Class N/A"} •{" "}
+                                <span className="text-[#426C5B] font-semibold">{reg.category_name}</span>
+                                {student?.parent_phone ? ` • 📞 ${student.parent_phone}` : ""}
+                              </div>
+                            </td>
 
-                          {/* Current Status */}
-                          <td className="py-3.5 px-4">
-                            {isPresent ? (
-                              <div>
+                            <td className="py-3 px-3 break-words">
+                              <div className="font-semibold text-slate-900">{reg.competition_name_english}</div>
+                              <div className="text-xs text-slate-500 font-telugu">{reg.competition_name_telugu}</div>
+                              <div className="text-[11px] text-slate-500 mt-0.5">
+                                {reg.venue_name || "Main Venue"} •{" "}
+                                <span className="font-semibold text-amber-700">{reg.scheduled_time || "Morning Slot"}</span>
+                              </div>
+                            </td>
+
+                            <td className="py-3 px-3">
+                              {isPresent ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
                                   <Check className="h-3.5 w-3.5" />
                                   Present
                                 </span>
-                                {reg.verified_at && (
-                                  <div className="text-[10px] text-emerald-700 mt-0.5">
-                                    {new Date(reg.verified_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
-                                  </div>
-                                )}
-                              </div>
-                            ) : isAbsent ? (
-                              <div>
+                              ) : isAbsent ? (
                                 <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-rose-100 text-rose-800 border border-rose-300">
                                   <X className="h-3.5 w-3.5" />
                                   Absent
                                 </span>
-                                {reg.attendance_notes && (
-                                  <div className="text-[10px] text-rose-600 mt-0.5 line-clamp-1" title={reg.attendance_notes}>
-                                    {reg.attendance_notes}
-                                  </div>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                                  <Clock className="h-3.5 w-3.5" />
+                                  Pending
+                                </span>
+                              )}
+                            </td>
+
+                            <td className="py-3 px-3 text-right">
+                              <div className="inline-flex items-center gap-1.5 justify-end flex-wrap">
+                                {!isPresent && (
+                                  <button
+                                    onClick={() => handleMarkAttendance(reg.id, "PRESENT")}
+                                    disabled={isPending}
+                                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1"
+                                  >
+                                    <Check className="h-3.5 w-3.5" />
+                                    Present
+                                  </button>
+                                )}
+
+                                {!isAbsent && (
+                                  <button
+                                    onClick={() => handleMarkAttendance(reg.id, "ABSENT")}
+                                    disabled={isPending}
+                                    className="px-2.5 py-1 text-xs font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-all flex items-center gap-1"
+                                  >
+                                    <X className="h-3.5 w-3.5" />
+                                    Absent
+                                  </button>
+                                )}
+
+                                {(isPresent || isAbsent) && (
+                                  <button
+                                    onClick={() => handleMarkAttendance(reg.id, "NOT_ARRIVED")}
+                                    disabled={isPending}
+                                    className="px-2 py-1 text-[11px] font-medium text-slate-400 hover:text-slate-600 transition-all"
+                                  >
+                                    Reset
+                                  </button>
                                 )}
                               </div>
-                            ) : (
-                              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
-                                <Clock className="h-3.5 w-3.5" />
-                                Pending Arrival
-                              </span>
-                            )}
-                          </td>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                          {/* Actions */}
-                          <td className="py-3.5 px-4 text-right">
-                            <div className="inline-flex items-center gap-1.5 justify-end">
-                              {!isPresent && (
-                                <button
-                                  onClick={() => handleMarkAttendance(reg.id, "PRESENT")}
-                                  disabled={isPending}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs transition-all flex items-center gap-1"
-                                  title="Confirm participant is present at the desk"
-                                >
-                                  <Check className="h-3.5 w-3.5" />
-                                  Present
-                                </button>
-                              )}
-
-                              {!isAbsent && (
-                                <button
-                                  onClick={() => handleMarkAttendance(reg.id, "ABSENT")}
-                                  disabled={isPending}
-                                  className="px-3 py-1.5 text-xs font-bold rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 transition-all flex items-center gap-1"
-                                  title="Mark participant as absent"
-                                >
-                                  <X className="h-3.5 w-3.5" />
-                                  Absent
-                                </button>
-                              )}
-
-                              {(isPresent || isAbsent) && (
-                                <button
-                                  onClick={() => handleMarkAttendance(reg.id, "NOT_ARRIVED")}
-                                  disabled={isPending}
-                                  className="px-2 py-1 text-[11px] font-medium text-slate-400 hover:text-slate-600 transition-all"
-                                  title="Reset back to pending arrival"
-                                >
-                                  Reset
-                                </button>
-                              )}
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                {/* Pagination Footer */}
+                <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                  <span>
+                    Showing {(Math.min(indPage, indTotalPages) - 1) * DESK_PAGE_SIZE + 1}–
+                    {Math.min(Math.min(indPage, indTotalPages) * DESK_PAGE_SIZE, filteredRegistrations.length)} of{" "}
+                    <strong>{filteredRegistrations.length}</strong>
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={indPage <= 1}
+                      onClick={() => setIndPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 rounded border bg-white disabled:opacity-40 font-semibold"
+                    >
+                      Prev
+                    </button>
+                    <span className="px-2 font-bold">
+                      {Math.min(indPage, indTotalPages)} / {indTotalPages}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={indPage >= indTotalPages}
+                      onClick={() => setIndPage((p) => Math.min(indTotalPages, p + 1))}
+                      className="px-2.5 py-1 rounded border bg-white disabled:opacity-40 font-semibold"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
@@ -758,118 +851,200 @@ export function PreRegistrationVerificationConsole() {
             </div>
           </div>
 
-          {/* BATCH STUDENTS LIST TABLE */}
+          {/* BATCH STUDENTS LIST TABLE (Zero Horizontal & Zero Vertical Scroll) */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-sm text-slate-700">
-                <thead className="bg-slate-50 text-xs font-bold text-slate-500 uppercase border-b border-slate-200">
-                  <tr>
-                    <th className="py-3 px-4 w-12 text-center">#</th>
-                    <th className="py-3 px-4">Chest Token</th>
-                    <th className="py-3 px-4">Student Name & Class</th>
-                    <th className="py-3 px-4">Competition</th>
-                    <th className="py-3 px-4">Scheduled Venue & Time</th>
-                    <th className="py-3 px-4 text-center">Attendance Verification</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {schoolBatchList.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <Building2 className="h-8 w-8 mx-auto mb-2 text-slate-300" />
-                        <p className="font-semibold text-slate-600">No students registered from this institution yet.</p>
-                      </td>
-                    </tr>
-                  ) : (
-                    schoolBatchList.map((reg, idx) => {
-                      const student = reg.students[0];
-                      const currentStatus = batchStudentMap[reg.id] || reg.attendance_status || "NOT_ARRIVED";
-
-                      return (
-                        <tr
-                          key={reg.id}
-                          className={`hover:bg-slate-50/80 transition-colors ${
-                            currentStatus === "PRESENT"
-                              ? "bg-emerald-50/30"
-                              : currentStatus === "ABSENT"
-                              ? "bg-rose-50/30"
-                              : ""
-                          }`}
-                        >
-                          <td className="py-3.5 px-4 text-center text-xs font-bold text-slate-400">{idx + 1}</td>
-
-                          <td className="py-3.5 px-4 font-mono">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-slate-900 text-white">
-                              {reg.token_number || "NO TOKEN"}
-                            </span>
-                            <div className="text-[11px] text-slate-400 mt-0.5">{reg.registration_code}</div>
-                          </td>
-
-                          <td className="py-3.5 px-4">
-                            <div className="font-bold text-slate-900">{student?.student_name}</div>
-                            <div className="text-xs text-slate-500 mt-0.5">
-                              {student?.class_name} • <span className="text-[#426C5B] font-semibold">{reg.category_name}</span>
+            {schoolBatchList.length === 0 ? (
+              <div className="py-12 text-center text-slate-400">
+                <Building2 className="h-8 w-8 mx-auto mb-2 text-slate-300" />
+                <p className="font-semibold text-slate-600">No students registered from this institution yet.</p>
+              </div>
+            ) : (
+              <>
+                {(() => {
+                  const batchTotalPages = Math.max(1, Math.ceil(schoolBatchList.length / DESK_PAGE_SIZE));
+                  const safeBatchPage = Math.min(batchPage, batchTotalPages);
+                  const batchSlice = schoolBatchList.slice(
+                    (safeBatchPage - 1) * DESK_PAGE_SIZE,
+                    (safeBatchPage - 1) * DESK_PAGE_SIZE + DESK_PAGE_SIZE
+                  );
+                  return (
+                    <>
+                      {/* Mobile Batch Cards */}
+                      <div className="lg:hidden divide-y divide-slate-100">
+                        {batchSlice.map((reg) => {
+                          const student = reg.students[0];
+                          const currentStatus = batchStudentMap[reg.id] || reg.attendance_status || "NOT_ARRIVED";
+                          return (
+                            <div key={reg.id} className="p-4 space-y-2">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="px-2 py-0.5 rounded text-xs font-black bg-slate-900 text-white font-mono">
+                                  {reg.token_number || "NO TOKEN"}
+                                </span>
+                                <span className="text-xs text-amber-700 font-semibold">
+                                  {reg.venue_name || "Main Venue"} · {reg.scheduled_time || "Morning"}
+                                </span>
+                              </div>
+                              <div className="font-bold text-slate-900 text-sm">{student?.student_name}</div>
+                              <div className="text-xs text-slate-500">
+                                {student?.class_name} • {reg.category_name} • {reg.competition_name_english}
+                              </div>
+                              <div className="grid grid-cols-3 gap-1.5 pt-1">
+                                {(["PRESENT", "ABSENT", "NOT_ARRIVED"] as const).map((st) => (
+                                  <button
+                                    key={st}
+                                    type="button"
+                                    onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: st }))}
+                                    className={`py-1.5 rounded-lg text-xs font-bold border ${
+                                      currentStatus === st
+                                        ? st === "PRESENT"
+                                          ? "bg-emerald-600 text-white border-emerald-600"
+                                          : st === "ABSENT"
+                                          ? "bg-rose-600 text-white border-rose-600"
+                                          : "bg-slate-900 text-white border-slate-900"
+                                        : "bg-slate-50 text-slate-600 border-slate-200"
+                                    }`}
+                                  >
+                                    {st === "NOT_ARRIVED" ? "Pending" : st === "PRESENT" ? "Present" : "Absent"}
+                                  </button>
+                                ))}
+                              </div>
                             </div>
-                          </td>
+                          );
+                        })}
+                      </div>
 
-                          <td className="py-3.5 px-4">
-                            <div className="font-semibold text-slate-900">{reg.competition_name_english}</div>
-                            <div className="text-xs text-slate-500 font-telugu">{reg.competition_name_telugu}</div>
-                          </td>
+                      {/* Desktop Batch Table */}
+                      <div className="hidden lg:block w-full">
+                        <table className="w-full table-fixed text-left text-sm text-slate-700">
+                          <thead className="bg-slate-50 text-xs font-bold text-slate-500 uppercase border-b border-slate-200">
+                            <tr>
+                              <th className="py-3 px-3 w-[16%]">Chest Token</th>
+                              <th className="py-3 px-3 w-[25%]">Student &amp; Class</th>
+                              <th className="py-3 px-3 w-[29%]">Competition &amp; Venue</th>
+                              <th className="py-3 px-3 w-[30%] text-center">Verification</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100">
+                            {batchSlice.map((reg) => {
+                              const student = reg.students[0];
+                              const currentStatus = batchStudentMap[reg.id] || reg.attendance_status || "NOT_ARRIVED";
 
-                          <td className="py-3.5 px-4 text-xs text-slate-600">
-                            <div>{reg.venue_name || "Main Venue"}</div>
-                            <div className="text-amber-700 font-semibold">{reg.scheduled_time || "Morning"}</div>
-                          </td>
+                              return (
+                                <tr
+                                  key={reg.id}
+                                  className={`hover:bg-slate-50/80 transition-colors ${
+                                    currentStatus === "PRESENT"
+                                      ? "bg-emerald-50/30"
+                                      : currentStatus === "ABSENT"
+                                      ? "bg-rose-50/30"
+                                      : ""
+                                  }`}
+                                >
+                                  <td className="py-3 px-3 font-mono break-words">
+                                    <span className="inline-flex items-center px-2 py-0.5 rounded text-xs font-black bg-slate-900 text-white">
+                                      {reg.token_number || "NO TOKEN"}
+                                    </span>
+                                    <div className="text-[11px] text-slate-400 mt-0.5">{reg.registration_code}</div>
+                                  </td>
 
-                          <td className="py-3.5 px-4 text-center">
-                            <div className="inline-flex p-1 bg-slate-100 rounded-lg border border-slate-200">
-                              <button
-                                type="button"
-                                onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: "PRESENT" }))}
-                                className={`px-3 py-1 text-xs font-bold rounded-md transition-all flex items-center gap-1 ${
-                                  currentStatus === "PRESENT"
-                                    ? "bg-emerald-600 text-white shadow-xs"
-                                    : "text-slate-600 hover:text-slate-900"
-                                }`}
-                              >
-                                <Check className="h-3.5 w-3.5" />
-                                Present
-                              </button>
+                                  <td className="py-3 px-3 break-words">
+                                    <div className="font-bold text-slate-900">{student?.student_name}</div>
+                                    <div className="text-xs text-slate-500 mt-0.5">
+                                      {student?.class_name} •{" "}
+                                      <span className="text-[#426C5B] font-semibold">{reg.category_name}</span>
+                                    </div>
+                                  </td>
 
-                              <button
-                                type="button"
-                                onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: "ABSENT" }))}
-                                className={`px-3 py-1 text-xs font-bold rounded-md transition-all flex items-center gap-1 ${
-                                  currentStatus === "ABSENT"
-                                    ? "bg-rose-600 text-white shadow-xs"
-                                    : "text-slate-600 hover:text-slate-900"
-                                }`}
-                              >
-                                <X className="h-3.5 w-3.5" />
-                                Absent
-                              </button>
+                                  <td className="py-3 px-3 break-words">
+                                    <div className="font-semibold text-slate-900">{reg.competition_name_english}</div>
+                                    <div className="text-xs text-slate-500">
+                                      {reg.venue_name || "Main Venue"} •{" "}
+                                      <span className="text-amber-700 font-semibold">{reg.scheduled_time || "Morning"}</span>
+                                    </div>
+                                  </td>
 
-                              <button
-                                type="button"
-                                onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: "NOT_ARRIVED" }))}
-                                className={`px-2 py-1 text-xs font-medium rounded-md transition-all ${
-                                  currentStatus === "NOT_ARRIVED"
-                                    ? "bg-white text-slate-800 font-bold shadow-2xs"
-                                    : "text-slate-400 hover:text-slate-700"
-                                }`}
-                              >
-                                Pending
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                                  <td className="py-3 px-3 text-center">
+                                    <div className="inline-flex p-1 bg-slate-100 rounded-lg border border-slate-200">
+                                      <button
+                                        type="button"
+                                        onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: "PRESENT" }))}
+                                        className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all flex items-center gap-1 ${
+                                          currentStatus === "PRESENT"
+                                            ? "bg-emerald-600 text-white shadow-xs"
+                                            : "text-slate-600 hover:text-slate-900"
+                                        }`}
+                                      >
+                                        <Check className="h-3.5 w-3.5" />
+                                        Present
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: "ABSENT" }))}
+                                        className={`px-2.5 py-1 text-xs font-bold rounded-md transition-all flex items-center gap-1 ${
+                                          currentStatus === "ABSENT"
+                                            ? "bg-rose-600 text-white shadow-xs"
+                                            : "text-slate-600 hover:text-slate-900"
+                                        }`}
+                                      >
+                                        <X className="h-3.5 w-3.5" />
+                                        Absent
+                                      </button>
+
+                                      <button
+                                        type="button"
+                                        onClick={() => setBatchStudentMap((prev) => ({ ...prev, [reg.id]: "NOT_ARRIVED" }))}
+                                        className={`px-2 py-1 text-xs font-medium rounded-md transition-all ${
+                                          currentStatus === "NOT_ARRIVED"
+                                            ? "bg-white text-slate-800 font-bold shadow-2xs"
+                                            : "text-slate-400 hover:text-slate-700"
+                                        }`}
+                                      >
+                                        Pending
+                                      </button>
+                                    </div>
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </tbody>
+                        </table>
+                      </div>
+
+                      {/* Batch Pagination Footer */}
+                      <div className="px-4 py-3 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-xs text-slate-600">
+                        <span>
+                          Showing {(safeBatchPage - 1) * DESK_PAGE_SIZE + 1}–
+                          {Math.min(safeBatchPage * DESK_PAGE_SIZE, schoolBatchList.length)} of{" "}
+                          <strong>{schoolBatchList.length}</strong>
+                        </span>
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            disabled={safeBatchPage <= 1}
+                            onClick={() => setBatchPage((p) => Math.max(1, p - 1))}
+                            className="px-2.5 py-1 rounded border bg-white disabled:opacity-40 font-semibold"
+                          >
+                            Prev
+                          </button>
+                          <span className="px-2 font-bold">
+                            {safeBatchPage} / {batchTotalPages}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={safeBatchPage >= batchTotalPages}
+                            onClick={() => setBatchPage((p) => Math.min(batchTotalPages, p + 1))}
+                            className="px-2.5 py-1 rounded border bg-white disabled:opacity-40 font-semibold"
+                          >
+                            Next
+                          </button>
+                        </div>
+                      </div>
+                    </>
+                  );
+                })()}
+              </>
+            )}
           </div>
         </div>
       )}

@@ -564,188 +564,218 @@ export function RegistrationDirectory({
             </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-100 text-[11px] font-extrabold text-slate-800 uppercase tracking-wider border-b border-slate-300">
-                <tr>
-                  <th className="py-3 px-4">Token #</th>
-                  <th className="py-3 px-4">Registration ID</th>
-                  <th className="py-3 px-4">Participant / Team</th>
-                  <th className="py-3 px-4">Competition</th>
-                  <th className="py-3 px-4">Institution</th>
-                  <th className="py-3 px-4">Category / Day</th>
-                  <th className="py-3 px-4">Type</th>
-                  <th className="py-3 px-4">Status</th>
-                  <th className="py-3 px-4 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {registrations.map((reg) => {
-                  const isTeam = reg.participation_type === "GROUP";
-                  const primaryStudent = reg.students[0];
-
-                  return (
-                    <tr
-                      key={reg.id}
-                      className="hover:bg-slate-50/80 transition-colors group"
-                    >
-                      {/* Token Number */}
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {reg.token_number ? (
+          <div>
+            {/* Mobile / Tablet Responsive Cards (Zero Horizontal Scroll) */}
+            <div className="lg:hidden divide-y divide-slate-100">
+              {registrations.map((reg) => {
+                const isTeam = reg.participation_type === "GROUP";
+                const primaryStudent = reg.students[0];
+                return (
+                  <div key={reg.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        {reg.token_number && (
                           <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-black bg-orange-100 text-orange-950 border border-orange-300">
                             {reg.token_number}
                           </span>
-                        ) : (
-                          <span className="text-slate-400 font-mono text-xs">—</span>
                         )}
-                      </td>
-
-                      {/* Registration Code */}
-                      <td className="py-3 px-4 whitespace-nowrap">
                         <Link
                           href={`/registrations/${reg.id}`}
-                          className="font-mono text-xs font-bold text-orange-800 hover:underline block"
+                          className="font-mono text-xs font-bold text-orange-800 hover:underline"
                         >
                           {reg.registration_code}
                         </Link>
-                        <span className="text-[11px] text-slate-400">
-                          {new Date(reg.registered_at).toLocaleDateString("en-IN", {
-                            day: "2-digit",
-                            month: "short",
-                            year: "numeric",
-                          })}
-                        </span>
-                      </td>
+                      </div>
+                      <span
+                        className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
+                          reg.registration_type === "SPOT_REGISTRATION"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-teal-100 text-teal-800"
+                        }`}
+                      >
+                        {reg.registration_type === "SPOT_REGISTRATION" ? "Spot" : "Pre-Reg"}
+                      </span>
+                    </div>
 
-                      {/* Participant / Team */}
-                      <td className="py-3 px-4">
-                        {isTeam && reg.team ? (
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-semibold text-slate-800">
-                                {reg.team.team_name}
-                              </span>
-                              <span className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                                <Users className="h-2.5 w-2.5 mr-1" />
-                                {reg.team.member_count} Members
-                              </span>
-                            </div>
-                            <p className="text-xs text-slate-500">
-                              Leader: {reg.team.team_leader_name || "Assigned"}
-                            </p>
-                          </div>
-                        ) : primaryStudent ? (
-                          <div>
-                            <Link
-                              href={`/students/${primaryStudent.student_id}`}
-                              className="font-semibold text-slate-800 hover:text-[#829B91] hover:underline"
-                            >
-                              {primaryStudent.student_name}
-                            </Link>
-                            <p className="text-xs text-slate-400 font-mono">
-                              {primaryStudent.student_code} • {primaryStudent.class_name}
-                            </p>
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
+                    <div>
+                      {isTeam && reg.team ? (
+                        <div className="font-semibold text-slate-900 text-sm">
+                          {reg.team.team_name} ({reg.team.member_count} Members)
+                        </div>
+                      ) : (
+                        <div className="font-semibold text-slate-900 text-sm">
+                          {primaryStudent?.student_name || "—"}
+                        </div>
+                      )}
+                      <div className="text-xs text-slate-500">
+                        {reg.institution_name} · {reg.category_name}
+                      </div>
+                    </div>
 
-                      {/* Competition */}
-                      <td className="py-3 px-4">
-                        <span className="font-medium text-slate-800 block">
-                          {reg.competition_name_english}
-                        </span>
-                        <span className="text-xs text-slate-500 block">
-                          {reg.competition_name_telugu} ({reg.competition_code})
-                        </span>
-                      </td>
-
-                      {/* Institution */}
-                      <td className="py-3 px-4">
-                        <span className="font-medium text-slate-800 block">
-                          {reg.institution_name}
-                        </span>
-                        {reg.branch_name && (
-                          <span className="text-xs text-slate-400 block">
-                            Campus: {reg.branch_name}
-                          </span>
-                        )}
-                      </td>
-
-                      {/* Category / Day */}
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-slate-100 text-slate-700">
-                          {reg.category_name}
-                        </span>
-                        <span className="text-xs text-slate-500 block mt-0.5">
-                          Day {reg.event_day} (17-19 Dec)
-                        </span>
-                      </td>
-
-                      {/* Type Badge */}
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            reg.registration_type === "SPOT_REGISTRATION"
-                              ? "bg-amber-100 text-amber-800"
-                              : "bg-teal-100 text-teal-800"
-                          }`}
+                    <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-xs">
+                      <span className="font-medium text-slate-700 truncate">
+                        {reg.competition_name_english} (Day {reg.event_day})
+                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Link
+                          href={`/registrations/${reg.id}`}
+                          className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-bold text-xs"
                         >
-                          {reg.registration_type === "SPOT_REGISTRATION" ? "Spot" : "Pre-Reg"}
-                        </span>
-                        <span className="text-[11px] text-slate-400 block mt-0.5">
-                          {reg.participation_type === "GROUP" ? "Group / Team" : "Solo / Ind"}
-                        </span>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        {reg.registration_status === "CONFIRMED" ? (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Confirmed
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">
-                            <XCircle className="h-3 w-3" />
-                            Cancelled
-                          </span>
+                          Details
+                        </Link>
+                        {reg.registration_status === "CONFIRMED" && (
+                          <button
+                            onClick={() => {
+                              setCancellingRegistration(reg);
+                              setCancelReason("Marked absent at event day reporting desk");
+                              setCancelError(null);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 font-bold text-xs border border-red-200"
+                          >
+                            Absent
+                          </button>
                         )}
-                      </td>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
 
-                      {/* Actions */}
-                      <td className="py-3 px-4 text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-2">
+            {/* Desktop Fixed Table (Zero Horizontal Scroll) */}
+            <div className="hidden lg:block w-full">
+              <table className="w-full table-fixed text-left text-sm">
+                <thead className="bg-slate-100 text-[11px] font-extrabold text-slate-800 uppercase tracking-wider border-b border-slate-300">
+                  <tr>
+                    <th className="py-3 px-3 w-[14%]">Token &amp; ID</th>
+                    <th className="py-3 px-3 w-[25%]">Participant &amp; School</th>
+                    <th className="py-3 px-3 w-[24%]">Competition &amp; Day</th>
+                    <th className="py-3 px-3 w-[17%]">Type &amp; Status</th>
+                    <th className="py-3 px-3 w-[20%] text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {registrations.map((reg) => {
+                    const isTeam = reg.participation_type === "GROUP";
+                    const primaryStudent = reg.students[0];
+
+                    return (
+                      <tr
+                        key={reg.id}
+                        className="hover:bg-slate-50/80 transition-colors group"
+                      >
+                        <td className="py-3 px-3 break-words">
+                          {reg.token_number ? (
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-black bg-orange-100 text-orange-950 border border-orange-300">
+                              {reg.token_number}
+                            </span>
+                          ) : (
+                            <span className="text-slate-400 font-mono text-xs">—</span>
+                          )}
                           <Link
                             href={`/registrations/${reg.id}`}
-                            className="p-1 px-2.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs inline-flex items-center gap-1 transition-colors"
-                            title="View Registration Details"
+                            className="font-mono text-[11px] font-bold text-orange-800 hover:underline block mt-0.5"
                           >
-                            <Eye className="h-3.5 w-3.5" />
-                            <span>Details</span>
+                            {reg.registration_code}
                           </Link>
+                        </td>
 
-                          {reg.registration_status === "CONFIRMED" && (
-                            <button
-                              onClick={() => {
-                                setCancellingRegistration(reg);
-                                setCancelReason("Marked absent at event day reporting desk");
-                                setCancelError(null);
-                              }}
-                              className="p-1 px-2.5 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
-                              title="Mark Student Absent"
-                            >
-                              Mark Absent
-                            </button>
+                        <td className="py-3 px-3 break-words">
+                          {isTeam && reg.team ? (
+                            <div>
+                              <div className="font-semibold text-slate-800">
+                                {reg.team.team_name} ({reg.team.member_count})
+                              </div>
+                              <p className="text-xs text-slate-500">
+                                {reg.institution_name}
+                              </p>
+                            </div>
+                          ) : primaryStudent ? (
+                            <div>
+                              <Link
+                                href={`/students/${primaryStudent.student_id}`}
+                                className="font-semibold text-slate-800 hover:text-[#829B91] hover:underline block"
+                              >
+                                {primaryStudent.student_name}
+                              </Link>
+                              <p className="text-xs text-slate-500 truncate">
+                                {reg.institution_name}
+                              </p>
+                              <p className="text-[11px] text-slate-400">
+                                {primaryStudent.class_name} · {reg.category_name}
+                              </p>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">—</span>
                           )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+
+                        <td className="py-3 px-3 break-words">
+                          <span className="font-medium text-slate-800 block">
+                            {reg.competition_name_english}
+                          </span>
+                          <span className="text-xs text-slate-500 block">
+                            {reg.competition_name_telugu} · Day {reg.event_day}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-3 break-words">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold ${
+                                reg.registration_type === "SPOT_REGISTRATION"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-teal-100 text-teal-800"
+                              }`}
+                            >
+                              {reg.registration_type === "SPOT_REGISTRATION" ? "Spot" : "Pre-Reg"}
+                            </span>
+                            {reg.registration_status === "CONFIRMED" ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Confirmed
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                                <XCircle className="h-3 w-3" />
+                                Cancelled
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3 text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            <Link
+                              href={`/registrations/${reg.id}`}
+                              className="p-1 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs inline-flex items-center gap-1 transition-colors"
+                              title="View Registration Details"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Details</span>
+                            </Link>
+
+                            {reg.registration_status === "CONFIRMED" && (
+                              <button
+                                onClick={() => {
+                                  setCancellingRegistration(reg);
+                                  setCancelReason("Marked absent at event day reporting desk");
+                                  setCancelError(null);
+                                }}
+                                className="p-1 px-2 rounded-lg bg-red-50 hover:bg-red-100 text-red-700 font-bold text-xs border border-red-200 transition-colors cursor-pointer"
+                                title="Mark Student Absent"
+                              >
+                                Mark Absent
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 

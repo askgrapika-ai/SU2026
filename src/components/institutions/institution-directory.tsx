@@ -498,68 +498,36 @@ export function InstitutionDirectory({
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-[#FAFBF9] hover:bg-[#FAFBF9]">
-                    <TableHead className="w-[130px] font-semibold text-xs text-ink-primary">
-                      Institution ID
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Institution Name
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Type
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Location
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Contact Details
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary text-center">
-                      Branches
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary text-center">
-                      Status
-                    </TableHead>
-                    <TableHead className="w-[70px] text-right font-semibold text-xs text-ink-primary">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {institutions.map((ins) => (
-                    <TableRow key={ins.id} className="hover:bg-[#F9FAF8] transition-colors">
-                      {/* ID */}
-                      <TableCell className="font-mono text-xs font-medium text-primary">
+            <>
+              {/* Mobile / Tablet Card View (Zero Horizontal Scroll) */}
+              <div className="lg:hidden divide-y divide-border">
+                {institutions.map((ins) => (
+                  <div key={ins.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
                         <Link
                           href={`/institutions/${ins.id}`}
-                          className="hover:underline flex items-center gap-1"
+                          className="font-mono text-xs font-medium text-primary hover:underline block"
                         >
-                          <span>{ins.institution_code}</span>
+                          {ins.institution_code}
                         </Link>
-                      </TableCell>
+                        <Link
+                          href={`/institutions/${ins.id}`}
+                          className="font-semibold text-sm text-ink-primary hover:text-primary block break-words"
+                        >
+                          {ins.institution_name}
+                        </Link>
+                        {ins.principal_name && (
+                          <span className="text-[11px] text-ink-muted block">
+                            Head: {ins.principal_name}
+                          </span>
+                        )}
+                      </div>
+                      <StatusBadge status={ins.institution_status} />
+                    </div>
 
-                      {/* Name & Principal */}
-                      <TableCell>
-                        <div className="space-y-0.5">
-                          <Link
-                            href={`/institutions/${ins.id}`}
-                            className="font-semibold text-xs text-ink-primary hover:text-primary transition-colors block"
-                          >
-                            {ins.institution_name}
-                          </Link>
-                          {ins.principal_name && (
-                            <span className="text-[11px] text-ink-muted block">
-                              Head: {ins.principal_name}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Type Badge */}
-                      <TableCell>
+                    <div className="text-xs text-ink-secondary space-y-1.5 bg-[#FAFBF9] rounded-lg p-2.5 border border-border/60">
+                      <div className="flex flex-wrap items-center gap-2">
                         {ins.institution_type === "SCHOOL" ? (
                           <Badge
                             variant="secondary"
@@ -577,126 +545,258 @@ export function InstitutionDirectory({
                             <span>College</span>
                           </Badge>
                         )}
-                      </TableCell>
-
-                      {/* Location */}
-                      <TableCell>
-                        <div className="space-y-0.5 text-xs text-ink-secondary">
-                          <span className="font-medium text-ink-primary block">{ins.city}</span>
-                          <span className="text-[11px] text-ink-muted block">
-                            {ins.district}, {ins.state}
-                          </span>
-                        </div>
-                      </TableCell>
-
-                      {/* Contact */}
-                      <TableCell>
-                        <div className="space-y-0.5 text-xs text-ink-secondary">
-                          <div className="flex items-center gap-1.5">
-                            <Phone className="h-3 w-3 text-ink-muted shrink-0" />
-                            <span>{ins.contact_number}</span>
-                          </div>
-                          {ins.email && (
-                            <div className="flex items-center gap-1.5 text-[11px] text-ink-muted">
-                              <Mail className="h-3 w-3 shrink-0" />
-                              <span className="truncate max-w-[160px]">{ins.email}</span>
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Branch Count */}
-                      <TableCell className="text-center">
                         {ins.has_multiple_branches ? (
                           <Link href={`/institutions/${ins.id}#branches`}>
                             <Badge
                               variant="outline"
-                              className="text-[11px] border-border bg-[#F5F7F5] text-primary hover:bg-soft-green transition-colors gap-1 cursor-pointer"
+                              className="text-[11px] border-border bg-white text-primary gap-1"
                             >
                               <GitBranch className="h-3 w-3" />
                               <span>{ins.branches.length} Branches</span>
                             </Badge>
                           </Link>
                         ) : (
-                          <span className="text-[11px] text-ink-muted font-normal">
-                            Standalone
+                          <span className="text-[11px] text-ink-muted">Standalone</span>
+                        )}
+                      </div>
+                      <div className="text-ink-primary font-medium">
+                        {ins.city}{" "}
+                        <span className="text-[11px] text-ink-muted font-normal">
+                          ({ins.district}, {ins.state})
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3 text-[11px]">
+                        <span className="flex items-center gap-1">
+                          <Phone className="h-3 w-3 text-ink-muted shrink-0" />
+                          {ins.contact_number}
+                        </span>
+                        {ins.email && (
+                          <span className="flex items-center gap-1 text-ink-muted break-all">
+                            <Mail className="h-3 w-3 shrink-0" />
+                            {ins.email}
                           </span>
                         )}
-                      </TableCell>
+                      </div>
+                    </div>
 
-                      {/* Status Badge */}
-                      <TableCell className="text-center">
-                        <StatusBadge status={ins.institution_status} />
-                      </TableCell>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-7 text-xs"
+                        onClick={() => router.push(`/institutions/${ins.id}`)}
+                      >
+                        <Eye className="h-3.5 w-3.5 mr-1" /> View
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-7 text-xs"
+                        onClick={() => router.push(`/institutions/${ins.id}/edit`)}
+                      >
+                        <Edit className="h-3.5 w-3.5 mr-1" /> Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={`h-7 text-xs ${
+                          ins.institution_status === "ACTIVE" ? "text-error" : "text-success"
+                        }`}
+                        onClick={() => handleStatusToggle(ins)}
+                      >
+                        {ins.institution_status === "ACTIVE" ? "Deactivate" : "Activate"}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-                      {/* Actions Menu */}
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-ink-secondary hover:text-ink-primary"
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="w-48 text-xs">
-                            <DropdownMenuLabel className="text-[10px] uppercase font-bold text-ink-muted">
-                              Institution Actions
-                            </DropdownMenuLabel>
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/institutions/${ins.id}`)}
-                              className="gap-2 cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5 text-ink-secondary" />
-                              <span>View Profile</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/institutions/${ins.id}/edit`)}
-                              className="gap-2 cursor-pointer"
-                            >
-                              <Edit className="h-3.5 w-3.5 text-ink-secondary" />
-                              <span>Edit Details</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/institutions/${ins.id}#branches`)}
-                              className="gap-2 cursor-pointer"
-                            >
-                              <GitBranch className="h-3.5 w-3.5 text-primary" />
-                              <span>Manage Branches</span>
-                            </DropdownMenuItem>
-
-                            <DropdownMenuSeparator />
-
-                            <DropdownMenuItem
-                              onClick={() => handleStatusToggle(ins)}
-                              className={`gap-2 cursor-pointer ${
-                                ins.institution_status === "ACTIVE"
-                                  ? "text-error focus:text-error"
-                                  : "text-success focus:text-success"
-                              }`}
-                            >
-                              {ins.institution_status === "ACTIVE" ? (
-                                <>
-                                  <XCircle className="h-3.5 w-3.5" />
-                                  <span>Deactivate Institution</span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  <span>Activate Institution</span>
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+              {/* Desktop Fixed-Width Table (Zero Horizontal Scroll) */}
+              <div className="hidden lg:block">
+                <Table className="w-full table-fixed">
+                  <TableHeader>
+                    <TableRow className="bg-[#FAFBF9] hover:bg-[#FAFBF9]">
+                      <TableHead className="w-[27%] font-semibold text-xs text-ink-primary">
+                        Institution & ID
+                      </TableHead>
+                      <TableHead className="w-[19%] font-semibold text-xs text-ink-primary">
+                        Type & Branches
+                      </TableHead>
+                      <TableHead className="w-[19%] font-semibold text-xs text-ink-primary">
+                        Location
+                      </TableHead>
+                      <TableHead className="w-[25%] font-semibold text-xs text-ink-primary">
+                        Contact & Status
+                      </TableHead>
+                      <TableHead className="w-[10%] text-right font-semibold text-xs text-ink-primary">
+                        Actions
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {institutions.map((ins) => (
+                      <TableRow key={ins.id} className="hover:bg-[#F9FAF8] transition-colors">
+                        {/* ID & Name */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-0.5">
+                            <Link
+                              href={`/institutions/${ins.id}`}
+                              className="font-mono text-[11px] font-medium text-primary hover:underline block"
+                            >
+                              {ins.institution_code}
+                            </Link>
+                            <Link
+                              href={`/institutions/${ins.id}`}
+                              className="font-semibold text-xs text-ink-primary hover:text-primary transition-colors block break-words"
+                            >
+                              {ins.institution_name}
+                            </Link>
+                            {ins.principal_name && (
+                              <span className="text-[11px] text-ink-muted block break-words">
+                                Head: {ins.principal_name}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+
+                        {/* Type & Branches */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-1.5">
+                            {ins.institution_type === "SCHOOL" ? (
+                              <Badge
+                                variant="secondary"
+                                className="bg-soft-blue text-[#2F5472] border-border text-[11px] gap-1 font-medium inline-flex"
+                              >
+                                <School className="h-3 w-3" />
+                                <span>School</span>
+                              </Badge>
+                            ) : (
+                              <Badge
+                                variant="secondary"
+                                className="bg-soft-peach text-[#7A4B3A] border-border text-[11px] gap-1 font-medium inline-flex"
+                              >
+                                <GraduationCap className="h-3 w-3" />
+                                <span>College</span>
+                              </Badge>
+                            )}
+                            <div>
+                              {ins.has_multiple_branches ? (
+                                <Link href={`/institutions/${ins.id}#branches`}>
+                                  <Badge
+                                    variant="outline"
+                                    className="text-[11px] border-border bg-[#F5F7F5] text-primary hover:bg-soft-green transition-colors gap-1 cursor-pointer inline-flex"
+                                  >
+                                    <GitBranch className="h-3 w-3" />
+                                    <span>{ins.branches.length} Branches</span>
+                                  </Badge>
+                                </Link>
+                              ) : (
+                                <span className="text-[11px] text-ink-muted font-normal">
+                                  Standalone
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        {/* Location */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-0.5 text-xs text-ink-secondary">
+                            <span className="font-medium text-ink-primary block break-words">
+                              {ins.city}
+                            </span>
+                            <span className="text-[11px] text-ink-muted block break-words">
+                              {ins.district}, {ins.state}
+                            </span>
+                          </div>
+                        </TableCell>
+
+                        {/* Contact & Status */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-1.5 text-xs text-ink-secondary">
+                            <div className="flex items-center gap-1.5">
+                              <Phone className="h-3 w-3 text-ink-muted shrink-0" />
+                              <span>{ins.contact_number}</span>
+                            </div>
+                            {ins.email && (
+                              <div className="flex items-start gap-1.5 text-[11px] text-ink-muted">
+                                <Mail className="h-3 w-3 shrink-0 mt-0.5" />
+                                <span className="break-all">{ins.email}</span>
+                              </div>
+                            )}
+                            <StatusBadge status={ins.institution_status} />
+                          </div>
+                        </TableCell>
+
+                        {/* Actions Menu */}
+                        <TableCell className="text-right align-top">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-ink-secondary hover:text-ink-primary"
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="w-48 text-xs">
+                              <DropdownMenuLabel className="text-[10px] uppercase font-bold text-ink-muted">
+                                Institution Actions
+                              </DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() => router.push(`/institutions/${ins.id}`)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-ink-secondary" />
+                                <span>View Profile</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => router.push(`/institutions/${ins.id}/edit`)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Edit className="h-3.5 w-3.5 text-ink-secondary" />
+                                <span>Edit Details</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => router.push(`/institutions/${ins.id}#branches`)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <GitBranch className="h-3.5 w-3.5 text-primary" />
+                                <span>Manage Branches</span>
+                              </DropdownMenuItem>
+
+                              <DropdownMenuSeparator />
+
+                              <DropdownMenuItem
+                                onClick={() => handleStatusToggle(ins)}
+                                className={`gap-2 cursor-pointer ${
+                                  ins.institution_status === "ACTIVE"
+                                    ? "text-error focus:text-error"
+                                    : "text-success focus:text-success"
+                                }`}
+                              >
+                                {ins.institution_status === "ACTIVE" ? (
+                                  <>
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    <span>Deactivate Institution</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>Activate Institution</span>
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
 
           {/* Pagination Footer */}

@@ -58,11 +58,24 @@ export default function WinnersManagementConsole({
   const [activeTab, setActiveTab] = useState<"roster" | "assign" | "announcer">("roster");
   const [isPending, startTransition] = useTransition();
 
-  // Filters
+  // Filters & Pagination
   const [searchQuery, setSearchQuery] = useState("");
   const [filterComp, setFilterComp] = useState<string>("ALL");
   const [filterPrize, setFilterPrize] = useState<string>("ALL");
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
+  const [winnerPage, setWinnerPage] = useState(1);
+  const WINNERS_PAGE_SIZE = 8;
+
+  const totalWinnerPages = Math.max(1, Math.ceil(winners.length / WINNERS_PAGE_SIZE));
+  const safeWinnerPage = Math.min(winnerPage, totalWinnerPages);
+  const paginatedWinners = winners.slice(
+    (safeWinnerPage - 1) * WINNERS_PAGE_SIZE,
+    safeWinnerPage * WINNERS_PAGE_SIZE
+  );
+
+  React.useEffect(() => {
+    setWinnerPage(1);
+  }, [searchQuery, filterComp, filterPrize, filterStatus, winners.length]);
 
   // Assignment Form State
   const [selectedCompId, setSelectedCompId] = useState<string>(competitions[0]?.id || "");
@@ -499,151 +512,259 @@ export default function WinnersManagementConsole({
             </div>
           </div>
 
-          {/* Winners Table */}
+          {/* Winners Roster (Zero Horizontal & Vertical Scroll) */}
           <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse text-sm">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
-                    <th className="py-3 px-4">Prize & Token</th>
-                    <th className="py-3 px-4">Contestant Details</th>
-                    <th className="py-3 px-4">Competition & Category</th>
-                    <th className="py-3 px-4">Score & Remarks</th>
-                    <th className="py-3 px-4">WhatsApp Status</th>
-                    <th className="py-3 px-4 text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {winners.length === 0 ? (
-                    <tr>
-                      <td colSpan={6} className="py-12 text-center text-slate-400">
-                        <Trophy className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-[1.5]" />
-                        <p className="font-semibold text-slate-600">No winners found matching filters</p>
-                        <p className="text-xs text-slate-400 mt-1">
-                          Switch to the "Assign Winner" tab to record results from judge scoring sheets.
-                        </p>
-                      </td>
-                    </tr>
-                  ) : (
-                    winners.map((winner) => (
-                      <tr key={winner.id} className="hover:bg-amber-50/30 transition-colors">
-                        <td className="py-3.5 px-4 align-top">
-                          <div className="space-y-1.5">
-                            {getRankBadge(winner.prize_rank)}
-                            <div className="font-mono text-xs font-bold text-[#800000] bg-amber-100/60 px-2 py-0.5 rounded-md inline-block border border-amber-300/40">
-                              Token: {winner.token_number}
-                            </div>
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top">
-                          <div className="font-bold text-slate-900 text-sm">
-                            {winner.student_name}
-                          </div>
-                          <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
-                            <School className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                            <span>{winner.institution_name}</span>
-                          </div>
-                          <div className="text-xs text-slate-600 font-mono flex items-center gap-1 mt-1">
-                            <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>+91 {winner.parent_phone}</span>
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top">
-                          <div className="font-bold text-slate-800">
-                            {winner.competition_name_english}
-                          </div>
-                          <div className="font-telugu text-xs text-[#800000]">
-                            {winner.competition_name_telugu}
-                          </div>
-                          <div className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold mt-1">
-                            {winner.category_name} • Day {winner.event_day}
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top text-xs text-slate-600 max-w-[200px]">
+            {winners.length === 0 ? (
+              <div className="py-12 px-4 text-center text-slate-400">
+                <Trophy className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-[1.5]" />
+                <p className="font-semibold text-slate-600">No winners found matching filters</p>
+                <p className="text-xs text-slate-400 mt-1">
+                  Switch to the &quot;Assign Winner&quot; tab to record results from judge scoring sheets.
+                </p>
+              </div>
+            ) : (
+              <>
+                {/* Mobile / Tablet Card View */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {paginatedWinners.map((winner) => (
+                    <div key={winner.id} className="p-4 space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {getRankBadge(winner.prize_rank)}
+                          <span className="font-mono text-xs font-bold text-[#800000] bg-amber-100/60 px-2 py-0.5 rounded-md border border-amber-300/40">
+                            Token: {winner.token_number}
+                          </span>
+                        </div>
+                        {getWhatsAppBadge(winner.whatsapp_status)}
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 text-sm break-words">
+                          {winner.student_name}
+                        </div>
+                        <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5 break-words">
+                          <School className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{winner.institution_name}</span>
+                        </div>
+                        <div className="text-xs text-slate-600 font-mono flex items-center gap-1 mt-0.5">
+                          <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
+                          <span>+91 {winner.parent_phone}</span>
+                        </div>
+                      </div>
+                      <div className="text-xs text-slate-700 bg-slate-50 rounded-lg p-2.5 border border-slate-100 space-y-1">
+                        <div className="font-bold text-slate-800 break-words">
+                          {winner.competition_name_english}
+                        </div>
+                        <div className="font-telugu text-xs text-[#800000]">
+                          {winner.competition_name_telugu}
+                        </div>
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
+                          <span className="font-semibold">{winner.category_name} • Day {winner.event_day}</span>
                           {winner.score ? (
-                            <div className="font-bold text-slate-800">
-                              Score: <span className="text-[#800000]">{winner.score} / 30</span>
-                            </div>
+                            <span className="font-bold text-[#800000]">Score: {winner.score}/30</span>
                           ) : null}
-                          {winner.remarks && (
-                            <p className="italic text-slate-500 line-clamp-2 mt-0.5">
-                              "{winner.remarks}"
-                            </p>
-                          )}
-                          {winner.judge_names && (
-                            <div className="text-[11px] text-slate-400 mt-1">
-                              Judges: {winner.judge_names}
-                            </div>
-                          )}
-                        </td>
+                        </div>
+                        {winner.remarks && (
+                          <p className="italic text-slate-500 text-[11px] break-words">
+                            &quot;{winner.remarks}&quot;
+                          </p>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                        <a
+                          href={`https://wa.me/91${winner.parent_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                            `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 19 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
+                          )}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          onClick={() => markWinnerWhatsAppManualSentAction(winner.id)}
+                          className="flex-1 justify-center px-2.5 py-1.5 rounded-lg text-xs font-bold bg-[#25D366] hover:bg-[#128C7E] text-white shadow-2xs transition-all flex items-center gap-1"
+                        >
+                          <MessageSquare className="w-3.5 h-3.5" />
+                          <span>Open in WhatsApp</span>
+                        </a>
+                        <button
+                          onClick={() => handleSingleWhatsAppDispatch(winner)}
+                          disabled={isPending}
+                          className="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-2xs transition-all flex items-center gap-1"
+                        >
+                          <Send className="w-3 h-3 text-amber-300" />
+                          <span>Cloud API</span>
+                        </button>
+                        <button
+                          onClick={() => handleRemoveWinner(winner)}
+                          disabled={isPending}
+                          className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-rose-600 transition-all"
+                          title="Revoke Prize"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
 
-                        <td className="py-3.5 px-4 align-top">
-                          <div className="space-y-1">
-                            {getWhatsAppBadge(winner.whatsapp_status)}
-                            {winner.whatsapp_sent_at && (
-                              <div className="text-[10px] text-slate-400 font-mono">
-                                {new Date(winner.whatsapp_sent_at).toLocaleTimeString([], {
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </div>
-                            )}
-                            {winner.whatsapp_error && (
-                              <div className="text-[10px] text-rose-500 max-w-[140px] truncate" title={winner.whatsapp_error}>
-                                Error: {winner.whatsapp_error}
-                              </div>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="py-3.5 px-4 align-top text-right">
-                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
-                            {/* Direct WhatsApp Web/App Button (Opens in Desktop/Web WhatsApp & shows in your sent chat!) */}
-                            <a
-                              href={`https://wa.me/91${winner.parent_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                                `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 19 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
-                              )}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              onClick={() => markWinnerWhatsAppManualSentAction(winner.id)}
-                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#25D366] hover:bg-[#128C7E] text-white shadow-2xs transition-all flex items-center gap-1"
-                              title="Opens in your Desktop/Web WhatsApp so you can see the sent message in your own chat history!"
-                            >
-                              <MessageSquare className="w-3.5 h-3.5" />
-                              <span>Open in WhatsApp</span>
-                            </a>
-
-                            {/* Fast2SMS Cloud API Dispatch Button */}
-                            <button
-                              onClick={() => handleSingleWhatsAppDispatch(winner)}
-                              disabled={isPending}
-                              className="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-2xs transition-all flex items-center gap-1"
-                              title="Send via Fast2SMS Cloud API"
-                            >
-                              <Send className="w-3 h-3 text-amber-300" />
-                              <span>Cloud API</span>
-                            </button>
-
-                            {/* Revoke/Delete Button */}
-                            <button
-                              onClick={() => handleRemoveWinner(winner)}
-                              disabled={isPending}
-                              className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-rose-600 transition-all"
-                              title="Revoke Prize"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        </td>
+                {/* Desktop Fixed-Width Table (Zero Horizontal Scroll) */}
+                <div className="hidden lg:block">
+                  <table className="w-full table-fixed text-left border-collapse text-sm">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                        <th className="py-3 px-3 w-[16%]">Prize & Token</th>
+                        <th className="py-3 px-3 w-[23%]">Contestant & School</th>
+                        <th className="py-3 px-3 w-[24%]">Competition & Score</th>
+                        <th className="py-3 px-3 w-[15%]">WhatsApp Status</th>
+                        <th className="py-3 px-3 w-[22%] text-right">Actions</th>
                       </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {paginatedWinners.map((winner) => (
+                        <tr key={winner.id} className="hover:bg-amber-50/30 transition-colors">
+                          <td className="py-3 px-3 align-top">
+                            <div className="space-y-1.5">
+                              {getRankBadge(winner.prize_rank)}
+                              <div className="font-mono text-[11px] font-bold text-[#800000] bg-amber-100/60 px-2 py-0.5 rounded-md inline-block border border-amber-300/40 break-all">
+                                {winner.token_number}
+                              </div>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3 align-top">
+                            <div className="font-bold text-slate-900 text-sm break-words">
+                              {winner.student_name}
+                            </div>
+                            <div className="text-xs text-slate-500 flex items-start gap-1 mt-0.5">
+                              <School className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                              <span className="break-words">{winner.institution_name}</span>
+                            </div>
+                            <div className="text-xs text-slate-600 font-mono flex items-center gap-1 mt-1">
+                              <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>+91 {winner.parent_phone}</span>
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3 align-top">
+                            <div className="font-bold text-slate-800 break-words">
+                              {winner.competition_name_english}
+                            </div>
+                            <div className="font-telugu text-xs text-[#800000] break-words">
+                              {winner.competition_name_telugu}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                              <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
+                                {winner.category_name} • D{winner.event_day}
+                              </span>
+                              {winner.score ? (
+                                <span className="text-[11px] font-bold text-[#800000]">
+                                  Score: {winner.score}/30
+                                </span>
+                              ) : null}
+                            </div>
+                            {winner.remarks && (
+                              <p className="italic text-slate-500 text-[11px] line-clamp-2 mt-0.5 break-words">
+                                &quot;{winner.remarks}&quot;
+                              </p>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 align-top">
+                            <div className="space-y-1">
+                              {getWhatsAppBadge(winner.whatsapp_status)}
+                              {winner.whatsapp_sent_at && (
+                                <div className="text-[10px] text-slate-400 font-mono">
+                                  {new Date(winner.whatsapp_sent_at).toLocaleTimeString([], {
+                                    hour: "2-digit",
+                                    minute: "2-digit",
+                                  })}
+                                </div>
+                              )}
+                              {winner.whatsapp_error && (
+                                <div className="text-[10px] text-rose-500 break-words" title={winner.whatsapp_error}>
+                                  {winner.whatsapp_error}
+                                </div>
+                              )}
+                            </div>
+                          </td>
+
+                          <td className="py-3 px-3 align-top text-right">
+                            <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                              <a
+                                href={`https://wa.me/91${winner.parent_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                                  `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 19 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
+                                )}`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                onClick={() => markWinnerWhatsAppManualSentAction(winner.id)}
+                                className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#25D366] hover:bg-[#128C7E] text-white shadow-2xs transition-all inline-flex items-center gap-1"
+                                title="Opens in your Desktop/Web WhatsApp so you can see the sent message in your own chat history!"
+                              >
+                                <MessageSquare className="w-3.5 h-3.5" />
+                                <span>WhatsApp</span>
+                              </a>
+
+                              <button
+                                onClick={() => handleSingleWhatsAppDispatch(winner)}
+                                disabled={isPending}
+                                className="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-2xs transition-all inline-flex items-center gap-1"
+                                title="Send via Fast2SMS Cloud API"
+                              >
+                                <Send className="w-3 h-3 text-amber-300" />
+                                <span>API</span>
+                              </button>
+
+                              <button
+                                onClick={() => handleRemoveWinner(winner)}
+                                disabled={isPending}
+                                className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-rose-600 transition-all"
+                                title="Revoke Prize"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Pagination Footer */}
+                {totalWinnerPages > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-slate-100 bg-slate-50/70 text-xs text-slate-600">
+                    <span>
+                      Showing{" "}
+                      <strong className="text-slate-900">
+                        {(safeWinnerPage - 1) * WINNERS_PAGE_SIZE + 1}
+                      </strong>
+                      –
+                      <strong className="text-slate-900">
+                        {Math.min(safeWinnerPage * WINNERS_PAGE_SIZE, winners.length)}
+                      </strong>{" "}
+                      of <strong className="text-slate-900">{winners.length}</strong> winners
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safeWinnerPage <= 1}
+                        onClick={() => setWinnerPage((p) => Math.max(1, p - 1))}
+                        className="px-2.5 py-1 rounded-md border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        Prev
+                      </button>
+                      <span className="px-2 font-mono font-bold text-slate-800">
+                        {safeWinnerPage} / {totalWinnerPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeWinnerPage >= totalWinnerPages}
+                        onClick={() => setWinnerPage((p) => Math.min(totalWinnerPages, p + 1))}
+                        className="px-2.5 py-1 rounded-md border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </div>
         </div>
       )}

@@ -203,7 +203,10 @@ export default function ExcelImportPage() {
     XLSX.writeFile(wb, `Import_Errors_${Date.now()}.xlsx`);
   };
 
-  // Filtered rows for review table
+  // Filtered rows & zero-scroll pagination for review table
+  const [reviewPage, setReviewPage] = useState(1);
+  const REVIEW_PAGE_SIZE = 10;
+
   const displayedRows = React.useMemo(() => {
     if (!validationResult) return [];
     if (activeReviewTab === "VALID") {
@@ -220,6 +223,21 @@ export default function ExcelImportPage() {
     }
     return validationResult.rows;
   }, [validationResult, activeReviewTab]);
+
+  const reviewTotalPages = Math.max(1, Math.ceil(displayedRows.length / REVIEW_PAGE_SIZE));
+  const safeReviewPage = Math.min(reviewPage, reviewTotalPages);
+  const paginatedReviewRows = React.useMemo(
+    () =>
+      displayedRows.slice(
+        (safeReviewPage - 1) * REVIEW_PAGE_SIZE,
+        safeReviewPage * REVIEW_PAGE_SIZE
+      ),
+    [displayedRows, safeReviewPage]
+  );
+
+  React.useEffect(() => {
+    setReviewPage(1);
+  }, [activeReviewTab, validationResult]);
 
   return (
     <div className="max-w-5xl mx-auto space-y-6">
@@ -503,47 +521,30 @@ export default function ExcelImportPage() {
               </div>
             </div>
 
-            {/* Review Data Table */}
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
-                <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase border-b">
-                  <tr>
-                    <th className="py-2.5 px-3">Row #</th>
-                    <th className="py-2.5 px-3">Student Name</th>
-                    <th className="py-2.5 px-3">Institution</th>
-                    <th className="py-2.5 px-3">Class</th>
-                    <th className="py-2.5 px-3">Competition</th>
-                    <th className="py-2.5 px-3">Status</th>
-                    <th className="py-2.5 px-3">Validation Issues / Remarks</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {displayedRows.map((row) => (
-                    <tr
+            {/* Review Data Table (Zero Horizontal & Vertical Scroll) */}
+            {displayedRows.length === 0 ? (
+              <div className="py-10 text-center text-xs text-slate-400">
+                No rows in this validation category.
+              </div>
+            ) : (
+              <>
+                {/* Mobile / Tablet Cards */}
+                <div className="lg:hidden divide-y divide-slate-100">
+                  {paginatedReviewRows.map((row) => (
+                    <div
                       key={row.rowNumber}
-                      className={`hover:bg-slate-50/80 ${
+                      className={`p-3.5 space-y-1.5 text-xs ${
                         row.status === "DUPLICATE_REGISTRATION"
-                          ? "bg-amber-50/30"
+                          ? "bg-amber-50/40"
                           : row.status === "INVALID"
-                          ? "bg-rose-50/30"
+                          ? "bg-rose-50/40"
                           : ""
                       }`}
                     >
-                      <td className="py-2.5 px-3 font-mono font-bold text-slate-500">
-                        {row.rowNumber}
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-slate-900">
-                        {row.studentName || <span className="text-rose-500">Missing</span>}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-700">
-                        {row.institutionName}
-                        {row.branchName && ` (${row.branchName})`}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-700">{row.className}</td>
-                      <td className="py-2.5 px-3 font-medium text-slate-800">
-                        {row.competitionName}
-                      </td>
-                      <td className="py-2.5 px-3 whitespace-nowrap">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-slate-500">
+                          Row #{row.rowNumber}
+                        </span>
                         {row.status === "VALID" && (
                           <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
                             Valid
@@ -564,25 +565,158 @@ export default function ExcelImportPage() {
                             Invalid
                           </span>
                         )}
-                      </td>
-                      <td className="py-2.5 px-3 text-slate-600">
+                      </div>
+                      <div className="font-bold text-slate-900 break-words">
+                        {row.studentName || <span className="text-rose-500">Missing Student Name</span>}
+                        {row.className ? ` • ${row.className}` : ""}
+                      </div>
+                      <div className="text-slate-600 break-words">
+                        {row.institutionName}
+                        {row.branchName && ` (${row.branchName})`}
+                      </div>
+                      <div className="font-medium text-slate-800 break-words">
+                        {row.competitionName}
+                      </div>
+                      <div>
                         {row.errors.length > 0 ? (
-                          <span className="text-rose-600 font-medium">
+                          <span className="text-rose-600 font-medium break-words">
                             {row.errors.join("; ")}
                           </span>
                         ) : row.status === "EXISTING_STUDENT" ? (
-                          <span className="text-teal-700">
+                          <span className="text-teal-700 break-words">
                             Reusing existing master profile ({row.matchedStudentId})
                           </span>
                         ) : (
                           <span className="text-emerald-700">Ready to import</span>
                         )}
-                      </td>
-                    </tr>
+                      </div>
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </div>
+
+                {/* Desktop Fixed-Width Table */}
+                <div className="hidden lg:block">
+                  <table className="w-full table-fixed text-left text-xs">
+                    <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase border-b">
+                      <tr>
+                        <th className="py-2.5 px-3 w-[8%]">Row</th>
+                        <th className="py-2.5 px-3 w-[20%]">Student & Class</th>
+                        <th className="py-2.5 px-3 w-[22%]">Institution</th>
+                        <th className="py-2.5 px-3 w-[18%]">Competition</th>
+                        <th className="py-2.5 px-3 w-[12%]">Status</th>
+                        <th className="py-2.5 px-3 w-[20%]">Remarks</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {paginatedReviewRows.map((row) => (
+                        <tr
+                          key={row.rowNumber}
+                          className={`hover:bg-slate-50/80 ${
+                            row.status === "DUPLICATE_REGISTRATION"
+                              ? "bg-amber-50/30"
+                              : row.status === "INVALID"
+                              ? "bg-rose-50/30"
+                              : ""
+                          }`}
+                        >
+                          <td className="py-2.5 px-3 font-mono font-bold text-slate-500">
+                            {row.rowNumber}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900 break-words">
+                              {row.studentName || <span className="text-rose-500">Missing</span>}
+                            </div>
+                            {row.className && (
+                              <div className="text-[11px] text-slate-500">{row.className}</div>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700 break-words">
+                            {row.institutionName}
+                            {row.branchName && ` (${row.branchName})`}
+                          </td>
+                          <td className="py-2.5 px-3 font-medium text-slate-800 break-words">
+                            {row.competitionName}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            {row.status === "VALID" && (
+                              <span className="inline-block px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
+                                Valid
+                              </span>
+                            )}
+                            {row.status === "EXISTING_STUDENT" && (
+                              <span className="inline-block px-2 py-0.5 rounded-full font-bold bg-teal-100 text-teal-800">
+                                Reused
+                              </span>
+                            )}
+                            {row.status === "DUPLICATE_REGISTRATION" && (
+                              <span className="inline-block px-2 py-0.5 rounded-full font-bold bg-amber-100 text-amber-800">
+                                Duplicate
+                              </span>
+                            )}
+                            {row.status === "INVALID" && (
+                              <span className="inline-block px-2 py-0.5 rounded-full font-bold bg-rose-100 text-rose-800">
+                                Invalid
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-600 break-words">
+                            {row.errors.length > 0 ? (
+                              <span className="text-rose-600 font-medium">
+                                {row.errors.join("; ")}
+                              </span>
+                            ) : row.status === "EXISTING_STUDENT" ? (
+                              <span className="text-teal-700">
+                                Reusing master ({row.matchedStudentId})
+                              </span>
+                            ) : (
+                              <span className="text-emerald-700">Ready to import</span>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+
+                {/* Review Pagination Footer */}
+                {reviewTotalPages > 1 && (
+                  <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 text-xs text-slate-600">
+                    <span>
+                      Rows{" "}
+                      <strong className="text-slate-900">
+                        {(safeReviewPage - 1) * REVIEW_PAGE_SIZE + 1}
+                      </strong>
+                      –
+                      <strong className="text-slate-900">
+                        {Math.min(safeReviewPage * REVIEW_PAGE_SIZE, displayedRows.length)}
+                      </strong>{" "}
+                      of <strong className="text-slate-900">{displayedRows.length}</strong>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={safeReviewPage <= 1}
+                        onClick={() => setReviewPage((p) => Math.max(1, p - 1))}
+                        className="px-2.5 py-1 rounded border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        Prev
+                      </button>
+                      <span className="px-2 font-mono font-bold text-slate-800">
+                        {safeReviewPage} / {reviewTotalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={safeReviewPage >= reviewTotalPages}
+                        onClick={() => setReviewPage((p) => Math.min(reviewTotalPages, p + 1))}
+                        className="px-2.5 py-1 rounded border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
 
             {/* Bottom Execution Action Bar */}
             {!executionResult && (

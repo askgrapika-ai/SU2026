@@ -37,7 +37,6 @@ import {
 } from "@/types/display";
 import { LiveStatusBadge } from "@/components/live/live-status-badge";
 import { formatDuration } from "@/lib/live/store";
-import { AutoScrollList } from "./auto-scroll-list";
 
 interface UnifiedLiveDisplayViewProps {
   initialData: PublicDisplayPayload;
@@ -61,11 +60,13 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   const [autoCycleSeconds] = useState(25);
   const [cycleProgress, setCycleProgress] = useState(0);
 
-  // Schedule Pagination & Rotation
+  // Schedule & Panel Pagination & Rotation (Zero-scroll)
   const [schedulePage, setSchedulePage] = useState(0);
+  const [panelPage, setPanelPage] = useState(0);
   const [isRotationPaused, setIsRotationPaused] = useState(false);
   const [rotationProgress, setRotationProgress] = useState(0);
-  const PAGE_SIZE = 8;
+  const PAGE_SIZE = 6;
+  const PANEL_PAGE_SIZE = 3;
 
   // Announcements cycling
   const [activeAnnouncementIdx, setActiveAnnouncementIdx] = useState(0);
@@ -120,14 +121,24 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   }, [data.liveCompetitions]);
 
   // ----------------------------------------------------------------------------
-  // 2. Schedule Auto-Rotation Engine (ONLY Section C rotates)
+  // 2. Zero-Scroll Auto-Rotation Engine (Panels & Schedule)
   // ----------------------------------------------------------------------------
   const filteredSchedule = data.schedule;
   const totalSchedulePages = Math.max(1, Math.ceil(filteredSchedule.length / PAGE_SIZE));
+  const maxPanelPages = Math.max(
+    1,
+    Math.ceil(data.liveCompetitions.length / PANEL_PAGE_SIZE),
+    Math.ceil((data.completedCompetitions || []).length / PANEL_PAGE_SIZE),
+    Math.ceil(data.upcomingCompetitions.length / PANEL_PAGE_SIZE)
+  );
   const rotationSeconds = data.settings?.schedule_rotation_seconds || 20;
 
   useEffect(() => {
-    if (totalSchedulePages <= 1 || isRotationPaused) {
+    const needsRotation =
+      (viewMode === "SCHEDULE" && totalSchedulePages > 1) ||
+      (viewMode === "PANELS" && maxPanelPages > 1);
+
+    if (!needsRotation || isRotationPaused) {
       setRotationProgress(0);
       return;
     }
@@ -139,6 +150,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
       setRotationProgress((prev) => {
         if (prev >= 100) {
           setSchedulePage((p) => (p + 1) % totalSchedulePages);
+          setPanelPage((p) => (p + 1) % maxPanelPages);
           return 0;
         }
         return prev + increment;
@@ -146,7 +158,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
     }, stepMs);
 
     return () => clearInterval(timer);
-  }, [totalSchedulePages, isRotationPaused, rotationSeconds]);
+  }, [viewMode, totalSchedulePages, maxPanelPages, isRotationPaused, rotationSeconds]);
 
   // Announcements cycler (every 8 seconds)
   useEffect(() => {
@@ -319,10 +331,29 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
       ? data.announcements[activeAnnouncementIdx % data.announcements.length]
       : null;
 
-  // Paginated schedule entries for Section C
+  // Paginated schedule entries & non-scrolling panel slices
   const paginatedSchedule = filteredSchedule.slice(
     schedulePage * PAGE_SIZE,
     schedulePage * PAGE_SIZE + PAGE_SIZE
+  );
+
+  const livePages = Math.max(1, Math.ceil(data.liveCompetitions.length / PANEL_PAGE_SIZE));
+  const liveSlice = data.liveCompetitions.slice(
+    (panelPage % livePages) * PANEL_PAGE_SIZE,
+    (panelPage % livePages) * PANEL_PAGE_SIZE + PANEL_PAGE_SIZE
+  );
+
+  const completedAll = data.completedCompetitions || [];
+  const completedPages = Math.max(1, Math.ceil(completedAll.length / PANEL_PAGE_SIZE));
+  const completedSlice = completedAll.slice(
+    (panelPage % completedPages) * PANEL_PAGE_SIZE,
+    (panelPage % completedPages) * PANEL_PAGE_SIZE + PANEL_PAGE_SIZE
+  );
+
+  const upcomingPages = Math.max(1, Math.ceil(data.upcomingCompetitions.length / PANEL_PAGE_SIZE));
+  const upcomingSlice = data.upcomingCompetitions.slice(
+    (panelPage % upcomingPages) * PANEL_PAGE_SIZE,
+    (panelPage % upcomingPages) * PANEL_PAGE_SIZE + PANEL_PAGE_SIZE
   );
 
   return (
@@ -609,12 +640,19 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                     </h2>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
-                  {data.liveCompetitions.length} Live
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {livePages > 1 && (
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {(panelPage % livePages) + 1}/{livePages}
+                    </span>
+                  )}
+                  <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                    {data.liveCompetitions.length} Live
+                  </span>
+                </div>
               </div>
 
-              {/* Panel Content */}
+              {/* Panel Content (Zero-Scroll Paginated Cards) */}
               {data.liveCompetitions.length === 0 ? (
                 <div className="flex-1 min-h-[280px] rounded-2xl bg-rose-50/30 border border-dashed border-rose-200 flex flex-col items-center justify-center p-6 text-center text-slate-500">
                   <div className="h-12 w-12 rounded-2xl bg-white border border-rose-200 flex items-center justify-center text-rose-600 mb-3 shadow-xs">
@@ -628,12 +666,8 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                   </p>
                 </div>
               ) : (
-                <AutoScrollList
-                  maxHeight="560px"
-                  resetTrigger={data.liveCompetitions.length}
-                  className="space-y-4"
-                >
-                  {data.liveCompetitions.map((comp) => {
+                <div className="space-y-3.5 overflow-hidden">
+                  {liveSlice.map((comp) => {
                     const currentSecs =
                       liveDurations[comp.schedule_id] ?? comp.net_active_seconds;
                     return (
@@ -710,7 +744,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                       </div>
                     );
                   })}
-                </AutoScrollList>
+                </div>
               )}
             </div>
 
@@ -730,13 +764,20 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                     </h2>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-                  {(data.completedCompetitions || []).length} Finished
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {completedPages > 1 && (
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {(panelPage % completedPages) + 1}/{completedPages}
+                    </span>
+                  )}
+                  <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                    {completedAll.length} Finished
+                  </span>
+                </div>
               </div>
 
-              {/* Panel Content */}
-              {(!data.completedCompetitions || data.completedCompetitions.length === 0) ? (
+              {/* Panel Content (Zero-Scroll Paginated Cards) */}
+              {completedAll.length === 0 ? (
                 <div className="flex-1 min-h-[280px] rounded-2xl bg-emerald-50/30 border border-dashed border-emerald-200 flex flex-col items-center justify-center p-6 text-center text-slate-500">
                   <div className="h-12 w-12 rounded-2xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-600 mb-3 shadow-xs">
                     <CheckCircle2 className="h-6 w-6" />
@@ -749,12 +790,8 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                   </p>
                 </div>
               ) : (
-                <AutoScrollList
-                  maxHeight="560px"
-                  resetTrigger={(data.completedCompetitions || []).length}
-                  className="space-y-3.5"
-                >
-                  {data.completedCompetitions.map((comp) => {
+                <div className="space-y-3.5 overflow-hidden">
+                  {completedSlice.map((comp) => {
                     const isCancelled = comp.status === "CANCELLED";
                     return (
                       <div
@@ -809,7 +846,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                       </div>
                     );
                   })}
-                </AutoScrollList>
+                </div>
               )}
             </div>
 
@@ -829,12 +866,19 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                     </h2>
                   </div>
                 </div>
-                <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
-                  {data.upcomingCompetitions.length} Scheduled
-                </span>
+                <div className="flex items-center gap-1.5">
+                  {upcomingPages > 1 && (
+                    <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
+                      {(panelPage % upcomingPages) + 1}/{upcomingPages}
+                    </span>
+                  )}
+                  <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+                    {data.upcomingCompetitions.length} Scheduled
+                  </span>
+                </div>
               </div>
 
-              {/* Panel Content */}
+              {/* Panel Content (Zero-Scroll Paginated Cards) */}
               {data.upcomingCompetitions.length === 0 ? (
                 <div className="flex-1 min-h-[280px] rounded-2xl bg-blue-50/30 border border-dashed border-blue-200 flex flex-col items-center justify-center p-6 text-center text-slate-500">
                   <div className="h-12 w-12 rounded-2xl bg-white border border-blue-200 flex items-center justify-center text-blue-600 mb-3 shadow-xs">
@@ -848,12 +892,8 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                   </p>
                 </div>
               ) : (
-                <AutoScrollList
-                  maxHeight="560px"
-                  resetTrigger={`${selectedDay}-${data.upcomingCompetitions.length}`}
-                  className="space-y-3"
-                >
-                  {data.upcomingCompetitions.map((up) => {
+                <div className="space-y-3 overflow-hidden">
+                  {upcomingSlice.map((up) => {
                     const isClosingSoon =
                       up.registration_status === "CLOSING_SOON" ||
                       up.registration_status === "FIVE_MINUTES_LEFT";
@@ -910,7 +950,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                       </div>
                     );
                   })}
-                </AutoScrollList>
+                </div>
               )}
             </div>
           </div>
@@ -1039,90 +1079,125 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
               </p>
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E6EAE5] text-[#526058] font-bold text-xs uppercase tracking-wider bg-[#F9FAF8]">
-                    <th className="py-3 px-4 rounded-l-xl">Time Slot</th>
-                    <th className="py-3 px-4">Competition Name</th>
-                    <th className="py-3 px-4">Category</th>
-                    <th className="py-3 px-4">Venue</th>
-                    <th className="py-3 px-4">Registration</th>
-                    <th className="py-3 px-4 text-right rounded-r-xl">Execution Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EDF0EB]">
-                  {paginatedSchedule.map((entry) => {
-                    const isLive = entry.execution_status === "LIVE";
-                    const isPaused = entry.execution_status === "PAUSED";
-
-                    return (
-                      <tr
-                        key={entry.schedule_id}
-                        className={`hover:bg-[#FAFBF9] transition-all duration-300 ${
-                          isLive
-                            ? "bg-rose-50/25"
-                            : isPaused
-                            ? "bg-amber-50/25"
-                            : ""
-                        }`}
-                      >
-                        {/* Time Slot */}
-                        <td className="py-3.5 px-4 font-mono font-bold text-[#29332F] text-xs sm:text-sm whitespace-nowrap">
+            <div>
+              {/* Mobile / Small Screen Card Grid (Zero Horizontal Scroll) */}
+              <div className="grid grid-cols-1 gap-3 md:hidden">
+                {paginatedSchedule.map((entry) => {
+                  const isLive = entry.execution_status === "LIVE";
+                  const isPaused = entry.execution_status === "PAUSED";
+                  return (
+                    <div
+                      key={entry.schedule_id}
+                      className={`rounded-2xl border p-3.5 space-y-2 ${
+                        isLive
+                          ? "bg-rose-50/30 border-rose-200"
+                          : isPaused
+                          ? "bg-amber-50/30 border-amber-200"
+                          : "bg-[#FAFBF9] border-[#E6EAE5]"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-xs text-[#29332F]">
                           {entry.scheduled_start_time} - {entry.scheduled_end_time}
-                        </td>
+                        </span>
+                        <LiveStatusBadge status={entry.execution_status} />
+                      </div>
+                      <div className="font-bold text-sm text-[#29332F] leading-snug">
+                        <span className="text-[#426C5B] block">{entry.competition_name_telugu}</span>
+                        <span>{entry.competition_name_english}</span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-200/70 text-xs">
+                        <span className="font-semibold text-slate-700">
+                          {entry.venue_name} · {entry.category}
+                        </span>
+                        <span className="text-[11px] font-bold text-[#2A5243]">
+                          {entry.registration_status === "OPEN"
+                            ? "Reg Open"
+                            : entry.registration_status === "CLOSING_SOON" ||
+                              entry.registration_status === "FIVE_MINUTES_LEFT"
+                            ? "Closing Soon"
+                            : "Reg Closed"}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
 
-                        {/* Competition Name (Telugu & English) */}
-                        <td className="py-3.5 px-4">
-                          <div className="font-bold text-[#29332F] text-sm">
-                            <span className="text-[#426C5B]">{entry.competition_name_telugu}</span>
-                            <span className="text-gray-400 font-normal mx-1">·</span>
-                            <span>{entry.competition_name_english}</span>
-                          </div>
-                          <div className="text-[11px] text-[#77817B] flex items-center gap-1.5 mt-0.5">
-                            <span className="font-medium">{entry.schedule_code}</span>
-                            <span>·</span>
-                            <span>{entry.participation_format}</span>
-                          </div>
-                        </td>
+              {/* Desktop / LED TV Fixed Table (Zero Horizontal & Zero Vertical Scroll) */}
+              <div className="hidden md:block w-full">
+                <table className="w-full table-fixed text-left text-xs lg:text-sm border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E6EAE5] text-[#526058] font-bold text-xs uppercase tracking-wider bg-[#F9FAF8]">
+                      <th className="py-3 px-3 w-[17%] rounded-l-xl">Time Slot</th>
+                      <th className="py-3 px-3 w-[34%]">Competition</th>
+                      <th className="py-3 px-3 w-[19%]">Venue &amp; Category</th>
+                      <th className="py-3 px-3 w-[14%]">Registration</th>
+                      <th className="py-3 px-3 w-[16%] text-right rounded-r-xl">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EDF0EB]">
+                    {paginatedSchedule.map((entry) => {
+                      const isLive = entry.execution_status === "LIVE";
+                      const isPaused = entry.execution_status === "PAUSED";
 
-                        {/* Category */}
-                        <td className="py-3.5 px-4 text-xs font-semibold text-[#526058]">
-                          {entry.category}
-                        </td>
+                      return (
+                        <tr
+                          key={entry.schedule_id}
+                          className={`hover:bg-[#FAFBF9] transition-all duration-300 ${
+                            isLive
+                              ? "bg-rose-50/25"
+                              : isPaused
+                              ? "bg-amber-50/25"
+                              : ""
+                          }`}
+                        >
+                          <td className="py-3 px-3 font-mono font-bold text-[#29332F] text-xs break-words">
+                            {entry.scheduled_start_time} - {entry.scheduled_end_time}
+                          </td>
 
-                        {/* Venue */}
-                        <td className="py-3.5 px-4 text-xs font-bold text-[#29332F]">
-                          {entry.venue_name}
-                        </td>
+                          <td className="py-3 px-3 break-words">
+                            <div className="font-bold text-[#29332F] text-sm leading-snug">
+                              <span className="text-[#426C5B]">{entry.competition_name_telugu}</span>
+                              <span className="text-gray-400 font-normal mx-1">·</span>
+                              <span>{entry.competition_name_english}</span>
+                            </div>
+                            <div className="text-[11px] text-[#77817B] mt-0.5">
+                              {entry.schedule_code} · {entry.participation_format}
+                            </div>
+                          </td>
 
-                        {/* Registration Status (Phase 9) */}
-                        <td className="py-3.5 px-4">
-                          {entry.registration_status === "OPEN" ? (
-                            <span className="text-[11px] font-bold text-[#2A5243] bg-[#E8F0EB] px-2.5 py-0.5 rounded-full border border-[#C2D8CB]">
-                              Open
-                            </span>
-                          ) : entry.registration_status === "CLOSING_SOON" ||
-                            entry.registration_status === "FIVE_MINUTES_LEFT" ? (
-                            <span className="text-[11px] font-extrabold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300 animate-pulse">
-                              Closing Soon
-                            </span>
-                          ) : (
-                            <span className="text-[11px] font-bold text-gray-600 bg-gray-100 px-2.5 py-0.5 rounded-full">
-                              Closed
-                            </span>
-                          )}
-                        </td>
+                          <td className="py-3 px-3 text-xs break-words">
+                            <div className="font-bold text-[#29332F]">{entry.venue_name}</div>
+                            <div className="text-[#526058]">{entry.category}</div>
+                          </td>
 
-                        {/* Execution Status (Phase 12) */}
-                        <td className="py-3.5 px-4 text-right">
-                          <LiveStatusBadge status={entry.execution_status} />
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                          <td className="py-3 px-3">
+                            {entry.registration_status === "OPEN" ? (
+                              <span className="text-[11px] font-bold text-[#2A5243] bg-[#E8F0EB] px-2.5 py-0.5 rounded-full border border-[#C2D8CB] inline-block">
+                                Open
+                              </span>
+                            ) : entry.registration_status === "CLOSING_SOON" ||
+                              entry.registration_status === "FIVE_MINUTES_LEFT" ? (
+                              <span className="text-[11px] font-extrabold text-amber-900 bg-amber-100 px-2.5 py-0.5 rounded-full border border-amber-300 animate-pulse inline-block">
+                                Closing Soon
+                              </span>
+                            ) : (
+                              <span className="text-[11px] font-bold text-gray-600 bg-gray-100 px-2.5 py-0.5 rounded-full inline-block">
+                                Closed
+                              </span>
+                            )}
+                          </td>
+
+                          <td className="py-3 px-3 text-right">
+                            <LiveStatusBadge status={entry.execution_status} />
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
             </div>
           )}
         </section>

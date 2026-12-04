@@ -529,186 +529,267 @@ export function StudentDirectory({
               />
             </div>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-[#FAFBF9]">
-                    <TableHead className="w-[130px] font-semibold text-xs text-ink-primary">
-                      Student ID
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Student Name
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Institution & Branch
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Class & Section
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Category
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary">
-                      Parent Phone
-                    </TableHead>
-                    <TableHead className="font-semibold text-xs text-ink-primary text-center">
-                      Status
-                    </TableHead>
-                    <TableHead className="w-[70px] text-right font-semibold text-xs text-ink-primary">
-                      Actions
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {students.map((s) => (
-                    <TableRow key={s.id} className="hover:bg-[#F9FAF8] transition-colors">
-                      {/* Student ID */}
-                      <TableCell className="font-mono text-xs font-semibold text-primary">
+            <>
+              {/* Mobile / Tablet Card View (Zero Horizontal Scroll) */}
+              <div className="lg:hidden divide-y divide-border">
+                {students.map((s) => (
+                  <div key={s.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0 space-y-0.5">
                         <Link
                           href={`/students/${s.id}`}
-                          className="hover:underline flex items-center gap-1"
+                          className="font-mono text-xs font-semibold text-primary hover:underline block"
                         >
-                          <span>{s.student_code}</span>
+                          {s.student_code}
                         </Link>
-                      </TableCell>
-
-                      {/* Name & Guardian */}
-                      <TableCell>
-                        <div className="space-y-0.5">
-                          <Link
-                            href={`/students/${s.id}`}
-                            className="font-semibold text-xs text-ink-primary hover:text-primary transition-colors block"
-                          >
-                            {s.student_name}
-                          </Link>
-                          {s.parent_guardian_name && (
-                            <span className="text-[11px] text-ink-muted block">
-                              Parent: {s.parent_guardian_name}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
-
-                      {/* Institution & Branch */}
-                      <TableCell>
-                        <div className="space-y-0.5 text-xs">
-                          <Link
-                            href={`/institutions/${s.institution_id}`}
-                            className="font-medium text-ink-primary hover:text-primary block truncate max-w-[200px]"
-                          >
-                            {s.institution_name}
-                          </Link>
-                          <div className="flex items-center gap-1 text-[11px] text-ink-muted">
-                            {s.institution_type === "SCHOOL" ? (
-                              <School className="h-2.5 w-2.5 text-[#2F5472] shrink-0" />
-                            ) : (
-                              <GraduationCap className="h-2.5 w-2.5 text-[#7A4B3A] shrink-0" />
-                            )}
-                            <span className="truncate max-w-[180px]">
-                              {s.branch_name ? s.branch_name : "Standalone Campus"}
-                            </span>
-                          </div>
-                        </div>
-                      </TableCell>
-
-                      {/* Class & Section */}
-                      <TableCell>
-                        <div className="space-y-0.5 text-xs">
-                          <span className="font-semibold text-ink-primary block">
-                            {s.class_name}
+                        <Link
+                          href={`/students/${s.id}`}
+                          className="font-semibold text-sm text-ink-primary hover:text-primary block break-words"
+                        >
+                          {s.student_name}
+                        </Link>
+                        {s.parent_guardian_name && (
+                          <span className="text-[11px] text-ink-muted block">
+                            Parent: {s.parent_guardian_name}
                           </span>
-                          {s.section && (
-                            <span className="text-[11px] text-ink-muted font-mono block">
-                              Section: {s.section}
-                            </span>
-                          )}
-                        </div>
-                      </TableCell>
+                        )}
+                      </div>
+                      <StatusBadge status={s.student_status} />
+                    </div>
 
-                      {/* Category Badge */}
-                      <TableCell>
+                    <div className="text-xs text-ink-secondary space-y-1 bg-[#FAFBF9] rounded-lg p-2.5 border border-border/60">
+                      <Link
+                        href={`/institutions/${s.institution_id}`}
+                        className="font-medium text-ink-primary hover:text-primary block break-words"
+                      >
+                        {s.institution_name}
+                      </Link>
+                      <div className="flex items-center gap-1 text-[11px] text-ink-muted">
+                        {s.institution_type === "SCHOOL" ? (
+                          <School className="h-3 w-3 text-[#2F5472] shrink-0" />
+                        ) : (
+                          <GraduationCap className="h-3 w-3 text-[#7A4B3A] shrink-0" />
+                        )}
+                        <span className="break-words">
+                          {s.branch_name ? s.branch_name : "Standalone Campus"}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <span className="font-semibold text-ink-primary">
+                          {s.class_name}
+                          {s.section ? ` (${s.section})` : ""}
+                        </span>
                         <Badge
                           variant="secondary"
                           className="text-[11px] font-medium border-border gap-1 bg-[#F5F8F6] text-[#315B49]"
                         >
                           <Tag className="h-2.5 w-2.5 text-primary shrink-0" />
                           <span>{s.category_code}</span>
-                          <span className="text-[10px] text-ink-muted">({s.category_name})</span>
                         </Badge>
-                      </TableCell>
-
-                      {/* Parent Phone */}
-                      <TableCell>
-                        <div className="flex items-center gap-1 text-xs font-mono text-ink-secondary">
+                        <span className="flex items-center gap-1 font-mono text-ink-secondary">
                           <Phone className="h-3 w-3 text-ink-muted shrink-0" />
-                          <span>{s.parent_phone}</span>
-                        </div>
-                      </TableCell>
+                          {s.parent_phone}
+                        </span>
+                      </div>
+                    </div>
 
-                      {/* Status */}
-                      <TableCell className="text-center">
-                        <StatusBadge status={s.student_status} />
-                      </TableCell>
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-7 text-xs"
+                        onClick={() => router.push(`/students/${s.id}`)}
+                      >
+                        <Eye className="h-3.5 w-3.5 mr-1" /> View
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 h-7 text-xs"
+                        onClick={() => router.push(`/students/${s.id}/edit`)}
+                      >
+                        <Edit className="h-3.5 w-3.5 mr-1" /> Edit
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className={`h-7 text-xs ${
+                          s.student_status === "ACTIVE" ? "text-error" : "text-success"
+                        }`}
+                        onClick={() => handleStatusToggle(s)}
+                      >
+                        {s.student_status === "ACTIVE" ? "Deactivate" : "Activate"}
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
 
-                      {/* Actions */}
-                      <TableCell className="text-right">
-                        <DropdownMenu>
-                          <DropdownMenuTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 w-7 p-0 text-ink-secondary hover:text-ink-primary"
-                            >
-                              <MoreVertical className="h-4 w-4" />
-                            </Button>
-                          </DropdownMenuTrigger>
-                          <DropdownMenuContent align="end" className="text-xs w-44">
-                            <DropdownMenuLabel className="text-[10px] font-bold text-ink-muted uppercase">
-                              Student Actions
-                            </DropdownMenuLabel>
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/students/${s.id}`)}
-                              className="gap-2 cursor-pointer"
-                            >
-                              <Eye className="h-3.5 w-3.5 text-ink-secondary" />
-                              <span>View Profile</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                              onClick={() => router.push(`/students/${s.id}/edit`)}
-                              className="gap-2 cursor-pointer"
-                            >
-                              <Edit className="h-3.5 w-3.5 text-ink-secondary" />
-                              <span>Edit Details</span>
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                              onClick={() => handleStatusToggle(s)}
-                              className={`gap-2 cursor-pointer ${
-                                s.student_status === "ACTIVE"
-                                  ? "text-error focus:text-error"
-                                  : "text-success focus:text-success"
-                              }`}
-                            >
-                              {s.student_status === "ACTIVE" ? (
-                                <>
-                                  <XCircle className="h-3.5 w-3.5" />
-                                  <span>Deactivate Student</span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle2 className="h-3.5 w-3.5" />
-                                  <span>Activate Student</span>
-                                </>
-                              )}
-                            </DropdownMenuItem>
-                          </DropdownMenuContent>
-                        </DropdownMenu>
-                      </TableCell>
+              {/* Desktop Fixed-Width Table (Zero Horizontal Scroll) */}
+              <div className="hidden lg:block">
+                <Table className="w-full table-fixed">
+                  <TableHeader>
+                    <TableRow className="bg-[#FAFBF9]">
+                      <TableHead className="w-[24%] font-semibold text-xs text-ink-primary">
+                        Student & ID
+                      </TableHead>
+                      <TableHead className="w-[26%] font-semibold text-xs text-ink-primary">
+                        Institution & Branch
+                      </TableHead>
+                      <TableHead className="w-[20%] font-semibold text-xs text-ink-primary">
+                        Class & Category
+                      </TableHead>
+                      <TableHead className="w-[20%] font-semibold text-xs text-ink-primary">
+                        Contact & Status
+                      </TableHead>
+                      <TableHead className="w-[10%] text-right font-semibold text-xs text-ink-primary">
+                        Actions
+                      </TableHead>
                     </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                  </TableHeader>
+                  <TableBody>
+                    {students.map((s) => (
+                      <TableRow key={s.id} className="hover:bg-[#F9FAF8] transition-colors">
+                        {/* Student ID & Name */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-0.5">
+                            <Link
+                              href={`/students/${s.id}`}
+                              className="font-mono text-[11px] font-semibold text-primary hover:underline block"
+                            >
+                              {s.student_code}
+                            </Link>
+                            <Link
+                              href={`/students/${s.id}`}
+                              className="font-semibold text-xs text-ink-primary hover:text-primary transition-colors block break-words"
+                            >
+                              {s.student_name}
+                            </Link>
+                            {s.parent_guardian_name && (
+                              <span className="text-[11px] text-ink-muted block break-words">
+                                Parent: {s.parent_guardian_name}
+                              </span>
+                            )}
+                          </div>
+                        </TableCell>
+
+                        {/* Institution & Branch */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-0.5 text-xs">
+                            <Link
+                              href={`/institutions/${s.institution_id}`}
+                              className="font-medium text-ink-primary hover:text-primary block break-words"
+                            >
+                              {s.institution_name}
+                            </Link>
+                            <div className="flex items-start gap-1 text-[11px] text-ink-muted">
+                              {s.institution_type === "SCHOOL" ? (
+                                <School className="h-2.5 w-2.5 text-[#2F5472] shrink-0 mt-0.5" />
+                              ) : (
+                                <GraduationCap className="h-2.5 w-2.5 text-[#7A4B3A] shrink-0 mt-0.5" />
+                              )}
+                              <span className="break-words">
+                                {s.branch_name ? s.branch_name : "Standalone Campus"}
+                              </span>
+                            </div>
+                          </div>
+                        </TableCell>
+
+                        {/* Class & Category */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-1 text-xs">
+                            <div>
+                              <span className="font-semibold text-ink-primary">
+                                {s.class_name}
+                              </span>
+                              {s.section && (
+                                <span className="text-[11px] text-ink-muted font-mono ml-1">
+                                  ({s.section})
+                                </span>
+                              )}
+                            </div>
+                            <Badge
+                              variant="secondary"
+                              className="text-[11px] font-medium border-border gap-1 bg-[#F5F8F6] text-[#315B49] inline-flex"
+                            >
+                              <Tag className="h-2.5 w-2.5 text-primary shrink-0" />
+                              <span>{s.category_code}</span>
+                              <span className="text-[10px] text-ink-muted">({s.category_name})</span>
+                            </Badge>
+                          </div>
+                        </TableCell>
+
+                        {/* Parent Phone & Status */}
+                        <TableCell className="align-top whitespace-normal">
+                          <div className="space-y-1.5">
+                            <div className="flex items-center gap-1 text-xs font-mono text-ink-secondary">
+                              <Phone className="h-3 w-3 text-ink-muted shrink-0" />
+                              <span>{s.parent_phone}</span>
+                            </div>
+                            <StatusBadge status={s.student_status} />
+                          </div>
+                        </TableCell>
+
+                        {/* Actions */}
+                        <TableCell className="text-right align-top">
+                          <DropdownMenu>
+                            <DropdownMenuTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-7 w-7 p-0 text-ink-secondary hover:text-ink-primary"
+                              >
+                                <MoreVertical className="h-4 w-4" />
+                              </Button>
+                            </DropdownMenuTrigger>
+                            <DropdownMenuContent align="end" className="text-xs w-44">
+                              <DropdownMenuLabel className="text-[10px] font-bold text-ink-muted uppercase">
+                                Student Actions
+                              </DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() => router.push(`/students/${s.id}`)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Eye className="h-3.5 w-3.5 text-ink-secondary" />
+                                <span>View Profile</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuItem
+                                onClick={() => router.push(`/students/${s.id}/edit`)}
+                                className="gap-2 cursor-pointer"
+                              >
+                                <Edit className="h-3.5 w-3.5 text-ink-secondary" />
+                                <span>Edit Details</span>
+                              </DropdownMenuItem>
+                              <DropdownMenuSeparator />
+                              <DropdownMenuItem
+                                onClick={() => handleStatusToggle(s)}
+                                className={`gap-2 cursor-pointer ${
+                                  s.student_status === "ACTIVE"
+                                    ? "text-error focus:text-error"
+                                    : "text-success focus:text-success"
+                                }`}
+                              >
+                                {s.student_status === "ACTIVE" ? (
+                                  <>
+                                    <XCircle className="h-3.5 w-3.5" />
+                                    <span>Deactivate Student</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-3.5 w-3.5" />
+                                    <span>Activate Student</span>
+                                  </>
+                                )}
+                              </DropdownMenuItem>
+                            </DropdownMenuContent>
+                          </DropdownMenu>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
 
           {/* Pagination Footer */}
