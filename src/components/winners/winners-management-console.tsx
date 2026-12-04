@@ -572,7 +572,7 @@ export default function WinnersManagementConsole({
                       <div className="flex flex-wrap items-center gap-1.5 pt-1">
                         <a
                           href={`https://wa.me/91${winner.parent_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                            `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 19 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
+                            `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 21 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
                           )}`}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -688,7 +688,7 @@ export default function WinnersManagementConsole({
                             <div className="flex items-center justify-end gap-1.5 flex-wrap">
                               <a
                                 href={`https://wa.me/91${winner.parent_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
-                                  `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 19 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
+                                  `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 21 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
                                 )}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
@@ -995,7 +995,7 @@ export default function WinnersManagementConsole({
                 DECEMBER 17, 18, 19, 2026 • OFFICIAL WINNERS ANNOUNCEMENT ROSTER
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5">
-                Grand Prize Distribution: 19 December 2026 • 04:30 PM • Open Dias, Amalapuram
+                Grand Award Ceremony: 21 December 2026 • 04:30 PM • Open Dias, Amalapuram
               </div>
             </div>
 

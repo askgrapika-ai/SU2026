@@ -88,7 +88,7 @@ export const EVENT_DAYS_LIST: EventDayConfig[] = [
     start_time: "08:30",
     end_time: "19:00",
     is_active: true,
-    notes: "Sanskrit quiz, essay writing, youth oratory (Swami Vivekananda Prerana), and grand valedictory awards.",
+    notes: "Sanskrit quiz, essay writing, youth oratory (Swami Vivekananda Prerana). Grand Award Ceremony on 21 December 2026.",
     total_competitions_count: 4,
     total_slots_count: 4,
   },

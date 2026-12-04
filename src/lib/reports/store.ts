@@ -496,7 +496,7 @@ export function getDayWiseAnalyticsReport(): DayWiseReportItem[] {
   const days: Array<{ day: 1 | 2 | 3; date: string; dow: string; theme: string }> = [
     { day: 1, date: "17 December 2026", dow: "Thursday", theme: "Classical Recitations, Vocal Arts & Choral Singing" },
     { day: 2, date: "18 December 2026", dow: "Friday", theme: "Classical Kuchipudi Dance, Theatrical Drama & Heritage Quizzes" },
-    { day: 3, date: "19 December 2026", dow: "Saturday", theme: "Vedic Chanting, Rangoli Art, Grand Finale & Valedictory Awards" },
+    { day: 3, date: "19 December 2026", dow: "Saturday", theme: "Vedic Chanting, Story Telling & Cultural Finale (Award Ceremony: 21 Dec 2026)" },
   ];
 
   const allSchedules = getSchedules({ limit: 100 }).schedules;
