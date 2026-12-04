@@ -43,7 +43,7 @@ export async function updateDisplaySettingsAction(
   }
 
   // Permission check
-  const allowedRoles = ["super_admin", "admin", "registration_team"];
+  const allowedRoles = ["super_admin", "admin", "live_manager", "registration_team"];
   if (!allowedRoles.includes(user.role)) {
     return {
       success: false,
@@ -92,7 +92,7 @@ export async function createAnnouncementAction(
     return { success: false, message: "Authentication required to create announcements." };
   }
 
-  const allowedRoles = ["super_admin", "admin", "registration_team"];
+  const allowedRoles = ["super_admin", "admin", "live_manager", "registration_team"];
   if (!allowedRoles.includes(user.role)) {
     return {
       success: false,
@@ -118,7 +118,7 @@ export async function updateAnnouncementAction(
     return { success: false, message: "Authentication required to modify announcements." };
   }
 
-  const allowedRoles = ["super_admin", "admin", "registration_team"];
+  const allowedRoles = ["super_admin", "admin", "live_manager", "registration_team"];
   if (!allowedRoles.includes(user.role)) {
     return {
       success: false,
@@ -143,7 +143,7 @@ export async function deleteAnnouncementAction(
     return { success: false, message: "Authentication required to remove announcements." };
   }
 
-  const allowedRoles = ["super_admin", "admin", "registration_team"];
+  const allowedRoles = ["super_admin", "admin", "live_manager", "registration_team"];
   if (!allowedRoles.includes(user.role)) {
     return {
       success: false,

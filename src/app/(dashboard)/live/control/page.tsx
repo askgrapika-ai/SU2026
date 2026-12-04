@@ -2,6 +2,9 @@ import React from "react";
 import { getSessionExecutions } from "@/lib/live/store";
 import { getVenues } from "@/lib/competitions/store";
 import { CompetitionControlView } from "@/components/live/competition-control-view";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Competition Status Control | Bharatiya Samskruti Utsav 2026",
@@ -10,6 +13,7 @@ export const metadata = {
 };
 
 export default async function CompetitionControlPage() {
+  await ensureAppStateHydrated();
   const { sessions } = getSessionExecutions();
   const { venues } = getVenues({ limit: 100 });
 

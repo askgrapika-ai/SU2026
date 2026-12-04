@@ -2,6 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 import { getDisplaySettings, getAnnouncements } from "@/lib/display/store";
 import { AdminDisplayControlView } from "@/components/display/admin-display-control-view";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -11,6 +12,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LiveDisplaySettingsPage() {
+  await ensureAppStateHydrated();
   const settings = getDisplaySettings();
   const announcements = getAnnouncements();
 

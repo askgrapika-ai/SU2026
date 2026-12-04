@@ -444,8 +444,12 @@ export default async function DashboardPage() {
               <div className="font-bold text-ink-primary">5. Public LED Display</div>
               <div className="text-[11px] text-ink-secondary mt-0.5">Full-screen venue monitor</div>
             </Link>
+            <Link href="/live/remote" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">6. 📱 Mobile LED Remote</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Control stages &amp; ticker from phone</div>
+            </Link>
             <Link href="/display/qr" target="_blank" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
-              <div className="font-bold text-ink-primary">6. Printable QR Poster</div>
+              <div className="font-bold text-ink-primary">7. Printable QR Poster</div>
               <div className="text-[11px] text-ink-secondary mt-0.5">Live mobile feed (/m) for phones</div>
             </Link>
           </CardContent>

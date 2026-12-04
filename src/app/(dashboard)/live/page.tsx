@@ -2,6 +2,9 @@ import React from "react";
 import { getSessionExecutions, getLiveDashboardSummary } from "@/lib/live/store";
 import { getVenues } from "@/lib/competitions/store";
 import { LiveDashboardView } from "@/components/live/live-dashboard-view";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
+
+export const dynamic = "force-dynamic";
 
 export const metadata = {
   title: "Live Competition Dashboard | Bharatiya Samskruti Utsav 2026",
@@ -10,6 +13,7 @@ export const metadata = {
 };
 
 export default async function LiveDashboardPage() {
+  await ensureAppStateHydrated();
   const { sessions } = getSessionExecutions();
   const summary = getLiveDashboardSummary();
   const { venues } = getVenues({ limit: 100 });

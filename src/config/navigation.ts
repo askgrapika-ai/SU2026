@@ -111,6 +111,7 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     href: "/live",
     icon: Radio,
     subItems: [
+      { title: "📱 Mobile LED Remote", href: "/live/remote" },
       { title: "Live Dashboard", href: "/live" },
       { title: "Competition Control", href: "/live/control" },
       { title: "Venue-Wise Status", href: "/live/venues" },

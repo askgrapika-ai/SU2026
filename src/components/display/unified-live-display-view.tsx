@@ -48,6 +48,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   const [selectedDay, setSelectedDay] = useState<1 | 2 | 3>(
     initialData.settings?.active_event_day || 1
   );
+  const [manualDayOverride, setManualDayOverride] = useState(false);
   const [currentTimeIST, setCurrentTimeIST] = useState<string>("");
   const [currentDateIST, setCurrentDateIST] = useState<string>("");
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -182,14 +183,18 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   // 3. Fallback Periodic Data Refresh & Day Switching
   // ----------------------------------------------------------------------------
   const fetchData = useCallback(
-    async (day: 1 | 2 | 3, showLoader = false) => {
+    async (day?: 1 | 2 | 3) => {
       try {
-        const res = await fetch(`/api/display/live-data?day=${day}`, {
+        const url = day ? `/api/display/live-data?day=${day}` : `/api/display/live-data`;
+        const res = await fetch(url, {
           cache: "no-store",
         });
         if (!res.ok) throw new Error("HTTP error " + res.status);
         const payload: PublicDisplayPayload = await res.json();
         setData(payload);
+        if (!day && payload.settings?.active_event_day) {
+          setSelectedDay(payload.settings.active_event_day);
+        }
         setConnectionStatus("connected");
         const syncTime = new Date().toLocaleTimeString("en-IN", {
           timeZone: "Asia/Kolkata",
@@ -209,16 +214,17 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   useEffect(() => {
     // Poll every 4 seconds for instant live reflection
     const interval = setInterval(() => {
-      fetchData(selectedDay);
+      fetchData(manualDayOverride ? selectedDay : undefined);
     }, 4000);
     return () => clearInterval(interval);
-  }, [selectedDay, fetchData]);
+  }, [selectedDay, manualDayOverride, fetchData]);
 
   const handleSelectDay = (day: 1 | 2 | 3) => {
+    setManualDayOverride(true);
     setSelectedDay(day);
     setSchedulePage(0);
     setRotationProgress(0);
-    fetchData(day, true);
+    fetchData(day);
   };
 
   // ----------------------------------------------------------------------------
