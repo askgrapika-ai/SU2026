@@ -20,15 +20,17 @@ import {
   MapPin,
   Clock,
   Sparkles,
+  Printer,
+  CheckSquare,
+  Square,
+  FileText,
 } from "lucide-react";
 import { Competition, Registration } from "@/types/registration";
 import { Student, ClassGrade } from "@/types/student";
-import { Institution, InstitutionBranch } from "@/types/institution";
+import { Institution } from "@/types/institution";
 import {
   getCompetitionsAction,
-  createIndividualRegistrationAction,
-  createGroupRegistrationAction,
-  checkDuplicateRegistrationAction,
+  createBatchSpotRegistrationsAction,
 } from "@/lib/registrations/actions";
 import {
   getStudentsAction,
@@ -36,7 +38,39 @@ import {
   createStudentAction,
 } from "@/lib/students/actions";
 import { getInstitutionsAction } from "@/lib/institutions/actions";
-import { DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
+import { DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME, EVENT_INFO } from "@/lib/constants";
+
+interface RegisteredSlipItem {
+  tokenNumber: string;
+  competitionNameEnglish: string;
+  competitionNameTelugu: string;
+  competitionCode: string;
+  venueName: string;
+  scheduledTime: string;
+  eventDay: number;
+  studentName: string;
+  className: string;
+  categoryName: string;
+  schoolName: string;
+  registrationCode: string;
+  parentPhone: string;
+  teamMembers?: string[];
+  isGroup: boolean;
+}
+
+function getVenueForCompetition(comp: Competition): string {
+  if ((comp as any).venue_name) return (comp as any).venue_name;
+  if (comp.competition_code === "COMP-01" || comp.competition_code === "COMP-07" || comp.competition_code === "COMP-11") {
+    return "AGK Premises";
+  }
+  if (comp.competition_code === "COMP-03" || comp.competition_code === "COMP-09" || comp.competition_code === "COMP-12" || comp.competition_code === "COMP-14") {
+    return "Open Dias";
+  }
+  if (comp.competition_code === "COMP-02" || comp.competition_code === "COMP-06" || comp.competition_code === "COMP-08" || comp.competition_code === "COMP-10" || comp.competition_code === "COMP-13") {
+    return "Sponsored Area";
+  }
+  return "All Areas";
+}
 
 export default function SpotRegistrationDeskPage() {
   // Format Selection (Individual vs Group)
@@ -48,14 +82,12 @@ export default function SpotRegistrationDeskPage() {
   const [allInstitutions, setAllInstitutions] = useState<Institution[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
-  // Selected Competition
-  const [selectedCompetitionId, setSelectedCompetitionId] = useState<string>("");
-
-  // Pinned School (The 30+ Students feature)
+  // Pinned School
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>("");
   const [isOtherInstitution, setIsOtherInstitution] = useState(false);
   const [customInstitutionName, setCustomInstitutionName] = useState("");
   const [customBranchName, setCustomBranchName] = useState("");
+  const [customPlaceName, setCustomPlaceName] = useState("");
   const [isSchoolPinned, setIsSchoolPinned] = useState(true);
 
   // Participant Form
@@ -65,10 +97,11 @@ export default function SpotRegistrationDeskPage() {
   const [contactName, setContactName] = useState("");
   const [contactRelation, setContactRelation] = useState("Father");
 
-  // Group Details (if Group format)
-  const [teamName, setTeamName] = useState("");
-  const [groupMembers, setGroupMembers] = useState<Array<{ name: string; classId: string; phone: string }>>([]);
-  const [newMemberName, setNewMemberName] = useState("");
+  // Group Details (Dynamic Team Members)
+  const [additionalMembers, setAdditionalMembers] = useState<string[]>([]);
+
+  // Multi-Competition Selection (Checkboxes)
+  const [selectedCompetitionIds, setSelectedCompetitionIds] = useState<string[]>([]);
 
   // Auto-search existing students in the festival
   const [existingStudentSearch, setExistingStudentSearch] = useState("");
@@ -79,18 +112,15 @@ export default function SpotRegistrationDeskPage() {
   // Submission State
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
-  const [duplicateWarning, setDuplicateWarning] = useState<string | null>(null);
 
-  // Success State (Clean card popup)
-  const [successDetails, setSuccessDetails] = useState<{
-    tokenNumber: string;
-    studentName: string;
-    competitionName: string;
-    schoolName: string;
-    className: string;
-    venue: string;
-    time: string;
-  } | null>(null);
+  // Success Confirmation State (Holds all registered slips)
+  const [successSlips, setSuccessSlips] = useState<RegisteredSlipItem[] | null>(null);
+
+  // Print Target: null means print all slips; string means print a single competition code
+  const [activePrintTarget, setActivePrintTarget] = useState<string | null>(null);
+
+  // Day Filter for Step 4 Competitions: '1' | '2' | '3' | 'ALL' (defaults to '1' so only that specific day's competitions are shown)
+  const [selectedDayFilter, setSelectedDayFilter] = useState<string>("1");
 
   const studentNameInputRef = useRef<HTMLInputElement>(null);
 
@@ -102,18 +132,16 @@ export default function SpotRegistrationDeskPage() {
         const [comps, clsRes, instRes] = await Promise.all([
           getCompetitionsAction(),
           getClassesAction(),
-          getInstitutionsAction({ limit: 100 }),
+          getInstitutionsAction({ limit: 100, sortBy: "name", sortOrder: "asc" }),
         ]);
+
+        const sortedInstitutions = [...instRes.institutions].sort((a, b) =>
+          a.institution_name.localeCompare(b.institution_name)
+        );
 
         setAllCompetitions(comps);
         setAllClasses(clsRes);
-        setAllInstitutions(instRes.institutions);
-
-        // Select first individual competition by default
-        const indComps = comps.filter((c) => c.participation_format !== "GROUP");
-        if (indComps.length > 0) {
-          setSelectedCompetitionId(indComps[0].id);
-        }
+        setAllInstitutions(sortedInstitutions);
 
         // Select first school if available
         if (instRes.institutions.length > 0) {
@@ -127,27 +155,6 @@ export default function SpotRegistrationDeskPage() {
     }
     init();
   }, []);
-
-  // Filter Competitions based on format (Individual vs Group)
-  const availableCompetitions = useMemo(() => {
-    if (participationFormat === "GROUP") {
-      return allCompetitions.filter((c) => c.participation_format === "GROUP" || c.participation_format === "BOTH");
-    }
-    return allCompetitions.filter((c) => c.participation_format === "INDIVIDUAL" || c.participation_format === "BOTH");
-  }, [allCompetitions, participationFormat]);
-
-  // When format switches, auto-select a valid competition
-  useEffect(() => {
-    if (availableCompetitions.length > 0) {
-      if (!availableCompetitions.some((c) => c.id === selectedCompetitionId)) {
-        setSelectedCompetitionId(availableCompetitions[0].id);
-      }
-    }
-  }, [availableCompetitions, selectedCompetitionId]);
-
-  const activeCompetition = useMemo(() => {
-    return allCompetitions.find((c) => c.id === selectedCompetitionId);
-  }, [allCompetitions, selectedCompetitionId]);
 
   // Selected Class details
   const activeClass = useMemo(() => {
@@ -163,17 +170,51 @@ export default function SpotRegistrationDeskPage() {
     ? customInstitutionName.trim() || "Custom School"
     : activeInstitution?.institution_name || "Unassigned School";
 
-  // Real-Time Category Eligibility Check
-  const eligibility = useMemo(() => {
-    if (!activeCompetition || !activeClass) return null;
-    const isEligible = activeCompetition.eligible_categories.includes(activeClass.category_name);
-    return {
-      isEligible,
-      categoryName: activeClass.category_name,
-      competitionName: activeCompetition.name_english,
-      eligibleCategories: activeCompetition.eligible_categories,
-    };
-  }, [activeCompetition, activeClass]);
+  // Dynamic Eligible Competitions based on Class and Format (Across all days)
+  const categoryCompetitions = useMemo(() => {
+    if (!activeClass) return [];
+    return allCompetitions.filter((c) => {
+      // 1. Format check
+      const formatMatch =
+        participationFormat === "GROUP"
+          ? c.participation_format === "GROUP" || c.participation_format === "BOTH"
+          : c.participation_format === "INDIVIDUAL" || c.participation_format === "BOTH";
+
+      // 2. Category eligibility check
+      const categoryMatch = c.eligible_categories.includes(activeClass.category_name);
+
+      return formatMatch && categoryMatch;
+    });
+  }, [allCompetitions, activeClass, participationFormat]);
+
+  // Dynamic Eligible Competitions filtered by Specific Day ('1' | '2' | '3' | 'ALL')
+  const eligibleCompetitions = useMemo(() => {
+    if (selectedDayFilter === "ALL") return categoryCompetitions;
+    return categoryCompetitions.filter((c) => c.event_day === Number(selectedDayFilter));
+  }, [categoryCompetitions, selectedDayFilter]);
+
+  // When class or format changes, auto-select all eligible competitions by default
+  useEffect(() => {
+    if (eligibleCompetitions.length > 0) {
+      setSelectedCompetitionIds(eligibleCompetitions.map((c) => c.id));
+    } else {
+      setSelectedCompetitionIds([]);
+    }
+  }, [eligibleCompetitions]);
+
+  const toggleCompetition = (id: string) => {
+    setSelectedCompetitionIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const handleSelectAll = () => {
+    setSelectedCompetitionIds(eligibleCompetitions.map((c) => c.id));
+  };
+
+  const handleClearAll = () => {
+    setSelectedCompetitionIds([]);
+  };
 
   // Existing student search debounce
   useEffect(() => {
@@ -195,7 +236,6 @@ export default function SpotRegistrationDeskPage() {
     return () => clearTimeout(timer);
   }, [existingStudentSearch]);
 
-  // When an existing student is selected from search
   const handleSelectExistingStudent = (st: Student) => {
     setSelectedMasterStudent(st);
     setStudentName(st.student_name);
@@ -204,7 +244,6 @@ export default function SpotRegistrationDeskPage() {
     setContactName(st.parent_guardian_name || "");
     setContactRelation(st.contact_relation || "Father");
 
-    // Also select their institution if present
     if (st.institution_id) {
       setSelectedInstitutionId(st.institution_id);
       setIsOtherInstitution(false);
@@ -213,30 +252,24 @@ export default function SpotRegistrationDeskPage() {
     setSearchResults([]);
   };
 
-  // Duplicate Check
-  useEffect(() => {
-    async function checkDup() {
-      if (!studentName.trim() || !activeClass || !activeCompetition) {
-        setDuplicateWarning(null);
-        return;
-      }
-      const dup = await checkDuplicateRegistrationAction({
-        studentName: studentName.trim(),
-        institutionId: selectedInstitutionId || "other",
-        className: activeClass.class_name,
-        competitionId: activeCompetition.id,
-      });
-      if (dup.isDuplicate) {
-        setDuplicateWarning(dup.message || "This student is already registered for this competition.");
-      } else {
-        setDuplicateWarning(null);
-      }
-    }
-    const t = setTimeout(checkDup, 300);
-    return () => clearTimeout(t);
-  }, [studentName, activeClass, activeCompetition, selectedInstitutionId]);
+  // Group team member helpers
+  const handleAddMember = () => {
+    setAdditionalMembers((prev) => [...prev, ""]);
+  };
 
-  // Submit Handler
+  const handleUpdateMember = (index: number, val: string) => {
+    setAdditionalMembers((prev) => {
+      const next = [...prev];
+      next[index] = val;
+      return next;
+    });
+  };
+
+  const handleRemoveMember = (index: number) => {
+    setAdditionalMembers((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  // Submit Handler: Multi-Competition Registration in One Shot
   const handleEnrollParticipant = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmissionError(null);
@@ -246,7 +279,11 @@ export default function SpotRegistrationDeskPage() {
       return;
     }
     if (!selectedClassId) {
-      setSubmissionError("Please select the student's class.");
+      setSubmissionError("Please select the student's class to view eligible competitions.");
+      return;
+    }
+    if (selectedCompetitionIds.length === 0) {
+      setSubmissionError("Please check at least one eligible competition for participation.");
       return;
     }
     if (!contactNumber.trim()) {
@@ -257,30 +294,19 @@ export default function SpotRegistrationDeskPage() {
       setSubmissionError("Please enter the name of the school or college.");
       return;
     }
-    if (!activeCompetition) {
-      setSubmissionError("Please select a competition.");
-      return;
-    }
-
-    if (eligibility && !eligibility.isEligible) {
-      setSubmissionError(
-        `Eligibility Mismatch: Class ${activeClass?.class_name} falls under "${eligibility.categoryName}", which is not eligible for ${activeCompetition.name_english}.`
-      );
-      return;
-    }
 
     setIsSubmitting(true);
 
     try {
       let finalStudentId = selectedMasterStudent?.id;
 
-      // If new student, create master record first
+      // 1. If new student, create master student record
       if (!finalStudentId) {
         const studentRes = await createStudentAction({
           student_name: studentName.trim(),
           institution_id: isOtherInstitution ? "OTHER" : selectedInstitutionId,
           custom_institution_name: isOtherInstitution ? customInstitutionName.trim() : null,
-          custom_branch_name: isOtherInstitution ? customBranchName.trim() : null,
+          custom_branch_name: customBranchName.trim() || null,
           class_id: selectedClassId,
           parent_phone: contactNumber.trim(),
           contact_name: contactName.trim() || null,
@@ -295,94 +321,106 @@ export default function SpotRegistrationDeskPage() {
         finalStudentId = studentRes.student.id;
       }
 
-      // Enroll into Competition
-      if (participationFormat === "GROUP") {
-        if (!teamName.trim()) {
-          setSubmissionError("Please enter a Troupe / Team name.");
-          setIsSubmitting(false);
-          return;
-        }
+      // 2. Call Multi-Competition Batch Spot Registration
+      const extraMembers = additionalMembers.map((m) => m.trim()).filter(Boolean);
 
-        const groupRes = await createGroupRegistrationAction({
-          teamName: teamName.trim(),
-          institutionId: selectedInstitutionId || "other",
-          competitionId: activeCompetition.id,
-          registrationType: "SPOT_REGISTRATION",
-          eventDay: activeCompetition.event_day,
-          memberStudentIds: [finalStudentId],
-          teamLeaderStudentId: finalStudentId,
-        });
+      const batchRes = await createBatchSpotRegistrationsAction({
+        studentId: finalStudentId,
+        institutionId: isOtherInstitution ? "OTHER" : selectedInstitutionId,
+        branchId: customBranchName.trim() || undefined,
+        placeName: customPlaceName.trim() || undefined,
+        competitionIds: selectedCompetitionIds,
+        participationFormat: participationFormat,
+        additionalMemberNames: extraMembers,
+        teamName: `${studentName.trim()}'s Troupe`,
+      });
 
-        if (!groupRes.success || !groupRes.registration) {
-          setSubmissionError(groupRes.error || "Failed to confirm group registration.");
-          setIsSubmitting(false);
-          return;
-        }
-
-        setSuccessDetails({
-          tokenNumber: groupRes.registration.token_number || "TK-01",
-          studentName: `${teamName.trim()} (Lead: ${studentName.trim()})`,
-          competitionName: `${activeCompetition.name_telugu} (${activeCompetition.name_english})`,
-          schoolName: effectiveSchoolName,
-          className: activeClass?.class_name || "",
-          venue: groupRes.registration.venue_name || DEFAULT_FESTIVAL_VENUE,
-          time: groupRes.registration.scheduled_time || DEFAULT_FESTIVAL_TIME,
-        });
-      } else {
-        // Individual Registration
-        const regRes = await createIndividualRegistrationAction({
-          studentId: finalStudentId,
-          institutionId: selectedInstitutionId || "other",
-          competitionId: activeCompetition.id,
-          registrationType: "SPOT_REGISTRATION",
-          eventDay: activeCompetition.event_day,
-        });
-
-        if (!regRes.success || !regRes.registration) {
-          setSubmissionError(regRes.error || "Failed to confirm spot registration.");
-          setIsSubmitting(false);
-          return;
-        }
-
-        setSuccessDetails({
-          tokenNumber: regRes.registration.token_number || "TK-01",
-          studentName: studentName.trim(),
-          competitionName: `${activeCompetition.name_telugu} (${activeCompetition.name_english})`,
-          schoolName: effectiveSchoolName,
-          className: activeClass?.class_name || "",
-          venue: regRes.registration.venue_name || DEFAULT_FESTIVAL_VENUE,
-          time: regRes.registration.scheduled_time || DEFAULT_FESTIVAL_TIME,
-        });
+      if (!batchRes.success || !batchRes.registrations || batchRes.registrations.length === 0) {
+        setSubmissionError(batchRes.error || "Failed to complete spot registrations.");
+        setIsSubmitting(false);
+        return;
       }
+
+      // 3. Prepare printable slips for all confirmed registrations
+      const fullSchoolName =
+        effectiveSchoolName +
+        (customBranchName.trim() ? ` - ${customBranchName.trim()}` : "") +
+        (customPlaceName.trim() ? ` (${customPlaceName.trim()})` : "");
+
+      const slips: RegisteredSlipItem[] = batchRes.registrations.map((reg) => {
+        const matchedComp = allCompetitions.find((c) => c.id === reg.competition_id || c.competition_code === reg.competition_code);
+        const venueName = reg.venue_name || (matchedComp ? getVenueForCompetition(matchedComp) : DEFAULT_FESTIVAL_VENUE);
+
+        return {
+          tokenNumber: reg.token_number || "TK-01",
+          competitionNameEnglish: reg.competition_name_english,
+          competitionNameTelugu: reg.competition_name_telugu || (matchedComp ? matchedComp.name_telugu : reg.competition_name_english),
+          competitionCode: reg.competition_code,
+          venueName,
+          scheduledTime: reg.scheduled_time || DEFAULT_FESTIVAL_TIME,
+          eventDay: reg.event_day || 1,
+          studentName: studentName.trim(),
+          className: activeClass?.class_name || "",
+          categoryName: activeClass?.category_name || "General",
+          schoolName: fullSchoolName,
+          registrationCode: reg.registration_code,
+          parentPhone: contactNumber.trim(),
+          teamMembers: extraMembers,
+          isGroup: participationFormat === "GROUP",
+        };
+      });
+
+      setSuccessSlips(slips);
     } catch (err: any) {
-      console.error("Registration error:", err);
-      setSubmissionError(err?.message || "An unexpected error occurred.");
+      console.error("Spot registration error:", err);
+      setSubmissionError(err?.message || "An unexpected error occurred during registration.");
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // Next Student Action (Keeps school pinned!)
+  // Reset for next student
   const handleEnrollNext = () => {
-    setSuccessDetails(null);
+    setSuccessSlips(null);
+    setActivePrintTarget(null);
     setStudentName("");
     setSelectedMasterStudent(null);
-    setDuplicateWarning(null);
     setSubmissionError(null);
-    setTeamName("");
+    setAdditionalMembers([]);
 
-    // If school was NOT pinned, reset it
     if (!isSchoolPinned) {
       setIsOtherInstitution(false);
       setCustomInstitutionName("");
       setCustomBranchName("");
+      setCustomPlaceName("");
     }
 
-    // Auto-focus student name input for immediate next entry
+    // Keep class selected or clear? Keeping class allows batch entry for same grade!
     setTimeout(() => {
       studentNameInputRef.current?.focus();
     }, 100);
   };
+
+  // Print Helpers
+  const handlePrintAll = () => {
+    setActivePrintTarget(null);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
+
+  const handlePrintSingle = (compCode: string) => {
+    setActivePrintTarget(compCode);
+    setTimeout(() => {
+      window.print();
+    }, 150);
+  };
+
+  const slipsToPrint = useMemo(() => {
+    if (!successSlips) return [];
+    if (!activePrintTarget) return successSlips;
+    return successSlips.filter((s) => s.competitionCode === activePrintTarget);
+  }, [successSlips, activePrintTarget]);
 
   if (loadingInitial) {
     return (
@@ -394,20 +432,88 @@ export default function SpotRegistrationDeskPage() {
   }
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6 pb-12">
-      {/* High-Contrast Classic Header */}
+    <>
+      {/* Thermal Bill Receipt Printer Stylesheet (Dedicated 80mm / 58mm Roll) */}
+      <style
+        dangerouslySetInnerHTML={{
+          __html: `
+          @page {
+            size: 80mm auto;
+            margin: 0 !important;
+          }
+          @media print {
+            html, body {
+              width: 80mm !important;
+              height: auto !important;
+              min-height: 0 !important;
+              max-height: none !important;
+              margin: 0 !important;
+              padding: 0 !important;
+              overflow: visible !important;
+              background: #fff !important;
+            }
+            aside, nav, header, footer, [role="navigation"] {
+              display: none !important;
+            }
+            main {
+              margin: 0 !important;
+              padding: 0 !important;
+              min-height: 0 !important;
+              width: 80mm !important;
+            }
+            #printable-token-slips {
+              display: block !important;
+              position: static !important;
+              width: 76mm !important;
+              max-width: 76mm !important;
+              margin: 0 auto !important;
+              padding: 0 !important;
+              background: #fff !important;
+            }
+            .token-slip-page {
+              page-break-inside: avoid !important;
+              break-inside: avoid !important;
+              page-break-after: always !important;
+              break-after: page !important;
+              width: 76mm !important;
+              max-width: 76mm !important;
+              margin: 0 auto !important;
+              padding: 1.5mm 1mm !important;
+              box-sizing: border-box !important;
+              background: white !important;
+              color: black !important;
+              font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, monospace;
+              -webkit-print-color-adjust: exact;
+              print-color-adjust: exact;
+            }
+            .token-slip-page:last-child,
+            .token-slip-page:last-of-type {
+              page-break-after: avoid !important;
+              break-after: avoid !important;
+              margin-bottom: 0 !important;
+              padding-bottom: 0 !important;
+            }
+          }
+        `,
+        }}
+      />
+
+      {/* Screen Registration Form & Modals (print:hidden so 0 height and 0 extra blank pages during print) */}
+      <div className="max-w-4xl mx-auto space-y-6 pb-16 print:hidden">
+
+      {/* Header Banner */}
       <div className="bg-gradient-to-r from-orange-700 via-amber-700 to-orange-800 text-white p-6 rounded-2xl shadow-lg border border-orange-900">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white mb-2 backdrop-blur-xs">
               <Zap className="h-3.5 w-3.5 fill-current text-amber-300" />
-              Event Days Spot Enrollment Counter
+              Multi-Competition Spot Enrollment Counter
             </div>
             <h1 className="text-2xl font-black tracking-tight text-white">
               Fast Spot Registration Desk
             </h1>
             <p className="text-sm text-orange-100 mt-1">
-              Akondi Simhachalam Services Trust • Bharatiya Samskruti Utsav 2026
+              Akondi Simhachalam Services Trust &bull; Bharatiya Samskruti Utsav 2026
             </p>
           </div>
           <div className="flex items-center gap-3">
@@ -421,9 +527,9 @@ export default function SpotRegistrationDeskPage() {
         </div>
       </div>
 
-      {/* Main Registration Form */}
+      {/* Registration Form */}
       <form onSubmit={handleEnrollParticipant} className="space-y-6">
-        {/* Step 1: Format Toggle (Individual vs Group) */}
+        {/* Step 1: Format Toggle */}
         <div className="bg-white p-4 rounded-xl border-2 border-slate-300 shadow-xs flex items-center justify-between gap-4">
           <div>
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500 block">
@@ -461,52 +567,13 @@ export default function SpotRegistrationDeskPage() {
           </div>
         </div>
 
-        {/* Step 2: Select Competition (Clean Telugu & English Names, NO CODES) */}
-        <div className="bg-white p-5 rounded-xl border-2 border-slate-300 shadow-xs space-y-3">
-          <div className="flex items-center justify-between">
-            <label className="text-xs font-bold uppercase tracking-wider text-slate-700">
-              Step 2: Select Competition (Day 1, 2, or 3)
-            </label>
-            <span className="text-xs font-semibold text-slate-500">
-              Showing {availableCompetitions.length} {participationFormat.toLowerCase()} events
-            </span>
-          </div>
-
-          <select
-            value={selectedCompetitionId}
-            onChange={(e) => setSelectedCompetitionId(e.target.value)}
-            className="w-full px-4 py-3 bg-white border-2 border-slate-400 rounded-xl text-base font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-orange-600 focus:border-orange-600 shadow-xs"
-          >
-            {availableCompetitions.map((comp) => (
-              <option key={comp.id} value={comp.id} className="py-2">
-                {comp.name_telugu} ({comp.name_english}) — Day {comp.event_day}
-              </option>
-            ))}
-          </select>
-
-          {/* Venue & Default Time Information */}
-          <div className="flex flex-wrap items-center gap-4 text-xs font-semibold text-slate-600 pt-1">
-            <span className="inline-flex items-center gap-1.5 bg-orange-50 border border-orange-200 px-2.5 py-1 rounded-lg text-orange-900 font-bold">
-              <MapPin className="h-3.5 w-3.5 text-orange-700" />
-              Venue: {DEFAULT_FESTIVAL_VENUE}
-            </span>
-            <span className="inline-flex items-center gap-1.5 bg-blue-50 border border-blue-200 px-2.5 py-1 rounded-lg text-blue-900 font-bold">
-              <Clock className="h-3.5 w-3.5 text-blue-700" />
-              Scheduled Time: {DEFAULT_FESTIVAL_TIME}
-            </span>
-            <span className="text-slate-500">
-              Eligible Categories: <strong className="text-slate-800">{activeCompetition?.eligible_categories.join(", ")}</strong>
-            </span>
-          </div>
-        </div>
-
-        {/* Step 3: Pinned School Bar (The 30+ Students Feature) */}
+        {/* Step 2: School / College Details (Pinned for Batch Entry) */}
         <div className="bg-amber-50/70 p-5 rounded-xl border-2 border-amber-300 shadow-xs space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Pin className="h-4 w-4 text-orange-700 fill-orange-700" />
               <label className="text-xs font-extrabold uppercase tracking-wider text-orange-950">
-                Step 3: School / College (Pinned for Batch Entry)
+                Step 2: School / College (Pinned for Batch Entry)
               </label>
             </div>
             <label className="inline-flex items-center gap-2 text-xs font-bold text-slate-700 cursor-pointer select-none">
@@ -516,14 +583,14 @@ export default function SpotRegistrationDeskPage() {
                 onChange={(e) => setIsSchoolPinned(e.target.checked)}
                 className="rounded-sm border-slate-400 text-orange-700 focus:ring-orange-600 h-4 w-4"
               />
-              <span>Keep school pinned for next students (30+ students batch)</span>
+              <span>Keep school pinned for next students</span>
             </label>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div>
+            <div className="md:col-span-2">
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                Select Existing School / College
+                Select School / College *
               </label>
               <select
                 value={isOtherInstitution ? "OTHER" : selectedInstitutionId}
@@ -539,54 +606,66 @@ export default function SpotRegistrationDeskPage() {
               >
                 {allInstitutions.map((inst) => (
                   <option key={inst.id} value={inst.id}>
-                    {inst.institution_name} ({inst.city})
+                    {inst.institution_name}
                   </option>
                 ))}
                 <option value="OTHER" className="font-extrabold text-orange-800">
-                  ➕ Other (Type School / College Name)
+                  ➕ Other School / College
                 </option>
               </select>
             </div>
 
             {isOtherInstitution && (
               <div className="space-y-2 md:col-span-2 bg-white p-3 rounded-xl border border-amber-300">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <div>
-                    <label className="text-xs font-bold text-slate-800 block mb-1">
-                      School / College Full Name *
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Sri Chaitanya Techno School"
-                      value={customInstitutionName}
-                      onChange={(e) => setCustomInstitutionName(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-orange-600"
-                      required={isOtherInstitution}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs font-bold text-slate-800 block mb-1">
-                      Branch / Campus Name (Optional)
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. MVP Colony Branch"
-                      value={customBranchName}
-                      onChange={(e) => setCustomBranchName(e.target.value)}
-                      className="w-full px-3 py-2 bg-slate-50 border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-orange-600"
-                    />
-                  </div>
+                <div>
+                  <label className="text-xs font-bold text-slate-800 block mb-1">
+                    School / College Full Name *
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="e.g. Sri Chaitanya Techno School"
+                    value={customInstitutionName}
+                    onChange={(e) => setCustomInstitutionName(e.target.value)}
+                    className="w-full px-3 py-2 bg-slate-50 border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:bg-white focus:ring-2 focus:ring-orange-600"
+                    required={isOtherInstitution}
+                  />
                 </div>
               </div>
             )}
+
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Branch (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Main Branch, Campus 2"
+                value={customBranchName}
+                onChange={(e) => setCustomBranchName(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+              />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold text-slate-800 block mb-1">
+                Place Name (Optional)
+              </label>
+              <input
+                type="text"
+                placeholder="e.g. Amalapuram, Rajahmundry"
+                value={customPlaceName}
+                onChange={(e) => setCustomPlaceName(e.target.value)}
+                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+              />
+            </div>
           </div>
         </div>
 
-        {/* Step 4: Participant Entry Fields (No DOB, No Email, Simplified Contact) */}
+        {/* Step 3: Participant Details (Name, Class, Contact) */}
         <div className="bg-white p-5 rounded-xl border-2 border-slate-300 shadow-xs space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 pb-2">
             <label className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
-              Step 4: Participant Details
+              Step 3: Participant Details
             </label>
             <div className="relative">
               <input
@@ -614,10 +693,12 @@ export default function SpotRegistrationDeskPage() {
                       <div>
                         <strong className="text-xs font-bold text-slate-900 block">{s.student_name}</strong>
                         <span className="text-[11px] text-slate-500 block">
-                          {s.class_name} • {s.institution_name}
+                          {s.class_name} &bull; {s.institution_name}
                         </span>
                       </div>
-                      <span className="text-[11px] font-mono text-slate-400">{s.parent_phone}</span>
+                      <span className="text-[10px] font-bold text-orange-700 bg-orange-100 px-2 py-0.5 rounded">
+                        Select
+                      </span>
                     </button>
                   ))}
                 </div>
@@ -625,51 +706,34 @@ export default function SpotRegistrationDeskPage() {
             </div>
           </div>
 
-          {/* Group Name (if group format) */}
-          {participationFormat === "GROUP" && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-800 block mb-1">
-                Troupe / Team Name *
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Vijayanagara Folk Dance Troupe"
-                value={teamName}
-                onChange={(e) => setTeamName(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
-                required
-              />
-            </div>
-          )}
-
-          {/* Student Name & Class */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-bold text-slate-800 block mb-1">
-                {participationFormat === "GROUP" ? "Team Leader / Primary Student Name *" : "Student Full Name *"}
+                {participationFormat === "GROUP" ? "Lead Team Member Full Name *" : "Student Full Name *"}
               </label>
               <input
                 ref={studentNameInputRef}
                 type="text"
-                placeholder="e.g. Chanakya Akondi"
+                placeholder="e.g. S. Sai Krishna"
                 value={studentName}
                 onChange={(e) => setStudentName(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-base font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
                 required
+                autoFocus
               />
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-800 block mb-1">
-                Class * (Auto-assigns Category)
+                Class / Grade (Determines Eligible Competitions) *
               </label>
               <select
                 value={selectedClassId}
                 onChange={(e) => setSelectedClassId(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                className="w-full px-3 py-2 bg-white border-2 border-slate-400 rounded-lg text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
                 required
               >
-                <option value="">-- Select Class --</option>
+                <option value="">-- Choose Class / Grade --</option>
                 {allClasses.map((cls) => (
                   <option key={cls.id} value={cls.id}>
                     {cls.class_name} ({cls.category_name})
@@ -677,84 +741,294 @@ export default function SpotRegistrationDeskPage() {
                 ))}
               </select>
             </div>
-          </div>
 
-          {/* Real-Time Category Eligibility Banner */}
-          {eligibility && (
-            <div
-              className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 ${
-                eligibility.isEligible
-                  ? "bg-emerald-50 border-emerald-300 text-emerald-900 font-bold"
-                  : "bg-red-50 border-red-300 text-red-900 font-bold"
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                {eligibility.isEligible ? (
-                  <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
-                ) : (
-                  <AlertTriangle className="h-4 w-4 text-red-600 shrink-0" />
-                )}
-                <span>
-                  Category: <strong>{eligibility.categoryName}</strong> —{" "}
-                  {eligibility.isEligible
-                    ? `Eligible for ${activeCompetition?.name_english}`
-                    : `NOT ELIGIBLE for ${activeCompetition?.name_english} (Requires: ${eligibility.eligibleCategories.join(", ")})`}
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Duplicate Warning */}
-          {duplicateWarning && (
-            <div className="p-3 rounded-xl bg-amber-50 border-2 border-amber-400 text-amber-900 text-xs font-bold flex items-center gap-2">
-              <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-              <span>{duplicateWarning}</span>
-            </div>
-          )}
-
-          {/* Contact Details (Simplified to 3 simple text inputs) */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
             <div>
               <label className="text-xs font-bold text-slate-800 block mb-1">
                 Contact Mobile Number *
               </label>
               <input
                 type="tel"
-                placeholder="e.g. 9100604935"
+                placeholder="10-digit mobile number"
                 value={contactNumber}
-                onChange={(e) => setContactNumber(e.target.value)}
+                onChange={(e) => setContactNumber(e.target.value.replace(/[^0-9]/g, "").slice(0, 10))}
                 className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
                 required
               />
             </div>
+
             <div>
               <label className="text-xs font-bold text-slate-800 block mb-1">
-                Contact Person Name
+                Contact Person Name & Relation
               </label>
-              <input
-                type="text"
-                placeholder="e.g. S. V. Murthy"
-                value={contactName}
-                onChange={(e) => setContactName(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
-              />
-            </div>
-            <div>
-              <label className="text-xs font-bold text-slate-800 block mb-1">
-                Relation (Text)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Father / Mother / Teacher"
-                value={contactRelation}
-                onChange={(e) => setContactRelation(e.target.value)}
-                className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
-              />
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  placeholder="Person Name"
+                  value={contactName}
+                  onChange={(e) => setContactName(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                />
+                <input
+                  type="text"
+                  placeholder="Father / Teacher"
+                  value={contactRelation}
+                  onChange={(e) => setContactRelation(e.target.value)}
+                  className="w-full px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                />
+              </div>
             </div>
           </div>
+
+          {/* Group Extra Members */}
+          {participationFormat === "GROUP" && (
+            <div className="pt-3 border-t border-slate-200 space-y-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-xs font-extrabold text-slate-800 uppercase tracking-wider block">
+                    Additional Team Members
+                  </span>
+                  <p className="text-[11px] text-slate-500">
+                    Main participant &quot;<strong>{studentName || "Primary Member"}</strong>&quot; is already included as the lead member.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAddMember}
+                  className="px-3 py-1.5 bg-[#426C5B] hover:bg-[#315245] text-white rounded-lg text-xs font-bold flex items-center gap-1 shadow-xs cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Add Team Member</span>
+                </button>
+              </div>
+
+              {additionalMembers.length === 0 ? (
+                <div className="p-3 rounded-lg bg-slate-50 border border-dashed border-slate-300 text-center text-xs text-slate-500">
+                  No additional members added yet. Click &quot;+ Add Team Member&quot; to include more performers.
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {additionalMembers.map((member, index) => (
+                    <div key={index} className="flex items-center gap-2">
+                      <span className="text-xs font-bold text-slate-500 w-6 text-center">
+                        #{index + 2}
+                      </span>
+                      <input
+                        type="text"
+                        placeholder={`Team Member #${index + 2} Name`}
+                        value={member}
+                        onChange={(e) => handleUpdateMember(index, e.target.value)}
+                        className="flex-1 px-3 py-2 bg-white border border-slate-400 rounded-lg text-sm font-semibold text-slate-900 focus:ring-2 focus:ring-orange-600"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveMember(index)}
+                        className="p-2 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                        title="Remove member"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* Error message */}
+        {/* Step 4: Dynamic Eligible Competitions with Multi-Select Checkboxes */}
+        <div className="bg-white p-5 rounded-xl border-2 border-slate-300 shadow-xs space-y-4">
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-200 pb-3">
+            <div>
+              <div className="flex items-center gap-2">
+                <Trophy className="h-4 w-4 text-orange-700" />
+                <label className="text-xs font-extrabold uppercase tracking-wider text-slate-900">
+                  Step 4: Eligible Competitions for Participation
+                </label>
+              </div>
+              <p className="text-xs text-slate-500 mt-0.5">
+                {activeClass ? (
+                  <>
+                    Showing{" "}
+                    <strong className="text-orange-950 font-bold">
+                      {selectedDayFilter === "ALL" ? "All 3 Days" : `Day ${selectedDayFilter} Only`}
+                    </strong>{" "}
+                    competitions eligible for <strong>{activeClass.class_name}</strong> (Category:{" "}
+                    <span className="font-bold text-[#426C5B] bg-[#E8F0EB] px-2 py-0.5 rounded">
+                      {activeClass.category_name}
+                    </span>
+                    )
+                  </>
+                ) : (
+                  "Please select the student's class above to display eligible competitions."
+                )}
+              </p>
+            </div>
+
+            {eligibleCompetitions.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold text-slate-600">
+                  {selectedCompetitionIds.length} of {eligibleCompetitions.length} selected
+                </span>
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="px-2.5 py-1 text-[11px] font-bold text-orange-800 bg-orange-100 hover:bg-orange-200 rounded-md transition-colors cursor-pointer"
+                >
+                  Select All
+                </button>
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="px-2.5 py-1 text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-md transition-colors cursor-pointer"
+                >
+                  Clear All
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Event Day Quick Filter Tabs */}
+          {activeClass && (
+            <div className="bg-gradient-to-r from-orange-50/60 to-amber-50/40 border border-orange-200/80 p-2.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 text-xs font-bold text-slate-700">
+                <Calendar className="h-4 w-4 text-orange-600" />
+                <span>Filter by Event Day:</span>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {[
+                  {
+                    id: "1",
+                    label: "Day 1",
+                    date: "17 Dec",
+                    count: categoryCompetitions.filter((c) => c.event_day === 1).length,
+                  },
+                  {
+                    id: "2",
+                    label: "Day 2",
+                    date: "18 Dec",
+                    count: categoryCompetitions.filter((c) => c.event_day === 2).length,
+                  },
+                  {
+                    id: "3",
+                    label: "Day 3",
+                    date: "19 Dec",
+                    count: categoryCompetitions.filter((c) => c.event_day === 3).length,
+                  },
+                  {
+                    id: "ALL",
+                    label: "All Days",
+                    date: "17-19 Dec",
+                    count: categoryCompetitions.length,
+                  },
+                ].map((day) => {
+                  const isActive = selectedDayFilter === day.id;
+                  return (
+                    <button
+                      key={day.id}
+                      type="button"
+                      onClick={() => setSelectedDayFilter(day.id)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-2 cursor-pointer ${
+                        isActive
+                          ? "bg-orange-700 text-white shadow-sm ring-2 ring-orange-500/50"
+                          : "bg-white text-slate-700 border border-slate-300 hover:bg-orange-50/50"
+                      }`}
+                    >
+                      <span>
+                        {day.label} <span className="opacity-75 font-normal">({day.date})</span>
+                      </span>
+                      <span
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold leading-none ${
+                          isActive
+                            ? "bg-white/20 text-white"
+                            : "bg-slate-200 text-slate-700"
+                        }`}
+                      >
+                        {day.count}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {!selectedClassId ? (
+            <div className="p-6 rounded-xl bg-slate-50 border border-dashed border-slate-300 text-center space-y-2">
+              <Trophy className="h-8 w-8 text-slate-400 mx-auto" />
+              <div className="text-sm font-bold text-slate-700">Select Student&apos;s Class Above</div>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                Once the student&apos;s class is chosen, the system will automatically display all eligible competitions as checkboxes.
+              </p>
+            </div>
+          ) : eligibleCompetitions.length === 0 ? (
+            <div className="p-6 rounded-xl bg-amber-50 border border-amber-300 text-center space-y-2">
+              <AlertTriangle className="h-8 w-8 text-amber-600 mx-auto" />
+              <div className="text-sm font-bold text-amber-900">
+                No Competitions Available for this Category on {selectedDayFilter === "ALL" ? "any day" : `Day ${selectedDayFilter}`} in {participationFormat} format
+              </div>
+              <p className="text-xs text-amber-700 max-w-sm mx-auto">
+                No competitions match class &quot;{activeClass?.class_name}&quot; for {selectedDayFilter === "ALL" ? "the selected criteria" : `Day ${selectedDayFilter}`}. Try selecting another Day above or click &quot;All Days&quot;, or toggle between Individual and Group formats.
+              </p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+              {eligibleCompetitions.map((comp) => {
+                const isChecked = selectedCompetitionIds.includes(comp.id);
+                const venueName = getVenueForCompetition(comp);
+
+                return (
+                  <div
+                    key={comp.id}
+                    onClick={() => toggleCompetition(comp.id)}
+                    className={`p-3.5 rounded-xl border-2 transition-all cursor-pointer flex items-start gap-3 select-none ${
+                      isChecked
+                        ? "bg-orange-50/80 border-orange-600 shadow-sm ring-1 ring-orange-500/20"
+                        : "bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50"
+                    }`}
+                  >
+                    <div className="mt-0.5 shrink-0 text-orange-700">
+                      {isChecked ? (
+                        <CheckSquare className="h-5 w-5 fill-orange-700 text-white" />
+                      ) : (
+                        <Square className="h-5 w-5 text-slate-400" />
+                      )}
+                    </div>
+
+                    <div className="space-y-1.5 min-w-0 flex-1">
+                      <div>
+                        <div className="font-black text-sm text-slate-900 leading-tight">
+                          {comp.name_telugu}
+                        </div>
+                        <div className="text-xs font-bold text-slate-600">
+                          {comp.name_english}
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+                        <span className="inline-flex items-center gap-1 font-semibold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md shadow-2xs">
+                          <MapPin className="h-3 w-3 text-orange-600" />
+                          <span>{venueName}</span>
+                        </span>
+
+                        <span className="inline-flex items-center gap-1 font-semibold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md shadow-2xs">
+                          <Clock className="h-3 w-3 text-blue-600" />
+                          <span>Day {comp.event_day} &bull; 10:00 AM</span>
+                        </span>
+
+                        <span className="font-bold text-[#426C5B] bg-[#E8F0EB] px-2 py-0.5 rounded-md">
+                          {comp.participation_format === "BOTH" ? "Solo & Group" : comp.participation_format}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+
+        {/* Submission Error Banner */}
         {submissionError && (
           <div className="p-4 rounded-xl bg-red-100 border-2 border-red-500 text-red-950 text-sm font-bold flex items-center gap-2.5 shadow-sm">
             <AlertTriangle className="h-5 w-5 text-red-700 shrink-0" />
@@ -762,88 +1036,145 @@ export default function SpotRegistrationDeskPage() {
           </div>
         )}
 
-        {/* Action Buttons */}
+        {/* Action Button: 1-Click Multi-Registration */}
         <div className="flex items-center justify-end gap-3 pt-2">
           <button
             type="submit"
-            disabled={isSubmitting || Boolean(eligibility && !eligibility.isEligible)}
+            disabled={isSubmitting || selectedCompetitionIds.length === 0}
             className="w-full sm:w-auto px-8 py-3.5 bg-orange-700 hover:bg-orange-800 text-white rounded-xl font-extrabold text-base shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
           >
             {isSubmitting ? (
               <>
                 <RefreshCw className="h-5 w-5 animate-spin" />
-                <span>Confirming Spot Registration...</span>
+                <span>Enrolling in {selectedCompetitionIds.length} Competition(s)...</span>
               </>
             ) : (
               <>
                 <Zap className="h-5 w-5 fill-current text-amber-300" />
-                <span>⚡ Confirm & Issue Spot Registration</span>
+                <span>
+                  Confirm & Issue Spot Registration
+                  {selectedCompetitionIds.length > 0 ? ` (${selectedCompetitionIds.length} Events)` : ""}
+                </span>
               </>
             )}
           </button>
         </div>
       </form>
 
-      {/* Clean Success Confirmation Pop-up Card */}
-      {successDetails && (
+      {/* Success Confirmation Modal (With Tokens and Separate Print Options) */}
+      {successSlips && successSlips.length > 0 && (
         <div className="fixed inset-0 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in">
-          <div className="bg-white rounded-2xl border-4 border-emerald-600 max-w-md w-full p-6 shadow-2xl text-center space-y-4">
-            <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto shadow-inner">
-              <CheckCircle2 className="h-8 w-8" />
-            </div>
-
-            <div>
+          <div className="bg-white rounded-2xl border-4 border-emerald-600 max-w-2xl w-full p-6 shadow-2xl space-y-5 max-h-[90vh] overflow-y-auto">
+            <div className="text-center space-y-1">
+              <div className="w-14 h-14 bg-emerald-100 text-emerald-700 rounded-full flex items-center justify-center mx-auto shadow-inner mb-2">
+                <CheckCircle2 className="h-8 w-8" />
+              </div>
               <span className="text-xs font-black uppercase tracking-widest text-emerald-700 block">
                 Registration Successful
               </span>
-              <h2 className="text-xl font-black text-slate-900 mt-1">
-                Participant Enrolled
+              <h2 className="text-xl font-black text-slate-900">
+                Enrolled in {successSlips.length} Competition(s)
               </h2>
+              <p className="text-xs text-slate-600">
+                Participant: <strong className="text-slate-900">{successSlips[0].studentName}</strong> &bull;{" "}
+                {successSlips[0].className} &bull; {successSlips[0].schoolName}
+              </p>
             </div>
 
-            {/* Prominent Token Number Badge */}
-            <div className="bg-gradient-to-br from-orange-50 to-amber-100 border-2 border-orange-500 rounded-2xl p-4 shadow-sm">
-              <span className="text-xs font-extrabold text-orange-800 block uppercase tracking-wider">
-                Assigned Token Number
+            {/* Issued Tokens Grid */}
+            <div className="space-y-2">
+              <span className="text-xs font-black uppercase tracking-wider text-slate-700 block">
+                Assigned Tokens & Venue Schedules:
               </span>
-              <div className="text-4xl font-black text-orange-900 tracking-tight my-1">
-                {successDetails.tokenNumber}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                {successSlips.map((slip) => (
+                  <div
+                    key={slip.registrationCode}
+                    className="p-3.5 rounded-xl border-2 border-orange-300 bg-gradient-to-br from-orange-50/70 to-amber-50/90 flex flex-col justify-between gap-3 shadow-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[10px] uppercase font-bold text-orange-800 bg-orange-100/80 px-2 py-0.5 rounded">
+                          Day {slip.eventDay}
+                        </span>
+                        <span className="text-[10px] font-mono font-semibold text-slate-500">
+                          {slip.registrationCode}
+                        </span>
+                      </div>
+
+                      <div className="font-black text-sm text-slate-900">
+                        {slip.competitionNameTelugu}
+                      </div>
+                      <div className="text-xs font-bold text-slate-700">
+                        {slip.competitionNameEnglish}
+                      </div>
+
+                      <div className="text-[11px] font-semibold text-slate-600 pt-1 flex items-center gap-1.5">
+                        <MapPin className="h-3 w-3 text-orange-600" />
+                        <span>{slip.venueName} &bull; {slip.scheduledTime}</span>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-orange-200/80 flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold text-orange-800 block">TOKEN NUMBER</span>
+                        <span className="text-2xl font-black font-mono text-orange-950">
+                          {slip.tokenNumber}
+                        </span>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => handlePrintSingle(slip.competitionCode)}
+                        className="px-3 py-1.5 bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 rounded-lg text-xs font-bold shadow-2xs flex items-center gap-1.5 transition-colors cursor-pointer"
+                        title="Print this competition slip separately"
+                      >
+                        <Printer className="h-3.5 w-3.5 text-slate-600" />
+                        <span>Print Receipt</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <span className="text-[11px] font-semibold text-slate-600 block">
-                Hand over physical pre-printed token card <strong>{successDetails.tokenNumber}</strong>
+            </div>
+
+            {/* Thermal Receipt Printer Info Banner */}
+            <div className="bg-slate-50 border border-slate-300 rounded-xl p-3 flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-lg bg-orange-100 text-orange-800 flex items-center justify-center shrink-0">
+                  <Printer className="h-4 w-4" />
+                </div>
+                <div>
+                  <span className="text-xs font-black text-slate-900 block">
+                    Thermal Bill Receipt Printer Mode
+                  </span>
+                  <span className="text-[11px] text-slate-600 block">
+                    Pre-formatted for POS thermal roll bill paper (80mm / 58mm machine)
+                  </span>
+                </div>
+              </div>
+              <span className="text-[10px] font-extrabold uppercase px-2.5 py-1 bg-emerald-100 text-emerald-800 rounded-md border border-emerald-300">
+                Receipt Roll Ready
               </span>
             </div>
 
-            {/* Clean Participant Details */}
-            <div className="text-left bg-slate-50 border border-slate-200 rounded-xl p-3.5 space-y-2 text-xs">
-              <div className="flex justify-between">
-                <span className="text-slate-500 font-semibold">Participant:</span>
-                <strong className="text-slate-900 font-bold">{successDetails.studentName}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500 font-semibold">Class:</span>
-                <strong className="text-slate-900 font-bold">{successDetails.className}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500 font-semibold">Competition:</span>
-                <strong className="text-slate-900 font-bold">{successDetails.competitionName}</strong>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-500 font-semibold">School:</span>
-                <strong className="text-slate-900 font-bold">{successDetails.schoolName}</strong>
-              </div>
-              <div className="flex justify-between pt-1 border-t border-slate-200 text-orange-800">
-                <span className="font-semibold">Venue & Time:</span>
-                <strong className="font-extrabold">{successDetails.venue} • {successDetails.time}</strong>
-              </div>
-            </div>
+            {/* Action Buttons: Print All & Enroll Next */}
+            <div className="pt-3 border-t border-slate-200 flex flex-col sm:flex-row items-center gap-2">
+              <button
+                type="button"
+                onClick={handlePrintAll}
+                className="w-full sm:flex-1 py-3 bg-[#426C5B] hover:bg-[#325245] text-white rounded-xl font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <Printer className="h-4 w-4" />
+                <span>
+                  Print All Thermal Slips ({successSlips.length} Separate Receipts)
+                </span>
+              </button>
 
-            {/* Single Action: Register Next Student */}
-            <div className="pt-2">
               <button
                 type="button"
                 onClick={handleEnrollNext}
-                className="w-full py-3 bg-orange-700 hover:bg-orange-800 text-white rounded-xl font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full sm:flex-1 py-3 bg-orange-700 hover:bg-orange-800 text-white rounded-xl font-extrabold text-sm shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>+ Enroll Next Participant (Same School)</span>
@@ -852,6 +1183,106 @@ export default function SpotRegistrationDeskPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+
+      {/* Printable Thermal Receipt Slips (Rendered ONLY during print - Exactly N slips for N competitions, 0 extra pages) */}
+      <div id="printable-token-slips" className="hidden print:block">
+        {slipsToPrint.map((item, idx) => (
+          <div key={item.registrationCode || idx} className="token-slip-page">
+            <div className="border-2 border-black p-2 bg-white space-y-1.5 text-black">
+              {/* Thermal Header */}
+              <div className="text-center pb-1 border-b border-black leading-tight">
+                <div className="text-[8px] font-black uppercase tracking-wider text-black">
+                  AKONDI SIMHACHALAM SERVICES TRUST
+                </div>
+                <div className="text-sm font-black uppercase tracking-tight my-0.5 text-black">
+                  భారతీయ సంస్కృతి ఉత్సవ్ - 2026
+                </div>
+                <div className="text-[8px] font-bold uppercase tracking-wider text-black">
+                  BHARATIYA SAMSKRUTI UTSAV &bull; SPOT ENTRY PASS
+                </div>
+              </div>
+
+              {/* Big High-Contrast Chest Token Box */}
+              <div className="border-2 border-dashed border-black py-1 px-1.5 text-center bg-white">
+                <div className="text-[8px] font-black uppercase tracking-widest text-black">
+                  CHEST TOKEN NUMBER
+                </div>
+                <div className="text-3xl font-black tracking-widest my-0.5 font-mono text-black leading-none">
+                  {item.tokenNumber}
+                </div>
+                <div className="text-[8px] font-bold text-black mt-0.5">
+                  STAGE CALL PASS &bull; DAY {item.eventDay}
+                </div>
+              </div>
+
+              {/* Competition Details */}
+              <div className="border border-black p-1.5 space-y-0.5 text-[10px] leading-tight bg-white">
+                <div>
+                  <span className="text-[8px] font-bold uppercase block text-black">COMPETITION:</span>
+                  <strong className="text-xs font-black block text-black">
+                    {item.competitionNameTelugu}
+                  </strong>
+                  <span className="font-bold text-[10px] block text-black">
+                    {item.competitionNameEnglish} ({item.competitionCode})
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-1 pt-0.5 border-t border-black text-[9px]">
+                  <div>
+                    <span className="font-bold block text-black">VENUE:</span>
+                    <strong className="font-black text-black">{item.venueName}</strong>
+                  </div>
+                  <div>
+                    <span className="font-bold block text-black">SCHEDULE:</span>
+                    <strong className="font-black text-black">Day {item.eventDay} &bull; {item.scheduledTime}</strong>
+                  </div>
+                </div>
+              </div>
+
+              {/* Participant Details */}
+              <div className="border border-black p-1.5 space-y-0.5 text-[9px] leading-tight bg-white">
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-black">Participant:</span>
+                  <strong className="font-black text-[11px] text-right text-black">{item.studentName}</strong>
+                </div>
+                {item.teamMembers && item.teamMembers.length > 0 && (
+                  <div className="pt-0.5 border-t border-dashed border-black text-[8px]">
+                    <span className="font-bold block text-black">Team:</span>
+                    <span className="font-bold text-black">{item.teamMembers.join(", ")}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-black">Class & Category:</span>
+                  <strong className="font-bold text-black">{item.className} ({item.categoryName})</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-black">School / College:</span>
+                  <strong className="font-bold text-right text-black max-w-[170px] truncate">{item.schoolName}</strong>
+                </div>
+                <div className="flex justify-between items-center">
+                  <span className="font-bold text-black">Contact Mobile:</span>
+                  <strong className="font-mono font-bold text-black">{item.parentPhone}</strong>
+                </div>
+                <div className="flex justify-between pt-0.5 border-t border-black text-[8px]">
+                  <span>Reg ID: <strong className="font-mono text-black">{item.registrationCode}</strong></span>
+                  <span>Format: <strong className="text-black">{item.isGroup ? "Group Performance" : "Solo Contestant"}</strong></span>
+                </div>
+              </div>
+
+              {/* Verification & Tear Footer */}
+              <div className="pt-1 text-center text-[8px] space-y-0.5 leading-tight">
+                <div className="border-t border-black pt-0.5 flex justify-between items-center text-[8px] text-black">
+                  <span>Spot Desk Verified</span>
+                  <span>Sign: _________________</span>
+                </div>
+                <div className="text-[7.5px] text-black font-mono tracking-widest pt-0.5">
+                  - - - - - - [ TEAR / CUT RECEIPT ] - - - - - -
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+    </>
   );
 }

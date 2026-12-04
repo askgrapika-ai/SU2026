@@ -15,9 +15,7 @@ export async function getCurrentUser(): Promise<UserProfile | null> {
   const sessionCookie = cookieStore.get(SESSION_COOKIE_NAME)?.value;
 
   if (!sessionCookie) {
-    // Default to Super Admin in local development preview if no cookie set
-    const defaultUser = INITIAL_MEMBERS[0];
-    return defaultUser;
+    return null;
   }
 
   try {

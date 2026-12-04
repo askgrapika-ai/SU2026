@@ -11,6 +11,7 @@ import {
   BarChart3,
   ShieldCheck,
   Settings,
+  Award,
 } from "lucide-react";
 import { NavItem } from "@/types/common";
 
@@ -60,6 +61,11 @@ export const NAVIGATION_ITEMS: NavItem[] = [
       { title: "Cutoff Automation", href: "/registrations/control" },
       { title: "Registration Reports", href: "/registrations/reports" },
     ],
+  },
+  {
+    title: "🏆 Winners & Awards",
+    href: "/winners",
+    icon: Award,
   },
   {
     title: "Teacher Management",

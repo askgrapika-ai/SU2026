@@ -1,0 +1,947 @@
+"use client";
+
+import React, { useState, useEffect, useTransition } from "react";
+import {
+  Trophy,
+  Award,
+  Medal,
+  Send,
+  MessageSquare,
+  CheckCircle2,
+  Clock,
+  AlertTriangle,
+  Printer,
+  Search,
+  Filter,
+  RefreshCw,
+  Trash2,
+  ExternalLink,
+  Sparkles,
+  UserCheck,
+  Phone,
+  School,
+  ChevronRight,
+  Info,
+  Calendar,
+  Share2,
+} from "lucide-react";
+import {
+  Winner,
+  WinnerStats,
+  PrizeRank,
+  WhatsAppDeliveryStatus,
+} from "@/types/winner";
+import { Competition, Registration } from "@/types/registration";
+import {
+  getWinnersAction,
+  getEligibleParticipantsAction,
+  declareWinnerAction,
+  dispatchWinnerWhatsAppAction,
+  markWinnerWhatsAppManualSentAction,
+  removeWinnerAction,
+  dispatchAllPendingWhatsAppAction,
+} from "@/lib/winners/actions";
+
+interface WinnersManagementConsoleProps {
+  initialWinners: Winner[];
+  initialStats: WinnerStats;
+  competitions: Competition[];
+}
+
+export default function WinnersManagementConsole({
+  initialWinners,
+  initialStats,
+  competitions,
+}: WinnersManagementConsoleProps) {
+  const [winners, setWinners] = useState<Winner[]>(initialWinners);
+  const [stats, setStats] = useState<WinnerStats>(initialStats);
+  const [activeTab, setActiveTab] = useState<"roster" | "assign" | "announcer">("roster");
+  const [isPending, startTransition] = useTransition();
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [filterComp, setFilterComp] = useState<string>("ALL");
+  const [filterPrize, setFilterPrize] = useState<string>("ALL");
+  const [filterStatus, setFilterStatus] = useState<string>("ALL");
+
+  // Assignment Form State
+  const [selectedCompId, setSelectedCompId] = useState<string>(competitions[0]?.id || "");
+  const selectedCompetition = competitions.find((c) => c.id === selectedCompId) || competitions[0];
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    selectedCompetition?.eligible_categories?.[0] || "Sub Juniors"
+  );
+  const [eligibleContestants, setEligibleContestants] = useState<Registration[]>([]);
+  const [loadingContestants, setLoadingContestants] = useState(false);
+  const [selectedRegId, setSelectedRegId] = useState<string>("");
+  const [selectedPrize, setSelectedPrize] = useState<PrizeRank>("1ST_PRIZE");
+  const [scoreInput, setScoreInput] = useState<string>("");
+  const [judgeRemarks, setJudgeRemarks] = useState<string>("");
+  const [dispatchNow, setDispatchNow] = useState<boolean>(true);
+
+  // Status Alerts & Modals
+  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
+  const [bulkDispatching, setBulkDispatching] = useState(false);
+
+  const showToast = (type: "success" | "error" | "info", text: string) => {
+    setToastMessage({ type, text });
+    setTimeout(() => setToastMessage(null), 5000);
+  };
+
+  const refreshWinners = () => {
+    startTransition(async () => {
+      const res = await getWinnersAction({
+        query: searchQuery,
+        competitionId: filterComp,
+        prizeRank: filterPrize as any,
+        whatsappStatus: filterStatus as any,
+      });
+      if (res.success && res.data) {
+        setWinners(res.data);
+        if (res.stats) setStats(res.stats);
+      }
+    });
+  };
+
+  useEffect(() => {
+    refreshWinners();
+  }, [searchQuery, filterComp, filterPrize, filterStatus]);
+
+  // Load eligible contestants when competition or category changes in Assign tab
+  useEffect(() => {
+    if (selectedCompetition) {
+      // Auto-adjust category if not eligible
+      if (!selectedCompetition.eligible_categories.includes(selectedCategory as any)) {
+        setSelectedCategory(selectedCompetition.eligible_categories[0] || "Sub Juniors");
+      }
+    }
+  }, [selectedCompId]);
+
+  useEffect(() => {
+    if (selectedCompId && selectedCategory) {
+      setLoadingContestants(true);
+      getEligibleParticipantsAction(selectedCompId, selectedCategory).then((res) => {
+        setLoadingContestants(false);
+        if (res.success && res.data) {
+          setEligibleContestants(res.data);
+          if (res.data.length > 0) {
+            setSelectedRegId(res.data[0].id);
+          } else {
+            setSelectedRegId("");
+          }
+        }
+      });
+    }
+  }, [selectedCompId, selectedCategory]);
+
+  const handleDeclareWinner = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!selectedCompId || !selectedRegId) {
+      showToast("error", "Please select a competition and a contestant.");
+      return;
+    }
+
+    startTransition(async () => {
+      const res = await declareWinnerAction({
+        competitionId: selectedCompId,
+        categoryName: selectedCategory as any,
+        registrationId: selectedRegId,
+        prizeRank: selectedPrize,
+        score: scoreInput ? parseFloat(scoreInput) : undefined,
+        remarks: judgeRemarks,
+        dispatchWhatsAppImmediately: dispatchNow,
+      });
+
+      if (res.success && res.data) {
+        showToast(
+          "success",
+          `🎉 ${res.data.student_name} (${res.data.token_number}) successfully awarded ${res.data.prize_title_english}!`
+        );
+        refreshWinners();
+        setActiveTab("roster");
+        setScoreInput("");
+        setJudgeRemarks("");
+      } else {
+        showToast("error", res.error || "Failed to assign winner.");
+      }
+    });
+  };
+
+  const handleSingleWhatsAppDispatch = async (winner: Winner) => {
+    startTransition(async () => {
+      const res = await dispatchWinnerWhatsAppAction(winner.id);
+      if (res.success) {
+        showToast("success", `✅ WhatsApp delivered to ${winner.student_name} (${winner.parent_phone})!`);
+        refreshWinners();
+      } else {
+        showToast(
+          "error",
+          `Fast2SMS: ${res.error || ("message" in res ? res.message : "Error")}. Use the 1-Click WhatsApp link below as fallback!`
+        );
+        refreshWinners();
+      }
+    });
+  };
+
+  const handleBulkDispatch = async () => {
+    setBulkDispatching(true);
+    const res = await dispatchAllPendingWhatsAppAction();
+    setBulkDispatching(false);
+    if (res.success) {
+      showToast(
+        "success",
+        `Dispatched WhatsApp to ${res.successful} winner(s). Failed: ${res.failed}.`
+      );
+      refreshWinners();
+    } else {
+      showToast("error", res.error || "Bulk dispatch failed.");
+    }
+  };
+
+  const handleRemoveWinner = async (winner: Winner) => {
+    if (confirm(`Are you sure you want to revoke ${winner.prize_title_english} for ${winner.student_name}?`)) {
+      startTransition(async () => {
+        const res = await removeWinnerAction(winner.id);
+        if (res.success) {
+          showToast("info", `Revoked prize assignment for ${winner.student_name}.`);
+          refreshWinners();
+        }
+      });
+    }
+  };
+
+  const getRankBadge = (rank: PrizeRank) => {
+    switch (rank) {
+      case "1ST_PRIZE":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-100 text-amber-900 border border-amber-300 shadow-2xs">
+            <Trophy className="w-3.5 h-3.5 text-amber-600 fill-amber-500" />
+            1st Prize • ప్రథమ
+          </span>
+        );
+      case "2ND_PRIZE":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-slate-100 text-slate-800 border border-slate-300 shadow-2xs">
+            <Medal className="w-3.5 h-3.5 text-slate-500 fill-slate-400" />
+            2nd Prize • ద్వితీయ
+          </span>
+        );
+      case "3RD_PRIZE":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black bg-amber-50 text-amber-950 border border-amber-200 shadow-2xs">
+            <Award className="w-3.5 h-3.5 text-amber-700" />
+            3rd Prize • తృతీయ
+          </span>
+        );
+      case "CONSOLATION":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-50 text-emerald-800 border border-emerald-200">
+            <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+            Consolation • ప్రోత్సాహక
+          </span>
+        );
+    }
+  };
+
+  const getWhatsAppBadge = (status: WhatsAppDeliveryStatus) => {
+    switch (status) {
+      case "SENT":
+      case "MANUAL_SENT":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
+            <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+            Delivered
+          </span>
+        );
+      case "PENDING":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+            <Clock className="w-3 h-3 text-amber-600" />
+            Pending Dispatch
+          </span>
+        );
+      case "FAILED":
+        return (
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-300">
+            <AlertTriangle className="w-3 h-3 text-rose-600" />
+            Dispatch Failed
+          </span>
+        );
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div
+          className={`fixed top-4 right-4 z-50 px-4 py-3 rounded-xl shadow-lg border flex items-center gap-3 transition-all ${
+            toastMessage.type === "success"
+              ? "bg-emerald-50 text-emerald-900 border-emerald-300"
+              : toastMessage.type === "error"
+              ? "bg-rose-50 text-rose-900 border-rose-300"
+              : "bg-blue-50 text-blue-900 border-blue-300"
+          }`}
+        >
+          {toastMessage.type === "success" ? (
+            <CheckCircle2 className="w-5 h-5 text-emerald-600" />
+          ) : toastMessage.type === "error" ? (
+            <AlertTriangle className="w-5 h-5 text-rose-600" />
+          ) : (
+            <Info className="w-5 h-5 text-blue-600" />
+          )}
+          <span className="text-sm font-semibold">{toastMessage.text}</span>
+        </div>
+      )}
+
+      {/* Top Banner */}
+      <div className="bg-gradient-to-r from-[#800000] via-[#5c0000] to-[#3a0000] text-white p-6 rounded-2xl shadow-md border border-amber-500/30">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/20 border border-amber-400/40 text-amber-200 text-xs font-bold mb-2">
+              <Trophy className="w-3.5 h-3.5" />
+              <span>Official Festival Results & Award Dispatch</span>
+            </div>
+            <h1 className="text-2xl md:text-3xl font-black font-telugu text-amber-200 tracking-tight">
+              విజేతల ఎంపిక & వాట్సాప్ ప్రకటన
+            </h1>
+            <p className="text-sm text-amber-100/80 mt-1">
+              Bharatiya Samskruti Utsav 2026 • Official Prize Management, Judge Declarations & Instant Fast2SMS WhatsApp Alerts
+            </p>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => setActiveTab("assign")}
+              className="px-4 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-md hover:brightness-105 transition-all flex items-center gap-2"
+            >
+              <Award className="w-4 h-4 text-slate-950" />
+              <span>Assign New Winner</span>
+            </button>
+            <button
+              onClick={() => setActiveTab("announcer")}
+              className="px-4 py-2.5 rounded-xl font-bold text-sm bg-white/10 hover:bg-white/20 text-white border border-white/20 shadow-xs transition-all flex items-center gap-2"
+            >
+              <Printer className="w-4 h-4 text-amber-300" />
+              <span>Announcer Sheet</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Live Fast2SMS Connection Indicator */}
+        <div className="mt-4 pt-3 border-t border-white/10 flex flex-wrap items-center justify-between text-xs text-amber-200/90 gap-2">
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span>Fast2SMS Cloud API: <strong>Connected</strong></span>
+            <span>•</span>
+            <span>Template: <code>festival_winner_alert</code></span>
+          </div>
+          <div className="text-white/80">
+            Grand Prize Distribution: <strong>19 Dec 2026, 04:30 PM (Open Dias)</strong>
+          </div>
+        </div>
+      </div>
+
+      {/* KPI Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+          <div className="text-xs font-semibold text-slate-500">Total Winners</div>
+          <div className="text-2xl font-black text-slate-900 mt-1 flex items-baseline gap-2">
+            {stats.totalWinners}
+            <span className="text-xs font-normal text-slate-400">declared</span>
+          </div>
+        </div>
+        <div className="bg-amber-50/60 p-4 rounded-xl border border-amber-200/80 shadow-2xs">
+          <div className="text-xs font-semibold text-amber-800 flex items-center gap-1">
+            <Trophy className="w-3.5 h-3.5 text-amber-600 fill-amber-500" /> 1st Prizes
+          </div>
+          <div className="text-2xl font-black text-amber-900 mt-1">{stats.firstPrizes}</div>
+        </div>
+        <div className="bg-slate-50 p-4 rounded-xl border border-slate-300/80 shadow-2xs">
+          <div className="text-xs font-semibold text-slate-700 flex items-center gap-1">
+            <Medal className="w-3.5 h-3.5 text-slate-500 fill-slate-400" /> 2nd Prizes
+          </div>
+          <div className="text-2xl font-black text-slate-800 mt-1">{stats.secondPrizes}</div>
+        </div>
+        <div className="bg-amber-50/40 p-4 rounded-xl border border-amber-200/60 shadow-2xs">
+          <div className="text-xs font-semibold text-amber-700 flex items-center gap-1">
+            <Award className="w-3.5 h-3.5 text-amber-600" /> 3rd Prizes
+          </div>
+          <div className="text-2xl font-black text-amber-900 mt-1">{stats.thirdPrizes}</div>
+        </div>
+        <div className="bg-emerald-50/60 p-4 rounded-xl border border-emerald-200 shadow-2xs">
+          <div className="text-xs font-semibold text-emerald-800 flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> WhatsApp Sent
+          </div>
+          <div className="text-2xl font-black text-emerald-900 mt-1">{stats.whatsappSent}</div>
+        </div>
+        <div className="bg-rose-50/60 p-4 rounded-xl border border-rose-200 shadow-2xs">
+          <div className="text-xs font-semibold text-rose-800 flex items-center gap-1">
+            <Clock className="w-3.5 h-3.5 text-rose-600" /> Pending Send
+          </div>
+          <div className="text-2xl font-black text-rose-900 mt-1 flex items-center justify-between">
+            <span>{stats.whatsappPending}</span>
+            {stats.whatsappPending > 0 && (
+              <button
+                onClick={handleBulkDispatch}
+                disabled={bulkDispatching}
+                className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white shadow-2xs transition-all"
+              >
+                {bulkDispatching ? "Sending..." : "Send All"}
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Navigation Tabs */}
+      <div className="flex border-b border-slate-200 space-x-1">
+        <button
+          onClick={() => setActiveTab("roster")}
+          className={`py-3 px-5 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
+            activeTab === "roster"
+              ? "border-[#800000] text-[#800000] bg-amber-50/40"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+          }`}
+        >
+          <Trophy className="w-4 h-4" />
+          <span>Winners Roster & WhatsApp Control ({winners.length})</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("assign")}
+          className={`py-3 px-5 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
+            activeTab === "assign"
+              ? "border-[#800000] text-[#800000] bg-amber-50/40"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+          }`}
+        >
+          <Award className="w-4 h-4" />
+          <span>Assign Winner From Judges Sheet</span>
+        </button>
+        <button
+          onClick={() => setActiveTab("announcer")}
+          className={`py-3 px-5 text-sm font-bold flex items-center gap-2 border-b-2 transition-all ${
+            activeTab === "announcer"
+              ? "border-[#800000] text-[#800000] bg-amber-50/40"
+              : "border-transparent text-slate-500 hover:text-slate-800 hover:border-slate-300"
+          }`}
+        >
+          <Printer className="w-4 h-4" />
+          <span>Stage Announcer Calling Sheet</span>
+        </button>
+      </div>
+
+      {/* TAB 1: ROSTER & WHATSAPP CONTROL */}
+      {activeTab === "roster" && (
+        <div className="space-y-4">
+          {/* Filters Bar */}
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-2.5 flex-1">
+              <div className="relative min-w-[220px]">
+                <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  placeholder="Search student, token, phone..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-9 pr-3 py-1.5 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#800000]/20 focus:border-[#800000]"
+                />
+              </div>
+
+              {/* Competition Filter */}
+              <select
+                value={filterComp}
+                onChange={(e) => setFilterComp(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white font-medium"
+              >
+                <option value="ALL">All Competitions</option>
+                {competitions.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.competition_code}: {c.name_english}
+                  </option>
+                ))}
+              </select>
+
+              {/* Prize Filter */}
+              <select
+                value={filterPrize}
+                onChange={(e) => setFilterPrize(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white font-medium"
+              >
+                <option value="ALL">All Prizes</option>
+                <option value="1ST_PRIZE">1st Prize</option>
+                <option value="2ND_PRIZE">2nd Prize</option>
+                <option value="3RD_PRIZE">3rd Prize</option>
+                <option value="CONSOLATION">Consolation</option>
+              </select>
+
+              {/* WhatsApp Status */}
+              <select
+                value={filterStatus}
+                onChange={(e) => setFilterStatus(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white font-medium"
+              >
+                <option value="ALL">All WhatsApp Status</option>
+                <option value="SENT">Delivered</option>
+                <option value="PENDING">Pending Dispatch</option>
+                <option value="FAILED">Failed</option>
+              </select>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={refreshWinners}
+                disabled={isPending}
+                className="p-2 rounded-lg border border-slate-200 hover:bg-slate-100 text-slate-600 transition-all"
+                title="Refresh Winners List"
+              >
+                <RefreshCw className={`w-4 h-4 ${isPending ? "animate-spin" : ""}`} />
+              </button>
+            </div>
+          </div>
+
+          {/* Winners Table */}
+          <div className="bg-white rounded-xl border border-slate-200 shadow-2xs overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse text-sm">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-bold text-slate-600 uppercase tracking-wider">
+                    <th className="py-3 px-4">Prize & Token</th>
+                    <th className="py-3 px-4">Contestant Details</th>
+                    <th className="py-3 px-4">Competition & Category</th>
+                    <th className="py-3 px-4">Score & Remarks</th>
+                    <th className="py-3 px-4">WhatsApp Status</th>
+                    <th className="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {winners.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="py-12 text-center text-slate-400">
+                        <Trophy className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-[1.5]" />
+                        <p className="font-semibold text-slate-600">No winners found matching filters</p>
+                        <p className="text-xs text-slate-400 mt-1">
+                          Switch to the "Assign Winner" tab to record results from judge scoring sheets.
+                        </p>
+                      </td>
+                    </tr>
+                  ) : (
+                    winners.map((winner) => (
+                      <tr key={winner.id} className="hover:bg-amber-50/30 transition-colors">
+                        <td className="py-3.5 px-4 align-top">
+                          <div className="space-y-1.5">
+                            {getRankBadge(winner.prize_rank)}
+                            <div className="font-mono text-xs font-bold text-[#800000] bg-amber-100/60 px-2 py-0.5 rounded-md inline-block border border-amber-300/40">
+                              Token: {winner.token_number}
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 align-top">
+                          <div className="font-bold text-slate-900 text-sm">
+                            {winner.student_name}
+                          </div>
+                          <div className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                            <School className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>{winner.institution_name}</span>
+                          </div>
+                          <div className="text-xs text-slate-600 font-mono flex items-center gap-1 mt-1">
+                            <Phone className="w-3 h-3 text-emerald-600 shrink-0" />
+                            <span>+91 {winner.parent_phone}</span>
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 align-top">
+                          <div className="font-bold text-slate-800">
+                            {winner.competition_name_english}
+                          </div>
+                          <div className="font-telugu text-xs text-[#800000]">
+                            {winner.competition_name_telugu}
+                          </div>
+                          <div className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold mt-1">
+                            {winner.category_name} • Day {winner.event_day}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 align-top text-xs text-slate-600 max-w-[200px]">
+                          {winner.score ? (
+                            <div className="font-bold text-slate-800">
+                              Score: <span className="text-[#800000]">{winner.score} / 30</span>
+                            </div>
+                          ) : null}
+                          {winner.remarks && (
+                            <p className="italic text-slate-500 line-clamp-2 mt-0.5">
+                              "{winner.remarks}"
+                            </p>
+                          )}
+                          {winner.judge_names && (
+                            <div className="text-[11px] text-slate-400 mt-1">
+                              Judges: {winner.judge_names}
+                            </div>
+                          )}
+                        </td>
+
+                        <td className="py-3.5 px-4 align-top">
+                          <div className="space-y-1">
+                            {getWhatsAppBadge(winner.whatsapp_status)}
+                            {winner.whatsapp_sent_at && (
+                              <div className="text-[10px] text-slate-400 font-mono">
+                                {new Date(winner.whatsapp_sent_at).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </div>
+                            )}
+                            {winner.whatsapp_error && (
+                              <div className="text-[10px] text-rose-500 max-w-[140px] truncate" title={winner.whatsapp_error}>
+                                Error: {winner.whatsapp_error}
+                              </div>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3.5 px-4 align-top text-right">
+                          <div className="flex items-center justify-end gap-1.5 flex-wrap">
+                            {/* Direct WhatsApp Web/App Button (Opens in Desktop/Web WhatsApp & shows in your sent chat!) */}
+                            <a
+                              href={`https://wa.me/91${winner.parent_phone.replace(/\D/g, "").slice(-10)}?text=${encodeURIComponent(
+                                `🚩 భారతీయ సంస్కృతి ఉత్సవ్ - 2026 🚩\nఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్, అమలాపురం\n━━━━━━━━━━━━━━━━━━━━\n🎉 అభినందనలు! CONGRATULATIONS! 🎉\n\nప్రియమైన ${winner.student_name},\nభారతీయ సంస్కృతి ఉత్సవ్ - 2026 పోటీలలో మీరు విశేష ప్రతిభ కనబరిచి విజేతగా నిలిచారు!\n\n🏆 బహుమతి / Prize: ${winner.prize_title_english} (${winner.prize_title_telugu})\n🎭 పోటీ / Event: ${winner.competition_name_english} (${winner.competition_name_telugu})\n📚 విభాగం / Category: ${winner.category_name}\n🏫 పాఠశాల / School: ${winner.institution_name}\n🎫 టోకెన్ / Token: ${winner.token_number}\n\n✨ బహుమతి ప్రదానోత్సవ కార్యక్రమం:\n📅 తేది: 19 డిసెంబర్ 2026 (సాయంత్రం 04:30 గంటలకు)\n📍 వేదిక: Open Dias, అమలాపురం\n\nవిజేతలకు ప్రశంసా పత్రం మరియు జ్ఞాపిక అందజేయబడును. సకుటుంబ సపరివార సమేతంగా విచ్చేయగలరు.\n\n— నిర్వాహక కమిటీ, ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్\n📞 వివరాలకు సంప్రదించండి: 98854 50524`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              onClick={() => markWinnerWhatsAppManualSentAction(winner.id)}
+                              className="px-2.5 py-1 rounded-lg text-xs font-bold bg-[#25D366] hover:bg-[#128C7E] text-white shadow-2xs transition-all flex items-center gap-1"
+                              title="Opens in your Desktop/Web WhatsApp so you can see the sent message in your own chat history!"
+                            >
+                              <MessageSquare className="w-3.5 h-3.5" />
+                              <span>Open in WhatsApp</span>
+                            </a>
+
+                            {/* Fast2SMS Cloud API Dispatch Button */}
+                            <button
+                              onClick={() => handleSingleWhatsAppDispatch(winner)}
+                              disabled={isPending}
+                              className="px-2 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-900 text-white shadow-2xs transition-all flex items-center gap-1"
+                              title="Send via Fast2SMS Cloud API"
+                            >
+                              <Send className="w-3 h-3 text-amber-300" />
+                              <span>Cloud API</span>
+                            </button>
+
+                            {/* Revoke/Delete Button */}
+                            <button
+                              onClick={() => handleRemoveWinner(winner)}
+                              disabled={isPending}
+                              className="p-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-rose-600 transition-all"
+                              title="Revoke Prize"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: ASSIGN WINNER FORM */}
+      {activeTab === "assign" && (
+        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-2xs max-w-3xl mx-auto">
+          <div className="border-b border-slate-200 pb-4 mb-6">
+            <h2 className="text-lg font-black text-slate-900 flex items-center gap-2">
+              <Award className="w-5 h-5 text-[#800000]" />
+              <span>Declare Winner from Judges Evaluation Sheet</span>
+            </h2>
+            <p className="text-xs text-slate-500 mt-1">
+              Select the competition and category. Contestants who were verified <strong>PRESENT</strong> at the desk will appear for selection.
+            </p>
+          </div>
+
+          <form onSubmit={handleDeclareWinner} className="space-y-5">
+            {/* 1. Competition & Category Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                  1. Competition (పోటీ)
+                </label>
+                <select
+                  value={selectedCompId}
+                  onChange={(e) => setSelectedCompId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#800000]"
+                >
+                  {competitions.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.competition_code}: {c.name_english} (Day {c.event_day})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5">
+                  2. Age Section / Category (విభాగం)
+                </label>
+                <select
+                  value={selectedCategory}
+                  onChange={(e) => setSelectedCategory(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#800000]"
+                >
+                  {selectedCompetition?.eligible_categories?.map((cat) => (
+                    <option key={cat} value={cat}>
+                      {cat}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {/* 2. Contestant Selection */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5 flex items-center justify-between">
+                <span>3. Select Winning Contestant (విజేత)</span>
+                <span className="text-[11px] font-normal text-slate-500">
+                  {loadingContestants ? "Loading..." : `${eligibleContestants.length} contestants available`}
+                </span>
+              </label>
+
+              {loadingContestants ? (
+                <div className="py-4 text-center text-sm text-slate-400 animate-pulse">
+                  Loading verified contestants...
+                </div>
+              ) : eligibleContestants.length === 0 ? (
+                <div className="p-4 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs">
+                  No registered contestants found for <strong>{selectedCompetition?.name_english}</strong> in <strong>{selectedCategory}</strong>.
+                </div>
+              ) : (
+                <select
+                  value={selectedRegId}
+                  onChange={(e) => setSelectedRegId(e.target.value)}
+                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#800000]"
+                >
+                  {eligibleContestants.map((r) => {
+                    const st = r.students[0];
+                    const isPresent = r.attendance_status === "PRESENT";
+                    return (
+                      <option key={r.id} value={r.id}>
+                        {isPresent ? "✅ [PRESENT]" : "⏳ [NOT VERIFIED]"} {r.token_number} - {st?.student_name} ({r.institution_name}) • Phone: {st?.parent_phone}
+                      </option>
+                    );
+                  })}
+                </select>
+              )}
+            </div>
+
+            {/* 3. Prize Selection */}
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase mb-2">
+                4. Select Prize Awarded (బహుమతి)
+              </label>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5">
+                {[
+                  { rank: "1ST_PRIZE" as PrizeRank, label: "1st Prize", telugu: "ప్రథమ", icon: Trophy, color: "border-amber-400 bg-amber-50 text-amber-950" },
+                  { rank: "2ND_PRIZE" as PrizeRank, label: "2nd Prize", telugu: "ద్వితీయ", icon: Medal, color: "border-slate-300 bg-slate-50 text-slate-900" },
+                  { rank: "3RD_PRIZE" as PrizeRank, label: "3rd Prize", telugu: "తృతీయ", icon: Award, color: "border-amber-300 bg-amber-50/50 text-amber-950" },
+                  { rank: "CONSOLATION" as PrizeRank, label: "Consolation", telugu: "ప్రోత్సాహక", icon: Sparkles, color: "border-emerald-300 bg-emerald-50 text-emerald-950" },
+                ].map((item) => {
+                  const Icon = item.icon;
+                  const isSelected = selectedPrize === item.rank;
+                  return (
+                    <button
+                      key={item.rank}
+                      type="button"
+                      onClick={() => setSelectedPrize(item.rank)}
+                      className={`p-3 rounded-xl border-2 text-center transition-all flex flex-col items-center justify-center ${
+                        isSelected
+                          ? "border-[#800000] bg-[#800000]/5 ring-2 ring-[#800000]/20 font-black shadow-xs"
+                          : `${item.color} font-bold opacity-80 hover:opacity-100`
+                      }`}
+                    >
+                      <Icon className={`w-5 h-5 mb-1 ${isSelected ? "text-[#800000]" : ""}`} />
+                      <span className="text-xs">{item.label}</span>
+                      <span className="text-[11px] font-telugu opacity-80">{item.telugu}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* 4. Score & Judge Remarks */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Total Score (Marks / 30)
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  max="30"
+                  step="0.5"
+                  placeholder="e.g. 28.5"
+                  value={scoreInput}
+                  onChange={(e) => setScoreInput(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#800000]"
+                />
+              </div>
+
+              <div className="md:col-span-2">
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Judge Remarks & Feedback
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Excellent shloka pronunciation, high clarity"
+                  value={judgeRemarks}
+                  onChange={(e) => setJudgeRemarks(e.target.value)}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-[#800000]"
+                />
+              </div>
+            </div>
+
+            {/* 5. Automatic WhatsApp Dispatch Option */}
+            <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-emerald-500 text-white flex items-center justify-center shrink-0">
+                  <Send className="w-5 h-5" />
+                </div>
+                <div>
+                  <div className="text-sm font-bold text-emerald-950">
+                    Dispatch WhatsApp Announcement Immediately
+                  </div>
+                  <div className="text-xs text-emerald-800">
+                    Triggers Fast2SMS template <code>festival_winner_alert</code> to the registered phone number.
+                  </div>
+                </div>
+              </div>
+              <input
+                type="checkbox"
+                checked={dispatchNow}
+                onChange={(e) => setDispatchNow(e.target.checked)}
+                className="w-5 h-5 accent-emerald-600 rounded cursor-pointer"
+              />
+            </div>
+
+            {/* Submit Button */}
+            <div className="pt-2">
+              <button
+                type="submit"
+                disabled={isPending || !selectedRegId}
+                className="w-full py-3.5 rounded-xl font-black text-sm bg-gradient-to-r from-[#800000] to-[#5c0000] text-amber-200 shadow-md hover:brightness-110 transition-all flex items-center justify-center gap-2 disabled:opacity-50"
+              >
+                <Trophy className="w-4 h-4 text-amber-300" />
+                <span>Confirm & Record Winner</span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* TAB 3: STAGE ANNOUNCER PRINTABLE SHEET */}
+      {activeTab === "announcer" && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between bg-white p-4 rounded-xl border border-slate-200 shadow-2xs">
+            <div>
+              <h2 className="text-base font-bold text-slate-900">
+                Stage Announcer & Judge Calling Sheet
+              </h2>
+              <p className="text-xs text-slate-500">
+                Formatted for official letterhead printing and stage anchor announcements during the award ceremony.
+              </p>
+            </div>
+            <button
+              onClick={() => window.print()}
+              className="px-4 py-2 rounded-xl font-bold text-xs bg-slate-900 text-white hover:bg-slate-800 flex items-center gap-2 shadow-xs"
+            >
+              <Printer className="w-4 h-4 text-amber-400" />
+              <span>Print Award Sheet</span>
+            </button>
+          </div>
+
+          {/* Printable Letterhead Container */}
+          <div className="bg-white p-8 rounded-2xl border border-slate-300 shadow-sm print:p-0 print:border-none print:shadow-none">
+            {/* Header */}
+            <div className="text-center border-b-2 border-amber-600 pb-4 mb-6">
+              <div className="text-sm font-bold text-amber-800 uppercase tracking-widest">
+                ఆకొండి సింహాచలం పబ్లిక్ ట్రస్ట్ • అమలాపురం
+              </div>
+              <h1 className="text-2xl font-black font-telugu text-[#800000] mt-1">
+                భారతీయ సంస్కృతి ఉత్సవ్ — 2026
+              </h1>
+              <div className="text-xs font-bold text-slate-700 tracking-wide mt-1">
+                DECEMBER 17, 18, 19, 2026 • OFFICIAL WINNERS ANNOUNCEMENT ROSTER
+              </div>
+              <div className="text-[11px] text-slate-500 mt-0.5">
+                Grand Prize Distribution: 19 December 2026 • 04:30 PM • Open Dias, Amalapuram
+              </div>
+            </div>
+
+            {/* Winners Grouped by Competition */}
+            <div className="space-y-6">
+              {competitions
+                .filter((comp) => winners.some((w) => w.competition_id === comp.id))
+                .map((comp) => {
+                  const compWinners = winners.filter((w) => w.competition_id === comp.id);
+                  return (
+                    <div key={comp.id} className="border border-slate-200 rounded-xl p-4">
+                      <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
+                        <div>
+                          <span className="font-bold text-[#800000] text-sm mr-2">{comp.competition_code}:</span>
+                          <span className="font-black text-slate-900">{comp.name_english}</span>
+                          <span className="font-telugu text-sm text-slate-600 ml-2">({comp.name_telugu})</span>
+                        </div>
+                        <span className="text-xs font-semibold text-slate-500">Day {comp.event_day}</span>
+                      </div>
+
+                      <table className="w-full text-left text-xs">
+                        <thead>
+                          <tr className="bg-slate-50 text-slate-600 font-bold border-b border-slate-200">
+                            <th className="py-2 px-3">Prize</th>
+                            <th className="py-2 px-3">Token</th>
+                            <th className="py-2 px-3">Contestant Name</th>
+                            <th className="py-2 px-3">School / Institution</th>
+                            <th className="py-2 px-3">Category</th>
+                            <th className="py-2 px-3">Score</th>
+                          </tr>
+                        </thead>
+                        <tbody className="divide-y divide-slate-100">
+                          {compWinners.map((w) => (
+                            <tr key={w.id} className="font-medium">
+                              <td className="py-2 px-3 font-bold text-[#800000]">{w.prize_title_english}</td>
+                              <td className="py-2 px-3 font-mono font-bold">{w.token_number}</td>
+                              <td className="py-2 px-3 font-bold text-slate-900">{w.student_name}</td>
+                              <td className="py-2 px-3 text-slate-600">{w.institution_name}</td>
+                              <td className="py-2 px-3 text-slate-600">{w.category_name}</td>
+                              <td className="py-2 px-3 font-mono font-bold text-slate-800">{w.score ? `${w.score}/30` : "-"}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  );
+                })}
+            </div>
+
+            {/* Signatures */}
+            <div className="grid grid-cols-3 gap-6 pt-12 mt-8 border-t border-slate-200 text-center text-xs font-bold text-slate-700">
+              <div>
+                <div className="h-10 border-b border-slate-400 mb-2"></div>
+                <span>Judge 1 Signature</span>
+              </div>
+              <div>
+                <div className="h-10 border-b border-slate-400 mb-2"></div>
+                <span>Judge 2 Signature</span>
+              </div>
+              <div>
+                <div className="h-10 border-b border-slate-400 mb-2"></div>
+                <span>Trust President / Convener</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

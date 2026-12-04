@@ -18,7 +18,7 @@ export const EVENT_INFO = {
   ],
 } as const;
 
-export const DEFAULT_FESTIVAL_VENUE = "Joyru";
+export const DEFAULT_FESTIVAL_VENUE = "AGK Premises";
 export const DEFAULT_FESTIVAL_TIME = "10:00 AM";
 
 export const STUDENT_CATEGORIES = [

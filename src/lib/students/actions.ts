@@ -26,11 +26,13 @@ import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
 import { InstitutionType } from "@/types/institution";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 /**
  * Server Action: Query students with filters, pagination, and sorting
  */
 export async function getStudentsAction(params: StudentFilterParams) {
+  await ensureAppStateHydrated();
   return queryStudents(params);
 }
 
@@ -40,6 +42,7 @@ export async function getStudentsAction(params: StudentFilterParams) {
 export async function getStudentByIdAction(
   idOrCode: string
 ): Promise<{ success: boolean; student?: Student; error?: string }> {
+  await ensureAppStateHydrated();
   const student = getStudentById(idOrCode);
   if (!student) {
     return { success: false, error: "Student record not found." };
@@ -77,6 +80,7 @@ export async function checkDuplicateStudentAction(
 export async function createStudentAction(
   data: StudentFormData
 ): Promise<{ success: boolean; student?: Student; error?: string }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return { success: false, error: "Unauthenticated. Please sign in to register students." };
@@ -208,6 +212,7 @@ export async function createStudentAction(
   };
 
   INITIAL_STUDENTS.unshift(newStudent);
+  await persistAppState(["students", "institutions"]);
 
   // Audit activity log
   INITIAL_ACTIVITY_LOGS.unshift({

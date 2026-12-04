@@ -9,6 +9,7 @@ export type ParticipationType = "INDIVIDUAL" | "GROUP";
 export type RegistrationStatus = "CONFIRMED" | "CANCELLED";
 export type ParticipationRole = "PARTICIPANT" | "TEAM_LEADER" | "TEAM_MEMBER";
 export type MemberRole = "LEADER" | "MEMBER";
+export type AttendanceStatus = "NOT_ARRIVED" | "PRESENT" | "ABSENT";
 
 export interface Competition {
   id: string;
@@ -93,6 +94,13 @@ export interface Registration {
   token_number?: string; // e.g. "BG-01", "BK-02"
   venue_name?: string; // e.g. "Joyru"
   scheduled_time?: string; // e.g. "10:00 AM"
+  place_name?: string | null;
+  team_member_names?: string[];
+  attendance_status?: AttendanceStatus;
+  verified_at?: string | null;
+  verified_by?: string | null;
+  verified_by_name?: string | null;
+  attendance_notes?: string | null;
   students: RegistrationStudent[];
   team?: Team | null;
 }
@@ -107,6 +115,7 @@ export interface RegistrationFilterParams {
   categoryId?: string | "ALL";
   eventDay?: number | "ALL";
   status?: RegistrationStatus | "ALL";
+  attendanceStatus?: AttendanceStatus | "ALL";
   startDate?: string;
   endDate?: string;
   page?: number;
@@ -137,6 +146,7 @@ export interface IndividualRegistrationInput {
   institutionId: string;
   branchId?: string | null;
   studentId: string;
+  placeName?: string;
 }
 
 export interface GroupRegistrationInput {
@@ -145,9 +155,11 @@ export interface GroupRegistrationInput {
   competitionId: string;
   institutionId: string;
   branchId?: string | null;
-  teamName: string;
+  teamName?: string;
   teamLeaderStudentId?: string | null;
   memberStudentIds: string[];
+  placeName?: string;
+  additionalMemberNames?: string[];
 }
 
 export interface ExcelImportRow {
@@ -158,11 +170,18 @@ export interface ExcelImportRow {
   institutionType: string;
   className: string;
   section?: string;
+  categoryName?: string;
   parentGuardianName?: string;
   parentPhone: string;
   institutionContactNumber?: string;
   competitionName: string;
   registrationType: string;
+  city?: string;
+  dob?: string;
+  gender?: string;
+  email?: string;
+  receiptId?: string;
+  audioUrl?: string;
   status: "VALID" | "EXISTING_STUDENT" | "POTENTIAL_DUPLICATE_STUDENT" | "DUPLICATE_REGISTRATION" | "INVALID";
   errors: string[];
   matchedStudentId?: string;
@@ -207,4 +226,35 @@ export interface RegistrationStats {
     dayNumber: number;
     count: number;
   }[];
+}
+
+export interface ExternalRegistrationPayload {
+  student_name: string;
+  dob?: string;
+  gender?: string;
+  class_name?: string;
+  institution_name: string;
+  institution_type?: string;
+  city?: string;
+  phone: string;
+  email?: string;
+  category_name?: string;
+  competition_name?: string;
+  competition_code?: string;
+  audio_url?: string;
+  external_reference_id?: string;
+  notes?: string;
+}
+
+export interface ExternalRegistrationResult {
+  success: boolean;
+  registration_code?: string;
+  token_number?: string;
+  student_name?: string;
+  competition?: string;
+  event_day?: number;
+  attendance_status?: AttendanceStatus;
+  message?: string;
+  is_existing?: boolean;
+  error?: string;
 }

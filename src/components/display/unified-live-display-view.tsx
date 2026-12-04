@@ -24,17 +24,20 @@ import {
   Layers,
   Flame,
   CheckCircle2,
+  QrCode,
 } from "lucide-react";
 import {
   PublicDisplayPayload,
   PublicLiveCompetition,
   PublicUpcomingCompetition,
+  PublicCompletedCompetition,
   PublicVenueStatus,
   PublicScheduleEntry,
   LiveAnnouncement,
 } from "@/types/display";
 import { LiveStatusBadge } from "@/components/live/live-status-badge";
 import { formatDuration } from "@/lib/live/store";
+import { AutoScrollList } from "./auto-scroll-list";
 
 interface UnifiedLiveDisplayViewProps {
   initialData: PublicDisplayPayload;
@@ -51,11 +54,17 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
   const [connectionStatus, setConnectionStatus] = useState<"connected" | "reconnecting">("connected");
   const [lastSyncTime, setLastSyncTime] = useState<string>("");
 
-  // Schedule Pagination & Rotation (Section C ONLY)
+  // View Mode: "PANELS" (3 Split Panels) vs "SCHEDULE" (Full Competition Schedule)
+  const [viewMode, setViewMode] = useState<"PANELS" | "SCHEDULE">("PANELS");
+  const [isAutoCycleViews, setIsAutoCycleViews] = useState(false);
+  const [autoCycleSeconds] = useState(25);
+  const [cycleProgress, setCycleProgress] = useState(0);
+
+  // Schedule Pagination & Rotation
   const [schedulePage, setSchedulePage] = useState(0);
   const [isRotationPaused, setIsRotationPaused] = useState(false);
   const [rotationProgress, setRotationProgress] = useState(0);
-  const PAGE_SIZE = 5;
+  const PAGE_SIZE = 8;
 
   // Announcements cycling
   const [activeAnnouncementIdx, setActiveAnnouncementIdx] = useState(0);
@@ -147,6 +156,28 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
     return () => clearInterval(interval);
   }, [data.announcements]);
 
+  // View Auto-Cycle Engine (Alternates between 3 Split Panels and Full Schedule)
+  useEffect(() => {
+    if (!isAutoCycleViews) {
+      setCycleProgress(0);
+      return;
+    }
+    const stepMs = 250;
+    const increment = (stepMs / (autoCycleSeconds * 1000)) * 100;
+
+    const timer = setInterval(() => {
+      setCycleProgress((prev) => {
+        if (prev >= 100) {
+          setViewMode((v) => (v === "PANELS" ? "SCHEDULE" : "PANELS"));
+          return 0;
+        }
+        return prev + increment;
+      });
+    }, stepMs);
+
+    return () => clearInterval(timer);
+  }, [isAutoCycleViews, autoCycleSeconds]);
+
   // ----------------------------------------------------------------------------
   // 3. Fallback Periodic Data Refresh & Day Switching
   // ----------------------------------------------------------------------------
@@ -212,10 +243,18 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
       setIsFullscreen(!!document.fullscreenElement);
     };
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) return;
+
       if (e.key === "f" || e.key === "F") {
-        if (!["INPUT", "TEXTAREA"].includes((e.target as HTMLElement)?.tagName)) {
-          toggleFullscreen();
-        }
+        toggleFullscreen();
+      } else if (e.key === "1") {
+        handleSelectDay(1);
+      } else if (e.key === "2") {
+        handleSelectDay(2);
+      } else if (e.key === "3") {
+        handleSelectDay(3);
+      } else if (e.key === "v" || e.key === "V" || e.key === "s" || e.key === "S") {
+        setViewMode((v) => (v === "PANELS" ? "SCHEDULE" : "PANELS"));
       }
     };
     document.addEventListener("fullscreenchange", handleFullscreenChange);
@@ -369,6 +408,16 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
               </div>
             </div>
 
+            {/* Mobile QR Poster Link */}
+            <Link
+              href="/display/qr"
+              title="Print Mobile Live QR Code Poster"
+              className="p-2 sm:p-2.5 rounded-xl border border-[#DFE5DC] bg-[#FAFBF9] text-[#526058] hover:bg-white hover:text-[#29332F] hover:border-[#CBD5C8] transition-all shadow-xs flex items-center gap-1.5 text-xs font-bold"
+            >
+              <QrCode className="h-4 w-4 text-[#426C5B]" />
+              <span className="hidden md:inline">Mobile QR</span>
+            </Link>
+
             {/* Fullscreen Button */}
             <button
               onClick={toggleFullscreen}
@@ -425,381 +474,446 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
       )}
 
       {/* ==================================================================== */}
-      {/* MAIN CONTENT CANVAS (ALL 3 SECTIONS ON ONE PAGE)                     */}
+      {/* DISPLAY VIEW & EVENT DAY SWITCHER TOOLBAR                            */}
       {/* ==================================================================== */}
-      <main className="flex-1 max-w-[1920px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6 lg:space-y-8">
-        {/* ================================================================== */}
-        {/* SECTION A – MAIN LIVE DASHBOARD                                    */}
-        {/* ================================================================== */}
-        <section aria-labelledby="section-a-heading">
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-            {/* Zone 1: Currently Running Competitions (7 cols) */}
-            <div className="lg:col-span-7 flex flex-col">
-              <div className="bg-white border border-[#DFE5DC] rounded-3xl p-5 sm:p-6 shadow-sm flex-1 flex flex-col">
-                {/* Zone Header */}
-                <div className="flex items-center justify-between pb-3.5 border-b border-[#EDF0EB] mb-4">
-                  <div className="flex items-center gap-2.5">
-                    <span className="h-3 w-3 rounded-full bg-rose-600 animate-ping inline-block" />
-                    <h2
-                      id="section-a-heading"
-                      className="text-base sm:text-lg font-black tracking-tight text-[#29332F] flex items-center gap-2"
-                    >
-                      <span>HAPPENING NOW ON STAGE</span>
-                      <span className="text-xs font-bold text-[#426C5B] bg-[#E8F0EB] px-2 py-0.5 rounded-full">
-                        Day {selectedDay} Live
-                      </span>
-                    </h2>
-                  </div>
-                  <span className="text-xs font-semibold text-[#77817B]">
-                    {data.liveCompetitions.length} Active{" "}
-                    {data.liveCompetitions.length === 1 ? "Session" : "Sessions"}
-                  </span>
-                </div>
-
-                {/* Zone Content */}
-                {data.liveCompetitions.length === 0 ? (
-                  <div className="flex-1 min-h-[220px] rounded-2xl bg-[#FAFBF9] border border-dashed border-[#DFE5DC] flex flex-col items-center justify-center p-6 text-center text-[#77817B]">
-                    <div className="h-12 w-12 rounded-2xl bg-white border border-[#DFE5DC] flex items-center justify-center text-[#426C5B] mb-2 shadow-sm">
-                      <Hourglass className="h-6 w-6" />
-                    </div>
-                    <p className="font-bold text-[#29332F] text-sm sm:text-base">
-                      No active competitions running on stage at this moment.
-                    </p>
-                    <p className="text-xs text-[#77817B] max-w-md mt-1">
-                      Check the Upcoming Competitions queue on the right for scheduled start times and registration alerts.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-4 flex-1">
-                    {data.liveCompetitions.map((comp) => {
-                      const currentSecs =
-                        liveDurations[comp.schedule_id] ?? comp.net_active_seconds;
-                      return (
-                        <div
-                          key={comp.schedule_id}
-                          className={`rounded-2xl border p-4 sm:p-5 transition-all shadow-sm ${
-                            comp.status === "PAUSED"
-                              ? "bg-amber-50/50 border-amber-200"
-                              : "bg-[#FAFBF9] border-[#DFE5DC] hover:border-[#426C5B]/40"
-                          }`}
-                        >
-                          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                            <div className="space-y-1 flex-1">
-                              {/* Venue & Slot metadata */}
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="inline-flex items-center gap-1 text-xs font-extrabold text-[#426C5B] bg-[#E8F0EB] px-2.5 py-0.5 rounded-lg border border-[#C8DACF]">
-                                  <Building className="h-3 w-3" />
-                                  {comp.venue_name}
-                                </span>
-                                <span className="text-xs font-bold text-gray-500">
-                                  Day {comp.event_day} · {comp.competition_code}
-                                </span>
-                                <span className="text-xs font-semibold text-gray-400">·</span>
-                                <span className="text-xs font-semibold text-gray-600">
-                                  {comp.participation_format}
-                                </span>
-                              </div>
-
-                              {/* Competition Titles (Telugu & English) */}
-                              <h3 className="text-lg sm:text-xl font-black text-[#29332F] leading-snug pt-0.5">
-                                <span className="text-[#426C5B]">{comp.competition_name_telugu}</span>
-                                <span className="text-gray-400 font-normal mx-1.5">—</span>
-                                <span>{comp.competition_name_english}</span>
-                              </h3>
-
-                              {/* Timings */}
-                              <div className="text-xs text-[#637269] flex flex-wrap items-center gap-3 pt-1">
-                                <span>
-                                  Scheduled:{" "}
-                                  <strong className="text-[#29332F]">
-                                    {comp.scheduled_start_time}
-                                  </strong>
-                                </span>
-                                {comp.actual_start_at && (
-                                  <>
-                                    <span className="text-gray-300">·</span>
-                                    <span>
-                                      Started at:{" "}
-                                      <strong className="text-[#29332F]">
-                                        {new Date(comp.actual_start_at).toLocaleTimeString("en-IN", {
-                                          timeZone: "Asia/Kolkata",
-                                          hour: "2-digit",
-                                          minute: "2-digit",
-                                          hour12: true,
-                                        })}
-                                      </strong>
-                                    </span>
-                                  </>
-                                )}
-                              </div>
-
-                              {/* Pause reason banner if PAUSED */}
-                              {comp.status === "PAUSED" && comp.pause_reason && (
-                                <div className="mt-2.5 p-2 rounded-xl bg-amber-100/70 border border-amber-300 text-amber-900 text-xs flex items-start gap-2">
-                                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700 mt-0.5" />
-                                  <span>
-                                    <strong>Temporary Pause:</strong> {comp.pause_reason}
-                                  </span>
-                                </div>
-                              )}
-                            </div>
-
-                            {/* Status Badge & Net Active Performance Timer */}
-                            <div className="flex sm:flex-col items-center sm:items-end justify-between sm:justify-start gap-2 shrink-0 pt-1">
-                              <LiveStatusBadge status={comp.status} />
-
-                              <div className="text-right">
-                                <div className="text-xs font-bold text-gray-500 uppercase tracking-wider">
-                                  {comp.status === "PAUSED" ? "Time (Paused)" : "Net Active Time"}
-                                </div>
-                                <div className="text-xl sm:text-2xl font-black font-mono text-[#29332F] tracking-tight">
-                                  {formatDuration(currentSecs)}
-                                </div>
-                                {comp.is_overrun && (
-                                  <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded uppercase tracking-wider inline-block">
-                                    Slot Overrun
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Zone 2: Upcoming Competitions & Registration Alerts (5 cols) */}
-            <div className="lg:col-span-5 flex flex-col">
-              <div className="bg-white border border-[#DFE5DC] rounded-3xl p-5 sm:p-6 shadow-sm flex-1 flex flex-col">
-                <div className="flex items-center justify-between pb-3.5 border-b border-[#EDF0EB] mb-4">
-                  <div className="flex items-center gap-2">
-                    <Hourglass className="h-4 w-4 text-[#426C5B]" />
-                    <h2 className="text-base sm:text-lg font-black tracking-tight text-[#29332F]">
-                      UPCOMING & REGISTRATION ALERTS
-                    </h2>
-                  </div>
-                  <span className="text-xs font-semibold text-[#77817B]">
-                    Day {selectedDay} Queue
-                  </span>
-                </div>
-
-                {data.upcomingCompetitions.length === 0 ? (
-                  <div className="flex-1 min-h-[220px] rounded-2xl bg-[#FAFBF9] border border-dashed border-[#DFE5DC] flex flex-col items-center justify-center p-6 text-center text-[#77817B]">
-                    <CheckCircle2 className="h-8 w-8 text-[#426C5B] mb-2" />
-                    <p className="font-bold text-[#29332F] text-sm">
-                      No more upcoming competitions scheduled for Day {selectedDay}.
-                    </p>
-                    <p className="text-xs text-[#77817B] mt-1">
-                      All sessions for this day are either in progress or completed.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="space-y-3 flex-1 overflow-y-auto max-h-[460px] pr-1">
-                    {data.upcomingCompetitions.map((up) => {
-                      const isClosingSoon =
-                        up.registration_status === "CLOSING_SOON" ||
-                        up.registration_status === "FIVE_MINUTES_LEFT";
-                      const isClosed = up.registration_status === "CLOSED";
-
-                      return (
-                        <div
-                          key={up.schedule_id}
-                          className="rounded-2xl border border-[#EDF0EB] bg-[#FAFBF9] p-3.5 hover:bg-white hover:border-[#DFE5DC] transition-all"
-                        >
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="space-y-0.5 flex-1 min-w-0">
-                              <div className="flex items-center gap-2 text-[11px] font-bold text-[#426C5B]">
-                                <span>{up.venue_name}</span>
-                                <span className="text-gray-300">·</span>
-                                <span className="text-[#29332F]">Starts {up.scheduled_start_time}</span>
-                              </div>
-                              <h4 className="text-sm font-bold text-[#29332F] truncate">
-                                {up.competition_name_telugu} ({up.competition_name_english})
-                              </h4>
-                              <div className="text-[11px] font-semibold text-[#77817B] flex items-center gap-1.5 pt-0.5">
-                                <Clock className="h-3 w-3" />
-                                <span>Scheduled Start: {up.scheduled_start_time}</span>
-                              </div>
-                            </div>
-
-                            {/* Registration Cutoff Alert Badge (Phase 9 Integration) */}
-                            <div className="text-right shrink-0 space-y-1">
-                              <LiveStatusBadge status={up.status} />
-
-                              <div>
-                                {isClosingSoon ? (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-ping" />
-                                    Reg: Closing Soon
-                                  </span>
-                                ) : isClosed ? (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-gray-700 bg-gray-200 px-2 py-0.5 rounded-full">
-                                    <Lock className="h-2.5 w-2.5" />
-                                    Reg Closed (T-10m)
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2A5243] bg-[#E8F0EB] border border-[#C2D8CB] px-2 py-0.5 rounded-full">
-                                    Reg Open
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* ================================================================== */}
-        {/* SECTION B – VENUE-WISE LIVE STATUS                                 */}
-        {/* ================================================================== */}
-        <section aria-labelledby="section-b-heading" className="bg-white border border-[#DFE5DC] rounded-3xl p-5 sm:p-6 shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#EDF0EB] gap-2 mb-4">
-            <div>
-              <div className="flex items-center gap-2">
-                <Building className="h-5 w-5 text-[#426C5B]" />
-                <h2
-                  id="section-b-heading"
-                  className="text-base sm:text-lg font-black tracking-tight text-[#29332F]"
-                >
-                  VENUE-WISE LIVE STATUS
-                </h2>
-              </div>
-              <p className="text-xs text-[#77817B] mt-0.5">
-                Stage occupancy and execution status across all registered festival venues for Day {selectedDay}.
-              </p>
-            </div>
-            <span className="text-xs font-bold text-[#426C5B] bg-[#E8F0EB] px-3 py-1 rounded-full self-start sm:self-auto border border-[#C8DACF]">
-              {data.venueStatuses.length} {data.venueStatuses.length === 1 ? "Venue" : "Venues"} Configured
+      <div className="bg-[#FAFBF9] border-b border-[#DFE5DC] px-4 sm:px-6 lg:px-8 py-3 shadow-2xs">
+        <div className="max-w-[1920px] mx-auto flex flex-col md:flex-row md:items-center justify-between gap-4">
+          {/* Left: View Mode Toggle (3 Split Panels vs Full Schedule) */}
+          <div className="flex flex-wrap items-center gap-2.5">
+            <span className="text-xs font-black uppercase tracking-wider text-[#426C5B]">
+              DISPLAY VIEW:
             </span>
+            <div className="inline-flex rounded-2xl p-1 bg-white border border-[#DFE5DC] shadow-xs">
+              <button
+                type="button"
+                onClick={() => setViewMode("PANELS")}
+                className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
+                  viewMode === "PANELS"
+                    ? "bg-[#426C5B] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                <span className={`h-2.5 w-2.5 rounded-full ${viewMode === "PANELS" ? "bg-rose-400 animate-pulse" : "bg-slate-300"}`} />
+                <span>3 Split Panels</span>
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${viewMode === "PANELS" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>
+                  Live • Completed • Upcoming
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewMode("SCHEDULE")}
+                className={`px-4 py-2 rounded-xl text-xs font-black transition-all flex items-center gap-2 ${
+                  viewMode === "SCHEDULE"
+                    ? "bg-[#426C5B] text-white shadow-sm"
+                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                }`}
+              >
+                <Layers className="h-3.5 w-3.5" />
+                <span>Full Competition Schedule</span>
+                <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded-md ${viewMode === "SCHEDULE" ? "bg-white/20 text-white" : "bg-slate-100 text-slate-500"}`}>
+                  Timetable
+                </span>
+              </button>
+            </div>
+
+            {/* Auto-Cycle Views Toggle */}
+            <button
+              type="button"
+              onClick={() => setIsAutoCycleViews(!isAutoCycleViews)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5 ${
+                isAutoCycleViews
+                  ? "bg-amber-100 text-amber-900 border-amber-300 font-extrabold shadow-xs"
+                  : "bg-white text-slate-600 border-[#DFE5DC] hover:text-slate-900 hover:bg-slate-50"
+              }`}
+              title="Automatically alternate between 3 Split Panels and Full Schedule every 25 seconds"
+            >
+              <Sparkles className="h-3.5 w-3.5 text-amber-600" />
+              <span>{isAutoCycleViews ? "Auto-Cycling Views (25s)" : "Auto-Cycle Views"}</span>
+            </button>
           </div>
 
-          {/* CRITICAL: Empty state if no venues exist in database */}
-          {data.venueStatuses.length === 0 ? (
-            <div className="min-h-[160px] rounded-2xl bg-[#FAFBF9] border border-dashed border-[#DFE5DC] flex flex-col items-center justify-center p-6 text-center text-[#77817B] space-y-2">
-              <Building className="h-8 w-8 text-[#426C5B]" />
-              <p className="font-bold text-[#29332F] text-sm sm:text-base">
-                No venues have been created yet.
-              </p>
-              <p className="text-xs text-[#77817B] max-w-lg">
-                Venue coordinators and administrators must define venues through the Venue Management dashboard. No default or invented venue records are inserted.
-              </p>
+          {/* Right: Event Day Selector */}
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-black uppercase tracking-wider text-slate-700">
+              EVENT DAY:
+            </span>
+            <div className="inline-flex rounded-2xl p-1 bg-white border border-[#DFE5DC] shadow-xs">
+              {([1, 2, 3] as const).map((dayNum) => {
+                const dates = { 1: "17 Dec (Thu)", 2: "18 Dec (Fri)", 3: "19 Dec (Sat)" };
+                const isSelected = selectedDay === dayNum;
+                return (
+                  <button
+                    key={dayNum}
+                    type="button"
+                    onClick={() => handleSelectDay(dayNum)}
+                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 ${
+                      isSelected
+                        ? "bg-[#29332F] text-white shadow-sm"
+                        : "text-slate-600 hover:text-slate-900 hover:bg-slate-50"
+                    }`}
+                  >
+                    <Calendar className="h-3 w-3" />
+                    <span>Day {dayNum}</span>
+                    <span className={`text-[10px] font-normal ${isSelected ? "text-amber-300" : "text-gray-400"}`}>
+                      ({dates[dayNum]})
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs sm:text-sm border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E6EAE5] text-[#526058] font-bold text-xs uppercase tracking-wider bg-[#F9FAF8]">
-                    <th className="py-3 px-4 rounded-l-xl">Venue Name</th>
-                    <th className="py-3 px-4">Currently Running Competition</th>
-                    <th className="py-3 px-4">Next Competition</th>
-                    <th className="py-3 px-4">Scheduled Time</th>
-                    <th className="py-3 px-4 text-right rounded-r-xl">Current Status</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#EDF0EB]">
-                  {data.venueStatuses.map((v) => {
-                    const isLive = v.status === "LIVE";
-                    const isPaused = v.status === "PAUSED";
-                    const isUpcoming = v.status === "UPCOMING";
+          </div>
+        </div>
 
+        {/* Progress bar if Auto-Cycling views */}
+        {isAutoCycleViews && (
+          <div className="max-w-[1920px] mx-auto mt-2 w-full bg-[#E8EDE5] h-1 rounded-full overflow-hidden">
+            <div
+              className="bg-amber-500 h-full transition-all duration-250 ease-linear"
+              style={{ width: `${cycleProgress}%` }}
+            />
+          </div>
+        )}
+      </div>
+
+      {/* ==================================================================== */}
+      {/* MAIN CONTENT CANVAS                                                  */}
+      {/* ==================================================================== */}
+      <main className="flex-1 max-w-[1920px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+        {viewMode === "PANELS" ? (
+          /* ============================================================== */
+          /* 3 SPLIT PANELS: LIVE ON STAGE | COMPLETED | UPCOMING QUEUE     */
+          /* ============================================================== */
+          <section aria-label="Live Festival Split Panels">
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            {/* ============================================================== */}
+            {/* PANEL 1: 🔴 LIVE ON STAGE                                      */}
+            {/* ============================================================== */}
+            <div className="bg-white border-2 border-rose-200 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col min-h-[500px]">
+              {/* Panel Header */}
+              <div className="flex items-center justify-between pb-3.5 border-b border-rose-100 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="relative flex h-3.5 w-3.5">
+                    <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-rose-400 opacity-75"></span>
+                    <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-rose-600"></span>
+                  </span>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black tracking-tight text-slate-900 flex items-center gap-2">
+                      <span>LIVE ON STAGE</span>
+                    </h2>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
+                  {data.liveCompetitions.length} Live
+                </span>
+              </div>
+
+              {/* Panel Content */}
+              {data.liveCompetitions.length === 0 ? (
+                <div className="flex-1 min-h-[280px] rounded-2xl bg-rose-50/30 border border-dashed border-rose-200 flex flex-col items-center justify-center p-6 text-center text-slate-500">
+                  <div className="h-12 w-12 rounded-2xl bg-white border border-rose-200 flex items-center justify-center text-rose-600 mb-3 shadow-xs">
+                    <Hourglass className="h-6 w-6" />
+                  </div>
+                  <p className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    No competitions currently live on stage.
+                  </p>
+                  <p className="text-xs text-slate-600 max-w-xs mt-1.5 leading-relaxed">
+                    Events started from the Stage Control desk will immediately appear here with real-time performance timers.
+                  </p>
+                </div>
+              ) : (
+                <AutoScrollList
+                  maxHeight="560px"
+                  resetTrigger={data.liveCompetitions.length}
+                  className="space-y-4"
+                >
+                  {data.liveCompetitions.map((comp) => {
+                    const currentSecs =
+                      liveDurations[comp.schedule_id] ?? comp.net_active_seconds;
                     return (
-                      <tr
-                        key={v.venue_id}
-                        className={`hover:bg-[#FAFBF9] transition-colors ${
-                          isLive
-                            ? "bg-rose-50/20"
-                            : isPaused
-                            ? "bg-amber-50/20"
-                            : ""
+                      <div
+                        key={comp.schedule_id}
+                        className={`rounded-2xl border-2 p-4 transition-all shadow-sm ${
+                          comp.status === "PAUSED"
+                            ? "bg-amber-50/60 border-amber-300"
+                            : "bg-rose-50/20 border-rose-300 hover:border-rose-400"
                         }`}
                       >
-                        {/* 1. Venue Name */}
-                        <td className="py-3.5 px-4">
-                          <div className="font-extrabold text-[#29332F] text-sm sm:text-base flex items-center gap-1.5">
-                            <Building className="h-4 w-4 text-[#426C5B] shrink-0" />
-                            <span>{v.venue_name}</span>
-                          </div>
-                          <div className="text-[11px] font-semibold text-[#77817B] mt-0.5">
-                            {v.venue_code}
-                          </div>
-                        </td>
-
-                        {/* 2. Currently Running Competition */}
-                        <td className="py-3.5 px-4 font-semibold text-[#29332F]">
-                          {isLive || isPaused ? (
-                            <div className="flex items-center gap-2">
-                              <span
-                                className={`h-2 w-2 rounded-full shrink-0 ${
-                                  isLive ? "bg-rose-600 animate-ping" : "bg-amber-500 animate-pulse"
-                                }`}
-                              />
-                              <span className="font-bold text-[#426C5B] text-sm">
-                                {v.current_competition}
-                              </span>
-                            </div>
-                          ) : (
-                            <span className="text-gray-400 font-normal">
-                              {v.current_competition}
-                            </span>
-                          )}
-                          {v.activity_note && (
-                            <div className="text-[11px] text-[#77817B] font-normal mt-0.5">
-                              {v.activity_note}
-                            </div>
-                          )}
-                        </td>
-
-                        {/* 3. Next Competition */}
-                        <td className="py-3.5 px-4 font-medium text-[#526058]">
-                          {v.next_competition}
-                        </td>
-
-                        {/* 4. Scheduled Time */}
-                        <td className="py-3.5 px-4 font-mono font-bold text-xs text-[#29332F]">
-                          {v.scheduled_time}
-                        </td>
-
-                        {/* 5. Current Status Badge */}
-                        <td className="py-3.5 px-4 text-right">
-                          <span
-                            className={`inline-flex items-center gap-1.5 text-xs font-black px-3 py-1 rounded-full uppercase tracking-wider ${
-                              v.status === "LIVE"
-                                ? "bg-rose-600 text-white shadow-sm animate-pulse"
-                                : v.status === "PAUSED"
-                                ? "bg-amber-100 text-amber-900 border border-amber-300"
-                                : v.status === "UPCOMING"
-                                ? "bg-indigo-100 text-indigo-900 border border-indigo-200"
-                                : v.status === "COMPLETED"
-                                ? "bg-emerald-100 text-emerald-900"
-                                : "bg-gray-100 text-gray-600"
-                            }`}
-                          >
-                            {v.status === "LIVE" && <Radio className="h-3 w-3" />}
-                            {v.status}
+                        {/* Venue & Metadata Badge */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-rose-100">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#426C5B] bg-[#E8F0EB] px-2.5 py-1 rounded-lg border border-[#C8DACF]">
+                            <Building className="h-3.5 w-3.5 text-[#426C5B]" />
+                            {comp.venue_name}
                           </span>
-                        </td>
-                      </tr>
+                          <LiveStatusBadge status={comp.status} />
+                        </div>
+
+                        {/* Competition Titles */}
+                        <div className="pt-2.5 space-y-0.5">
+                          <h3 className="text-base sm:text-lg font-black text-slate-900 leading-snug">
+                            <span className="text-[#426C5B] block">{comp.competition_name_telugu}</span>
+                            <span className="text-slate-800 text-sm font-bold block">{comp.competition_name_english}</span>
+                          </h3>
+                        </div>
+
+                        {/* Timings & Net Active Timer */}
+                        <div className="mt-3 pt-3 border-t border-rose-100/70 flex items-center justify-between">
+                          <div className="text-xs text-slate-600 space-y-0.5">
+                            <div>
+                              Started:{" "}
+                              <strong className="text-slate-900 font-bold">
+                                {comp.actual_start_at
+                                  ? new Date(comp.actual_start_at).toLocaleTimeString("en-IN", {
+                                      timeZone: "Asia/Kolkata",
+                                      hour: "2-digit",
+                                      minute: "2-digit",
+                                      hour12: true,
+                                    })
+                                  : comp.scheduled_start_time}
+                              </strong>
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Format: <strong>{comp.participation_format}</strong>
+                            </div>
+                          </div>
+
+                          <div className="text-right">
+                            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                              {comp.status === "PAUSED" ? "Time (Paused)" : "Active Time"}
+                            </div>
+                            <div className="text-2xl font-black font-mono text-slate-900 tracking-tight">
+                              {formatDuration(currentSecs)}
+                            </div>
+                            {comp.is_overrun && (
+                              <span className="text-[10px] font-bold text-rose-700 bg-rose-100 px-1.5 py-0.5 rounded uppercase tracking-wider inline-block">
+                                Slot Overrun
+                              </span>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Pause reason box if paused */}
+                        {comp.status === "PAUSED" && comp.pause_reason && (
+                          <div className="mt-2.5 p-2 rounded-xl bg-amber-100/80 border border-amber-300 text-amber-900 text-xs flex items-start gap-1.5">
+                            <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-700 mt-0.5" />
+                            <span>
+                              <strong>Paused:</strong> {comp.pause_reason}
+                            </span>
+                          </div>
+                        )}
+                      </div>
                     );
                   })}
-                </tbody>
-              </table>
+                </AutoScrollList>
+              )}
             </div>
-          )}
-        </section>
 
-        {/* ================================================================== */}
-        {/* SECTION C – FULL COMPETITION SCHEDULE (WITH AUTO-ROTATION)          */}
-        {/* ================================================================== */}
-        <section aria-labelledby="section-c-heading" className="bg-white border border-[#DFE5DC] rounded-3xl p-5 sm:p-6 shadow-sm">
+            {/* ============================================================== */}
+            {/* PANEL 2: ✅ COMPLETED                                          */}
+            {/* ============================================================== */}
+            <div className="bg-white border-2 border-emerald-200 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col min-h-[500px]">
+              {/* Panel Header */}
+              <div className="flex items-center justify-between pb-3.5 border-b border-emerald-100 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-3.5 w-3.5 rounded-full bg-emerald-600 inline-flex items-center justify-center text-white text-[10px] font-black">
+                    ✓
+                  </span>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black tracking-tight text-slate-900">
+                      COMPLETED
+                    </h2>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+                  {(data.completedCompetitions || []).length} Finished
+                </span>
+              </div>
+
+              {/* Panel Content */}
+              {(!data.completedCompetitions || data.completedCompetitions.length === 0) ? (
+                <div className="flex-1 min-h-[280px] rounded-2xl bg-emerald-50/30 border border-dashed border-emerald-200 flex flex-col items-center justify-center p-6 text-center text-slate-500">
+                  <div className="h-12 w-12 rounded-2xl bg-white border border-emerald-200 flex items-center justify-center text-emerald-600 mb-3 shadow-xs">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <p className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    No competitions completed yet today.
+                  </p>
+                  <p className="text-xs text-slate-600 max-w-xs mt-1.5 leading-relaxed">
+                    As events finish and results are recorded by stage coordinators, completed sessions will display here.
+                  </p>
+                </div>
+              ) : (
+                <AutoScrollList
+                  maxHeight="560px"
+                  resetTrigger={(data.completedCompetitions || []).length}
+                  className="space-y-3.5"
+                >
+                  {data.completedCompetitions.map((comp) => {
+                    const isCancelled = comp.status === "CANCELLED";
+                    return (
+                      <div
+                        key={comp.schedule_id}
+                        className={`rounded-2xl border p-4 transition-all shadow-xs ${
+                          isCancelled
+                            ? "bg-slate-50 border-slate-300"
+                            : "bg-emerald-50/30 border-emerald-200 hover:border-emerald-300"
+                        }`}
+                      >
+                        {/* Venue & Status */}
+                        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-emerald-100">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-slate-700 bg-white px-2.5 py-0.5 rounded-lg border border-slate-200">
+                            <Building className="h-3 w-3 text-slate-500" />
+                            {comp.venue_name}
+                          </span>
+                          <LiveStatusBadge status={comp.status} />
+                        </div>
+
+                        {/* Title */}
+                        <div className="pt-2 space-y-0.5">
+                          <h4 className="text-sm sm:text-base font-extrabold text-slate-900 leading-snug">
+                            <span className="text-[#426C5B] block">{comp.competition_name_telugu}</span>
+                            <span className="text-slate-700 text-xs font-semibold block">{comp.competition_name_english}</span>
+                          </h4>
+                        </div>
+
+                        {/* Timings */}
+                        <div className="mt-2.5 pt-2 border-t border-emerald-100/60 flex items-center justify-between text-xs text-slate-600">
+                          <span>
+                            Slot: <strong className="text-slate-800">{comp.scheduled_start_time}</strong>
+                          </span>
+                          {comp.actual_completed_at && (
+                            <span className="text-emerald-800 font-bold">
+                              Completed:{" "}
+                              {new Date(comp.actual_completed_at).toLocaleTimeString("en-IN", {
+                                timeZone: "Asia/Kolkata",
+                                hour: "2-digit",
+                                minute: "2-digit",
+                                hour12: true,
+                              })}
+                            </span>
+                          )}
+                        </div>
+
+                        {/* Cancellation reason if cancelled */}
+                        {isCancelled && comp.cancellation_reason && (
+                          <div className="mt-2 p-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-[11px]">
+                            <strong>Reason:</strong> {comp.cancellation_reason}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </AutoScrollList>
+              )}
+            </div>
+
+            {/* ============================================================== */}
+            {/* PANEL 3: ⏳ UPCOMING QUEUE                                     */}
+            {/* ============================================================== */}
+            <div className="bg-white border-2 border-blue-200 rounded-3xl p-5 sm:p-6 shadow-sm flex flex-col min-h-[500px]">
+              {/* Panel Header */}
+              <div className="flex items-center justify-between pb-3.5 border-b border-blue-100 mb-4">
+                <div className="flex items-center gap-2.5">
+                  <span className="h-3.5 w-3.5 rounded-full bg-blue-600 inline-flex items-center justify-center text-white text-[10px]">
+                    <Clock className="h-2.5 w-2.5" />
+                  </span>
+                  <div>
+                    <h2 className="text-base sm:text-lg font-black tracking-tight text-slate-900">
+                      UPCOMING QUEUE
+                    </h2>
+                  </div>
+                </div>
+                <span className="text-xs font-bold text-blue-700 bg-blue-50 border border-blue-200 px-2.5 py-0.5 rounded-full">
+                  {data.upcomingCompetitions.length} Scheduled
+                </span>
+              </div>
+
+              {/* Panel Content */}
+              {data.upcomingCompetitions.length === 0 ? (
+                <div className="flex-1 min-h-[280px] rounded-2xl bg-blue-50/30 border border-dashed border-blue-200 flex flex-col items-center justify-center p-6 text-center text-slate-500">
+                  <div className="h-12 w-12 rounded-2xl bg-white border border-blue-200 flex items-center justify-center text-blue-600 mb-3 shadow-xs">
+                    <Calendar className="h-6 w-6" />
+                  </div>
+                  <p className="font-extrabold text-slate-900 text-sm sm:text-base">
+                    No upcoming competitions scheduled for today.
+                  </p>
+                  <p className="text-xs text-slate-600 max-w-xs mt-1.5 leading-relaxed">
+                    All scheduled sessions for Day {selectedDay} are either currently on stage or have concluded.
+                  </p>
+                </div>
+              ) : (
+                <AutoScrollList
+                  maxHeight="560px"
+                  resetTrigger={`${selectedDay}-${data.upcomingCompetitions.length}`}
+                  className="space-y-3"
+                >
+                  {data.upcomingCompetitions.map((up) => {
+                    const isClosingSoon =
+                      up.registration_status === "CLOSING_SOON" ||
+                      up.registration_status === "FIVE_MINUTES_LEFT";
+                    const isClosed = up.registration_status === "CLOSED";
+
+                    return (
+                      <div
+                        key={up.schedule_id}
+                        className="rounded-2xl border border-slate-200 bg-[#FAFBF9] p-3.5 hover:bg-white hover:border-blue-300 transition-all shadow-2xs"
+                      >
+                        {/* Top: Venue & Scheduled Time */}
+                        <div className="flex items-center justify-between gap-2 pb-1.5 border-b border-slate-100">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#426C5B] bg-[#E8F0EB] px-2 py-0.5 rounded-lg border border-[#C8DACF]">
+                            <Building className="h-3 w-3 text-[#426C5B]" />
+                            {up.venue_name}
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-xs font-black text-blue-900 bg-blue-50 border border-blue-200 px-2 py-0.5 rounded-lg">
+                            <Clock className="h-3 w-3 text-blue-700" />
+                            {up.scheduled_start_time}
+                          </span>
+                        </div>
+
+                        {/* Title */}
+                        <div className="pt-2">
+                          <h4 className="text-sm font-bold text-slate-900 truncate">
+                            <span className="text-[#426C5B]">{up.competition_name_telugu}</span>
+                            <span className="text-slate-400 font-normal mx-1">·</span>
+                            <span>{up.competition_name_english}</span>
+                          </h4>
+                        </div>
+
+                        {/* Bottom: Execution Status & Registration Cutoff Alert */}
+                        <div className="mt-2 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                          <LiveStatusBadge status={up.status} />
+
+                          <div>
+                            {isClosingSoon ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full animate-pulse">
+                                <span className="h-1.5 w-1.5 rounded-full bg-amber-600 animate-ping" />
+                                Reg: Closing Soon
+                              </span>
+                            ) : isClosed ? (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-slate-700 bg-slate-200 px-2 py-0.5 rounded-full">
+                                <Lock className="h-2.5 w-2.5" />
+                                Reg Closed (T-10m)
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-[10px] font-bold text-[#2A5243] bg-[#E8F0EB] border border-[#C2D8CB] px-2 py-0.5 rounded-full">
+                                Reg Open
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </AutoScrollList>
+              )}
+            </div>
+          </div>
+        </section>
+        ) : (
+        /* ================================================================== */
+        /* VIEW 2: FULL COMPETITION SCHEDULE (WITH AUTO-ROTATION)             */
+        /* ================================================================== */
+        <section aria-labelledby="section-c-heading" className="bg-white border-2 border-[#DFE5DC] rounded-3xl p-5 sm:p-7 shadow-sm">
           {/* Header & Rotation Controls */}
           <div className="flex flex-col md:flex-row md:items-center justify-between pb-4 border-b border-[#EDF0EB] gap-3 mb-4">
             <div>
@@ -807,18 +921,38 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                 <Layers className="h-5 w-5 text-[#426C5B]" />
                 <h2
                   id="section-c-heading"
-                  className="text-base sm:text-lg font-black tracking-tight text-[#29332F]"
+                  className="text-base sm:text-xl font-black tracking-tight text-[#29332F] flex flex-wrap items-center gap-2"
                 >
-                  FULL COMPETITION SCHEDULE · DAY {selectedDay}
+                  <span>FULL COMPETITION SCHEDULE · DAY {selectedDay}</span>
+                  <span className="text-xs font-bold text-[#426C5B] bg-[#E8F0EB] px-2.5 py-0.5 rounded-full border border-[#C8DACF]">
+                    {data.eventInfo.currentDate}
+                  </span>
                 </h2>
               </div>
               <p className="text-xs text-[#77817B] mt-0.5">
-                Complete chronological timetable ({filteredSchedule.length} total sessions). Automatically rotates pages every {rotationSeconds}s.
+                Complete chronological timetable for Day {selectedDay} ({filteredSchedule.length} total sessions). Automatically rotates every {rotationSeconds}s.
               </p>
             </div>
 
-            {/* Pagination Controls & Auto-Rotation Status */}
-            <div className="flex items-center gap-3 self-end md:self-auto">
+            {/* Quick Day Switcher & Pagination Controls */}
+            <div className="flex flex-wrap items-center gap-3 self-end md:self-auto">
+              {/* In-view Day Switcher */}
+              <div className="inline-flex rounded-xl p-1 bg-[#F4F6F2] border border-[#DFE5DC]">
+                {([1, 2, 3] as const).map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    onClick={() => handleSelectDay(d)}
+                    className={`px-3 py-1 rounded-lg text-xs font-black transition-all ${
+                      selectedDay === d
+                        ? "bg-[#426C5B] text-white shadow-xs"
+                        : "text-[#526058] hover:bg-white hover:text-slate-900"
+                    }`}
+                  >
+                    Day {d}
+                  </button>
+                ))}
+              </div>
               {totalSchedulePages > 1 && (
                 <>
                   {/* Page indicator pill */}
@@ -986,6 +1120,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
             </div>
           )}
         </section>
+        )}
       </main>
 
       {/* ==================================================================== */}

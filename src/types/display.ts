@@ -86,6 +86,18 @@ export interface PublicUpcomingCompetition {
   registration_status: string;
 }
 
+export interface PublicCompletedCompetition {
+  schedule_id: string;
+  competition_name_telugu: string;
+  competition_name_english: string;
+  venue_name: string;
+  scheduled_start_time: string;
+  actual_start_at: string | null;
+  actual_completed_at: string | null;
+  status: CompetitionExecutionStatus;
+  cancellation_reason?: string | null;
+}
+
 export type VenueLivePublicStatus =
   | "LIVE"
   | "UPCOMING"
@@ -123,6 +135,7 @@ export interface PublicDisplayPayload {
   settings: DisplaySettings;
   liveCompetitions: PublicLiveCompetition[];
   upcomingCompetitions: PublicUpcomingCompetition[];
+  completedCompetitions: PublicCompletedCompetition[];
   venueStatuses: PublicVenueStatus[];
   schedule: PublicScheduleEntry[];
   announcements: LiveAnnouncement[];
@@ -137,4 +150,17 @@ export interface PublicDisplayPayload {
     currentDate: string;
   };
   serverTimeIST: string;
+  winners?: {
+    id: string;
+    competition_name_english: string;
+    competition_name_telugu: string;
+    category_name: string;
+    prize_title_english: string;
+    prize_title_telugu: string;
+    prize_rank: string;
+    token_number: string;
+    student_name: string;
+    institution_name: string;
+    event_day: number;
+  }[];
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import {
   Users,
   UserPlus,
@@ -18,9 +18,14 @@ import {
   Building,
   Eye,
   Calendar,
+  Lock,
+  Sparkles,
+  MapPin,
+  Clock,
+  UserCheck,
 } from "lucide-react";
 import { PageHeader } from "@/components/layout/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -56,7 +61,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { StatusBadge } from "@/components/shared/status-badge";
-import { INITIAL_MEMBERS, INITIAL_ROLES } from "@/lib/auth/store";
+import { INITIAL_MEMBERS, INITIAL_ROLES, INITIAL_VOLUNTEERS, VolunteerMember } from "@/lib/auth/store";
 import { UserProfile, RoleName, AccountStatus, ModuleName, PermissionAction } from "@/types/auth";
 import { MODULE_NAMES, PERMISSION_ACTIONS, ROLE_DEFAULT_PERMISSIONS } from "@/lib/auth/permissions";
 import {
@@ -64,10 +69,42 @@ import {
   updateUserRoleAction,
   createMemberAction,
   requestPasswordResetAction,
+  assignVolunteerAction,
+  addVolunteerAction,
 } from "@/lib/auth/actions";
 
 export default function OrganizationMembersPage() {
   const [members, setMembers] = useState<UserProfile[]>(INITIAL_MEMBERS);
+  const [volunteers, setVolunteers] = useState<VolunteerMember[]>(INITIAL_VOLUNTEERS);
+  const [activeTab, setActiveTab] = useState<"MEMBERS" | "VOLUNTEERS">("MEMBERS");
+
+  // Admin Password Double-Lock State (SU2026)
+  const [isAdminUnlocked, setIsAdminUnlocked] = useState(false);
+  const [adminPasswordInput, setAdminPasswordInput] = useState("");
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (typeof window !== "undefined") {
+      const unlocked = sessionStorage.getItem("bsu_admin_unlocked");
+      if (unlocked === "true") {
+        setIsAdminUnlocked(true);
+      }
+    }
+  }, []);
+
+  const handleUnlockAdmin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (adminPasswordInput.trim() === "SU2026") {
+      setIsAdminUnlocked(true);
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem("bsu_admin_unlocked", "true");
+      }
+      setPasswordError(null);
+    } else {
+      setPasswordError("Access Denied: Incorrect Admin Password. Authorized Admin is Chanakya.");
+    }
+  };
+
   const [searchQuery, setSearchQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
@@ -77,11 +114,22 @@ export default function OrganizationMembersPage() {
   const [newFullName, setNewFullName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [newPhone, setNewPhone] = useState("");
-  const [newRole, setNewRole] = useState<RoleName>("registration_team");
+  const [newRole, setNewRole] = useState<RoleName>("organization_member");
   const [newStatus, setNewStatus] = useState<AccountStatus>("ACTIVE");
   const [newVenue, setNewVenue] = useState("");
   const [addError, setAddError] = useState<string | null>(null);
   const [addLoading, setAddLoading] = useState(false);
+
+  // Volunteer Assignment Modal State
+  const [volunteerAssignModal, setVolunteerAssignModal] = useState(false);
+  const [selectedVol, setSelectedVol] = useState<VolunteerMember | null>(null);
+  const [assignEvent, setAssignEvent] = useState("Bhagavad Gita");
+  const [assignVenue, setAssignVenue] = useState("AGK Premises");
+  const [assignDay, setAssignDay] = useState<1 | 2 | 3>(1);
+
+  // Add Volunteer Modal State
+  const [addVolModal, setAddVolModal] = useState(false);
+  const [newVolName, setNewVolName] = useState("");
 
   // Profile View Modal
   const [viewUser, setViewUser] = useState<UserProfile | null>(null);
@@ -96,6 +144,29 @@ export default function OrganizationMembersPage() {
   const showNotice = (msg: string) => {
     setNotice(msg);
     setTimeout(() => setNotice(null), 4000);
+  };
+
+  // Volunteer Actions
+  const handleAssignVolunteer = async () => {
+    if (!selectedVol) return;
+    const res = await assignVolunteerAction(selectedVol.id, assignEvent, assignVenue, assignDay);
+    if (res.success) {
+      setVolunteers(res.volunteers);
+      setVolunteerAssignModal(false);
+      showNotice(`${selectedVol.name} assigned to ${assignEvent} (${assignVenue}) on Day ${assignDay}.`);
+    }
+  };
+
+  const handleAddVolunteer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!newVolName.trim()) return;
+    const res = await addVolunteerAction(newVolName);
+    if (res.success) {
+      setVolunteers(res.volunteers);
+      setAddVolModal(false);
+      setNewVolName("");
+      showNotice(`Volunteer "${newVolName.trim()}" added to on-ground roster.`);
+    }
   };
 
   // Filter Members
@@ -185,26 +256,117 @@ export default function OrganizationMembersPage() {
     }
   };
 
+  // --------------------------------------------------------------------------
+  // Admin Password Double-Lock Screen
+  // --------------------------------------------------------------------------
+  if (!isAdminUnlocked) {
+    return (
+      <div className="max-w-md mx-auto my-12 space-y-6">
+        <PageHeader
+          title="Admin Panel Locked"
+          description="Restricted administrative access for Bharatiya Samskruti Utsav 2026."
+          breadcrumbs={[
+            { label: "Dashboard", href: "/dashboard" },
+            { label: "User Management", href: "/users" },
+            { label: "Admin Access" },
+          ]}
+        />
+
+        <Card className="border-2 border-slate-300 shadow-xl overflow-hidden rounded-3xl">
+          <div className="bg-[#1C2B23] p-6 text-white text-center space-y-2">
+            <div className="h-14 w-14 rounded-2xl bg-amber-400 text-slate-900 flex items-center justify-center mx-auto mb-2 shadow-md">
+              <Lock className="h-7 w-7" />
+            </div>
+            <h2 className="text-xl font-black tracking-tight">Admin Console Restricted</h2>
+            <p className="text-xs text-slate-300 max-w-xs mx-auto">
+              Only authorized festival Admin (Chanakya) can manage accounts, roles, and event volunteers.
+            </p>
+          </div>
+
+          <CardContent className="p-6 space-y-4 bg-white">
+            <form onSubmit={handleUnlockAdmin} className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-bold text-slate-700 uppercase tracking-wider block">
+                  Enter Admin Password:
+                </label>
+                <Input
+                  type="password"
+                  placeholder="Enter authorized admin password"
+                  value={adminPasswordInput}
+                  onChange={(e) => {
+                    setAdminPasswordInput(e.target.value);
+                    setPasswordError(null);
+                  }}
+                  className="text-sm font-mono h-11 rounded-xl"
+                  autoFocus
+                />
+              </div>
+
+              {passwordError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 mt-0.5" />
+                  <span>{passwordError}</span>
+                </div>
+              )}
+
+              <Button
+                type="submit"
+                className="w-full bg-[#426C5B] hover:bg-[#325245] text-white font-extrabold h-11 rounded-xl shadow-sm text-sm"
+              >
+                Unlock Admin Console &rarr;
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Organization Members"
-        description="Manage Trust member accounts, assigned security roles, venue allocations, and account access statuses."
+        title="Super Admin Console: Members & Volunteers"
+        description="Super Administered by Chanakya. Complete master authority over organization members, volunteer venue postings, and security permissions."
         breadcrumbs={[
           { label: "Dashboard", href: "/dashboard" },
           { label: "User Management", href: "/users" },
-          { label: "Organization Members" },
+          { label: activeTab === "MEMBERS" ? "Organization Members" : "On-Ground Volunteers" },
         ]}
         actions={
-          <Button
-            size="sm"
-            onClick={() => setAddModalOpen(true)}
-            className="gap-2 font-medium"
-          >
-            <UserPlus className="h-4 w-4" />
-            <span>Add Member</span>
-          </Button>
+          <div className="flex items-center gap-2">
+            {activeTab === "MEMBERS" ? (
+              <Button
+                size="sm"
+                onClick={() => setAddModalOpen(true)}
+                className="gap-2 font-medium bg-[#426C5B] hover:bg-[#325245]"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>Add Member</span>
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={() => setAddVolModal(true)}
+                className="gap-2 font-medium bg-[#426C5B] hover:bg-[#325245]"
+              >
+                <UserPlus className="h-4 w-4" />
+                <span>+ Add Volunteer</span>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                sessionStorage.removeItem("bsu_admin_unlocked");
+                setIsAdminUnlocked(false);
+              }}
+              className="text-xs text-slate-600 gap-1.5"
+            >
+              <Lock className="h-3.5 w-3.5 text-slate-500" />
+              <span>Lock Admin</span>
+            </Button>
+          </div>
         }
       />
 
@@ -215,6 +377,143 @@ export default function OrganizationMembersPage() {
           <span>{notice}</span>
         </div>
       )}
+
+      {/* View Switcher Tabs: Organization Members vs On-Ground Volunteers */}
+      <div className="flex items-center gap-2 border-b border-border pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab("MEMBERS")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            activeTab === "MEMBERS"
+              ? "bg-[#426C5B] text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <Users className="h-4 w-4" />
+          <span>Organization Members</span>
+          <span className={`text-[10px] px-2 py-0.5 rounded-full ${activeTab === "MEMBERS" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"}`}>
+            {members.length}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab("VOLUNTEERS")}
+          className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center gap-2 ${
+            activeTab === "VOLUNTEERS"
+              ? "bg-[#426C5B] text-white shadow-xs"
+              : "text-slate-600 hover:bg-slate-100"
+          }`}
+        >
+          <UserCheck className="h-4 w-4" />
+          <span>On-Ground Volunteers (Event Assignment)</span>
+          <span className={`text-[10px] px-2 py-0.5 rounded-full ${activeTab === "VOLUNTEERS" ? "bg-white/20 text-white" : "bg-slate-200 text-slate-700"}`}>
+            {volunteers.length}
+          </span>
+        </button>
+      </div>
+
+      {activeTab === "VOLUNTEERS" ? (
+        /* ================================================================== */
+        /* VOLUNTEERS ON-GROUND EVENT ASSIGNMENT VIEW                         */
+        /* ================================================================== */
+        <div className="space-y-4">
+          <Card>
+            <CardHeader className="py-4 px-5 border-b border-border flex flex-row items-center justify-between">
+              <div>
+                <CardTitle className="text-base font-black text-slate-900">
+                  On-Ground Volunteers List
+                </CardTitle>
+                <CardDescription className="text-xs text-slate-500 mt-0.5">
+                  Volunteers have <strong>no website access or login credentials</strong>. Organizers maintain their details by name only to coordinate event & venue postings.
+                </CardDescription>
+              </div>
+              <Button
+                size="sm"
+                onClick={() => setAddVolModal(true)}
+                className="gap-1.5 font-bold bg-[#426C5B] hover:bg-[#325245]"
+              >
+                <UserPlus className="h-3.5 w-3.5" />
+                <span>+ Add Volunteer</span>
+              </Button>
+            </CardHeader>
+            <CardContent className="p-0">
+              <Table>
+                <TableHeader className="bg-[#FAFBF9]">
+                  <TableRow>
+                    <TableHead className="font-extrabold text-xs">Volunteer Name</TableHead>
+                    <TableHead className="font-extrabold text-xs">Assigned Event</TableHead>
+                    <TableHead className="font-extrabold text-xs">Assigned Venue</TableHead>
+                    <TableHead className="font-extrabold text-xs">Event Day</TableHead>
+                    <TableHead className="font-extrabold text-xs text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {volunteers.map((vol) => (
+                    <TableRow key={vol.id} className="hover:bg-slate-50">
+                      <TableCell className="font-black text-slate-900 text-sm">
+                        <div className="flex items-center gap-2">
+                          <span className="h-7 w-7 rounded-lg bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center justify-center">
+                            {vol.name.slice(0, 1)}
+                          </span>
+                          <span>{vol.name}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-xs font-semibold text-slate-800">
+                        {vol.assigned_event_name ? (
+                          <span className="font-bold text-[#426C5B]">{vol.assigned_event_name}</span>
+                        ) : (
+                          <span className="text-slate-400 italic">Unassigned</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {vol.assigned_venue_name ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-slate-700 bg-slate-100 px-2 py-0.5 rounded-md">
+                            <MapPin className="h-3 w-3 text-slate-500" />
+                            {vol.assigned_venue_name}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 italic">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {vol.event_day ? (
+                          <span className="inline-flex items-center gap-1 font-bold text-blue-900 bg-blue-50 px-2 py-0.5 rounded-md border border-blue-200">
+                            <Calendar className="h-3 w-3 text-blue-600" />
+                            Day {vol.event_day}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 italic">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setSelectedVol(vol);
+                            if (vol.assigned_event_name) setAssignEvent(vol.assigned_event_name);
+                            if (vol.assigned_venue_name) setAssignVenue(vol.assigned_venue_name);
+                            if (vol.event_day) setAssignDay(vol.event_day);
+                            setVolunteerAssignModal(true);
+                          }}
+                          className="text-xs font-bold gap-1"
+                        >
+                          <span>Assign / Move Venue</span>
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </div>
+      ) : (
+        /* ================================================================== */
+        /* ORGANIZATION MEMBERS VIEW                                          */
+        /* ================================================================== */
+        <div className="space-y-6">
 
       {/* Search and Filters Toolbar */}
       <Card>
@@ -242,8 +541,11 @@ export default function OrganizationMembersPage() {
                     <SelectItem value="ALL">All Roles</SelectItem>
                     <SelectItem value="super_admin">Super Admin</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
-                    <SelectItem value="registration_team">Registration Team</SelectItem>
+                    <SelectItem value="live_manager">Live Manager</SelectItem>
+                    <SelectItem value="organization_member">Organization Member</SelectItem>
+                    <SelectItem value="printing_desk">Printing Desk</SelectItem>
                     <SelectItem value="venue_coordinator">Venue Coordinator</SelectItem>
+                    <SelectItem value="registration_team">Registration Team</SelectItem>
                     <SelectItem value="data_entry">Data Entry</SelectItem>
                     <SelectItem value="viewer">Viewer</SelectItem>
                   </SelectContent>
@@ -487,6 +789,137 @@ export default function OrganizationMembersPage() {
           </Table>
         </CardContent>
       </Card>
+      </div>
+      )}
+
+      {/* Volunteer Assignment Dialog */}
+      <Dialog open={volunteerAssignModal} onOpenChange={setVolunteerAssignModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserCheck className="h-5 w-5 text-[#426C5B]" />
+              <span>Assign Volunteer: {selectedVol?.name}</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Assign on-ground coordination duties for a specific festival competition and venue.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Competition:</label>
+              <Select value={assignEvent} onValueChange={(val) => {
+                setAssignEvent(val);
+                if (val.includes("Bhagavad Gita") || val.includes("Rama Katha") || val.includes("Vakthruthvam")) {
+                  setAssignVenue("AGK Premises");
+                } else if (val.includes("Burrakatha") || val.includes("Janapada") || val.includes("Retro")) {
+                  setAssignVenue("Open Dias");
+                } else if (val.includes("Bhagavata") || val.includes("Jnana") || val.includes("Story") || val.includes("Harathi") || val.includes("Prerna")) {
+                  setAssignVenue("Sponsored Area");
+                } else {
+                  setAssignVenue("All Areas");
+                }
+              }}>
+                <SelectTrigger className="text-xs h-9">
+                  <SelectValue placeholder="Select Competition" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="Bhagavad Gita">భగవద్గీత (Bhagavad Gita) - AGK Premises</SelectItem>
+                  <SelectItem value="Bhagavata Padya Parayanam">భాగవత పద్య పారాయణం - Sponsored Area</SelectItem>
+                  <SelectItem value="Burrakatha">బుర్రకథ (Burrakatha) - Open Dias</SelectItem>
+                  <SelectItem value="Ramayanam (Written Exam)">రామాయణం (రాత పరీక్ష) - All Areas</SelectItem>
+                  <SelectItem value="Bharatiya Vignana Vaibhavam">భారతీయ విజ్ఞాన వైభవం - All Areas</SelectItem>
+                  <SelectItem value="Harathi Paatalu & Lali Patalu">హారతి పాటలు మరియు లాలి పాటలు - Sponsored Area</SelectItem>
+                  <SelectItem value="Rama Katha Sudha">రామకథా సుధ - AGK Premises</SelectItem>
+                  <SelectItem value="Jnana Sangamam (Quiz)">జ్ఞాన సంగమం (క్విజ్) - Sponsored Area</SelectItem>
+                  <SelectItem value="Janapada Nrutyalu">జానపద నృత్యాలు - Open Dias</SelectItem>
+                  <SelectItem value="Story Telling">కథా కథనం (Story Telling) - Sponsored Area</SelectItem>
+                  <SelectItem value="Craft Work">హస్తకళా వైభవం (Craft Work) - All Areas</SelectItem>
+                  <SelectItem value="Retro Indian Dressing 1980">1980 సాంప్రదాయ వస్త్రధారణ - Open Dias</SelectItem>
+                  <SelectItem value="Vakthruthvam (Elocution)">వక్తృత్వం (Elocution) - AGK Premises</SelectItem>
+                  <SelectItem value="Prerna Inspirational Songs & Dances">ప్రేరణాత్మక గీతాలు & నృత్యాలు - Sponsored Area</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Assigned Venue:</label>
+              <Select value={assignVenue} onValueChange={setAssignVenue}>
+                <SelectTrigger className="text-xs h-9">
+                  <SelectValue placeholder="Select Venue" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="AGK Premises">AGK Premises</SelectItem>
+                  <SelectItem value="Open Dias">Open Dias</SelectItem>
+                  <SelectItem value="Sponsored Area">Sponsored Area</SelectItem>
+                  <SelectItem value="All Areas">All Areas</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Event Day:</label>
+              <Select value={String(assignDay)} onValueChange={(val) => setAssignDay(Number(val) as 1 | 2 | 3)}>
+                <SelectTrigger className="text-xs h-9">
+                  <SelectValue placeholder="Select Day" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="1">Day 1 (17 Dec 2026)</SelectItem>
+                  <SelectItem value="2">Day 2 (18 Dec 2026)</SelectItem>
+                  <SelectItem value="3">Day 3 (19 Dec 2026)</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setVolunteerAssignModal(false)}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={handleAssignVolunteer} className="bg-[#426C5B] hover:bg-[#325245]">
+              Confirm Assignment
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add Volunteer Dialog */}
+      <Dialog open={addVolModal} onOpenChange={setAddVolModal}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <UserPlus className="h-5 w-5 text-[#426C5B]" />
+              <span>Add On-Ground Volunteer</span>
+            </DialogTitle>
+            <DialogDescription className="text-xs text-slate-500">
+              Volunteers do not receive site logins or access. Only their name is maintained to coordinate event postings.
+            </DialogDescription>
+          </DialogHeader>
+
+          <form onSubmit={handleAddVolunteer} className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <label className="text-xs font-bold text-slate-700">Volunteer Name *</label>
+              <Input
+                placeholder="e.g. Volunteer 4 or student name"
+                value={newVolName}
+                onChange={(e) => setNewVolName(e.target.value)}
+                className="text-xs h-9"
+                required
+                autoFocus
+              />
+            </div>
+
+            <DialogFooter>
+              <Button type="button" variant="outline" size="sm" onClick={() => setAddVolModal(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" size="sm" className="bg-[#426C5B] hover:bg-[#325245]">
+                Save Volunteer
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {/* Add Member Modal */}
       <Dialog open={addModalOpen} onOpenChange={setAddModalOpen}>
@@ -559,12 +992,15 @@ export default function OrganizationMembersPage() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="registration_team">Registration Team</SelectItem>
-                    <SelectItem value="venue_coordinator">Venue Coordinator</SelectItem>
-                    <SelectItem value="data_entry">Data Entry Operator</SelectItem>
-                    <SelectItem value="viewer">Viewer</SelectItem>
+                    <SelectItem value="organization_member">Organization Member (Lavanya / Tejaswi)</SelectItem>
+                    <SelectItem value="live_manager">Live Manager (Stages & LED)</SelectItem>
+                    <SelectItem value="printing_desk">Printing Desk (Judge Calling Sheets)</SelectItem>
                     <SelectItem value="admin">Admin</SelectItem>
                     <SelectItem value="super_admin">Super Admin</SelectItem>
+                    <SelectItem value="venue_coordinator">Venue Coordinator</SelectItem>
+                    <SelectItem value="registration_team">Registration Team</SelectItem>
+                    <SelectItem value="data_entry">Data Entry Operator</SelectItem>
+                    <SelectItem value="viewer">Viewer</SelectItem>
                   </SelectContent>
                 </Select>
               </div>

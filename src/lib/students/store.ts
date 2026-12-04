@@ -11,8 +11,9 @@ import {
 } from "@/types/student";
 import { InstitutionType } from "@/types/institution";
 import { INITIAL_INSTITUTIONS, INITIAL_BRANCHES } from "@/lib/institutions/store";
+import { SEED_PRE_STUDENTS } from "@/lib/registrations/seed-pre-registrations";
 
-let nextStudentNumber = 1;
+let nextStudentNumber = 17;
 
 export const INITIAL_CATEGORIES: StudentCategory[] = [
   {
@@ -249,7 +250,7 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   },
 ];
 
-export const INITIAL_STUDENTS: Student[] = [];
+export const INITIAL_STUDENTS: Student[] = [...SEED_PRE_STUDENTS];
 
 export function generateNextStudentCode(): string {
   const code = `STU-2026-${String(nextStudentNumber).padStart(5, "0")}`;
@@ -400,6 +401,156 @@ export function checkDuplicateStudent(
   }
 
   return { hasWarning: false };
+}
+
+export function getStudentsSnapshot() {
+  return {
+    students: [...INITIAL_STUDENTS],
+    nextStudentNumber,
+  };
+}
+
+export function hydrateStudentsSnapshot(snap: {
+  students?: Student[];
+  nextStudentNumber?: number;
+}) {
+  if (Array.isArray(snap.students) && snap.students.length > 0) {
+    INITIAL_STUDENTS.splice(0, INITIAL_STUDENTS.length, ...snap.students);
+  }
+  if (typeof snap.nextStudentNumber === "number" && snap.nextStudentNumber > nextStudentNumber) {
+    nextStudentNumber = snap.nextStudentNumber;
+  }
+}
+
+export function resolveClassGradeSmart(
+  classInput?: string,
+  categoryHint?: string,
+  institutionType?: InstitutionType
+): ClassGrade {
+  const raw = (classInput || "").trim().toLowerCase();
+  const catRaw = (categoryHint || "").trim().toLowerCase();
+
+  // 1. Direct match
+  if (raw) {
+    const direct = INITIAL_CLASSES.find(
+      (c) => c.class_name.toLowerCase() === raw || c.class_code.toLowerCase() === raw
+    );
+    if (direct) return direct;
+
+    // Normalize common formats: "7", "7th", "7th grade", "class 7", "vii", "inter 1st", "degree", etc.
+    if (/\blkg\b/.test(raw)) return INITIAL_CLASSES.find((c) => c.class_code === "CLS-LKG")!;
+    if (/\bukg\b/.test(raw)) return INITIAL_CLASSES.find((c) => c.class_code === "CLS-UKG")!;
+
+    const numMatch = raw.match(/\b(1[0-2]|[1-9])\b/);
+    if (numMatch) {
+      const n = parseInt(numMatch[1], 10);
+      if (n >= 1 && n <= 10) {
+        const code = `CLS-G${String(n).padStart(2, "0")}`;
+        const found = INITIAL_CLASSES.find((c) => c.class_code === code);
+        if (found) return found;
+      } else if (n === 11) {
+        return INITIAL_CLASSES.find((c) => c.category_code === "CAT-04" && c.institution_type === "COLLEGE") || INITIAL_CLASSES[12];
+      } else if (n === 12) {
+        return INITIAL_CLASSES.find((c) => c.category_code === "CAT-04" && c.institution_type === "COLLEGE") || INITIAL_CLASSES[13];
+      }
+    }
+
+    if (/\b(i|1st)\b/.test(raw) && !/inter|degree|pg|b\.|m\./.test(raw)) return INITIAL_CLASSES[2];
+    if (/\b(ii|2nd)\b/.test(raw) && !/inter|degree|pg|b\.|m\./.test(raw)) return INITIAL_CLASSES[3];
+    if (/\b(iii|3rd)\b/.test(raw)) return INITIAL_CLASSES[4];
+    if (/\b(iv|4th)\b/.test(raw)) return INITIAL_CLASSES[5];
+    if (/\b(v|5th)\b/.test(raw)) return INITIAL_CLASSES[6];
+    if (/\b(vi|6th)\b/.test(raw)) return INITIAL_CLASSES[7];
+    if (/\b(vii|7th)\b/.test(raw)) return INITIAL_CLASSES[8];
+    if (/\b(viii|8th)\b/.test(raw)) return INITIAL_CLASSES[9];
+    if (/\b(ix|9th)\b/.test(raw)) return INITIAL_CLASSES[10];
+    if (/\b(x|10th)\b/.test(raw)) return INITIAL_CLASSES[11];
+
+    if (/pg|m\.sc|m\.com|m\.a|mba|mca|m\.tech|post/i.test(raw)) {
+      return INITIAL_CLASSES[INITIAL_CLASSES.length - 1];
+    }
+    if (/degree|b\.sc|b\.com|b\.a|b\.tech|bba|bca|ug|bachelor/i.test(raw)) {
+      return INITIAL_CLASSES[INITIAL_CLASSES.length - 2];
+    }
+    if (/inter|jr\.?\s*inter|sr\.?\s*inter|\+1|\+2|puc/i.test(raw)) {
+      return INITIAL_CLASSES.find((c) => c.category_code === "CAT-04" && c.institution_type === "COLLEGE") || INITIAL_CLASSES[12];
+    }
+  }
+
+  // 2. Fallback from Category Hint
+  if (catRaw) {
+    if (catRaw.includes("sub")) return INITIAL_CLASSES[3]; // 2nd Class (Sub Juniors)
+    if (catRaw.includes("juniors - 2") || catRaw.includes("juniors 2") || catRaw.includes("jr 2")) {
+      return INITIAL_CLASSES[8]; // 7th Class (Juniors - 2)
+    }
+    if (catRaw.includes("juniors")) return INITIAL_CLASSES[6]; // 5th Class (Juniors - 1)
+    if (catRaw.includes("super")) return INITIAL_CLASSES[INITIAL_CLASSES.length - 2]; // Degree (Super Seniors)
+    if (catRaw.includes("senior")) {
+      return institutionType === "COLLEGE" ? INITIAL_CLASSES[12] : INITIAL_CLASSES[10]; // 9th / Inter (Seniors)
+    }
+  }
+
+  // 3. Default fallback
+  if (institutionType === "COLLEGE") {
+    return INITIAL_CLASSES[INITIAL_CLASSES.length - 2];
+  }
+  return INITIAL_CLASSES[6]; // 5th Class (Juniors - 1)
+}
+
+export function findOrCreateStudentRecord(params: {
+  studentName: string;
+  institution: {
+    id: string;
+    institution_code: string;
+    institution_name: string;
+    institution_type: InstitutionType;
+  };
+  classGrade: ClassGrade;
+  section?: string;
+  parentGuardianName?: string;
+  parentPhone: string;
+  institutionContactNumber?: string;
+}): Student {
+  const cleanName = params.studentName.trim();
+  const cleanPhone = params.parentPhone.trim();
+
+  const existing = INITIAL_STUDENTS.find(
+    (s) =>
+      s.institution_id === params.institution.id &&
+      s.student_name.trim().toLowerCase() === cleanName.toLowerCase() &&
+      s.class_id === params.classGrade.id
+  );
+  if (existing) return existing;
+
+  const code = generateNextStudentCode();
+  const now = new Date().toISOString();
+  const newStudent: Student = {
+    id: `stu-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    student_code: code,
+    student_name: cleanName,
+    institution_id: params.institution.id,
+    institution_name: params.institution.institution_name,
+    institution_code: params.institution.institution_code,
+    institution_type: params.institution.institution_type,
+    branch_id: null,
+    branch_name: null,
+    class_id: params.classGrade.id,
+    class_name: params.classGrade.class_name,
+    category_id: params.classGrade.category_id,
+    category_code: params.classGrade.category_code,
+    category_name: params.classGrade.category_name,
+    section: params.section?.trim() || null,
+    parent_guardian_name: params.parentGuardianName?.trim() || null,
+    parent_phone: cleanPhone,
+    institution_contact_number: params.institutionContactNumber?.trim() || undefined,
+    student_status: "ACTIVE",
+    created_at: now,
+    updated_at: now,
+    created_by: "excel-import",
+  };
+
+  INITIAL_STUDENTS.unshift(newStudent);
+  return newStudent;
 }
 
 export function getStudentStats(): StudentStats {

@@ -18,6 +18,7 @@ import {
   PublicDisplayPayload,
   PublicLiveCompetition,
   PublicUpcomingCompetition,
+  PublicCompletedCompetition,
   PublicVenueStatus,
   PublicScheduleEntry,
   VenueLivePublicStatus,
@@ -27,6 +28,7 @@ import { getVenues, getCompetitionById } from "@/lib/competitions/store";
 import { getRegistrationCutoffs } from "@/lib/cutoffs/store";
 import { getSchedules } from "@/lib/schedules/store";
 import { EVENT_INFO } from "@/lib/constants";
+import { getWinners } from "@/lib/winners/store";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 
 // ==============================================================================
@@ -344,7 +346,28 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
       pause_reason: s.current_pause_reason || null,
     }));
 
-  // B. Upcoming Competitions (STARTING_SOON, SCHEDULED, REGISTRATION_OPEN, REGISTRATION_CLOSED)
+  // B. Completed Competitions (COMPLETED or CANCELLED)
+  const allCompleted = getSessionExecutions().sessions.filter(
+    (s) => s.status === "COMPLETED" || s.status === "CANCELLED"
+  );
+  const dayCompleted = sessions.filter(
+    (s) => s.status === "COMPLETED" || s.status === "CANCELLED"
+  );
+  const displayCompleted = dayCompleted.length > 0 ? dayCompleted : allCompleted;
+
+  const completedCompetitions: PublicCompletedCompetition[] = displayCompleted.map((s) => ({
+    schedule_id: s.schedule_id,
+    competition_name_telugu: s.competition_name_telugu,
+    competition_name_english: s.competition_name_english,
+    venue_name: s.venue_name || "Unassigned Venue",
+    scheduled_start_time: s.scheduled_start_time,
+    actual_start_at: s.actual_start_at || null,
+    actual_completed_at: s.actual_completed_at || null,
+    status: s.status,
+    cancellation_reason: s.cancellation_reason || null,
+  }));
+
+  // C. Upcoming Competitions (STARTING_SOON, SCHEDULED, REGISTRATION_OPEN, REGISTRATION_CLOSED)
   // Sorted chronologically by scheduled_start_time
   const now = new Date();
   const currentMinutes = now.getHours() * 60 + now.getMinutes();
@@ -359,7 +382,6 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
         s.status === "REGISTRATION_CLOSED"
     )
     .sort((a, b) => a.scheduled_start_time.localeCompare(b.scheduled_start_time))
-    .slice(0, 8)
     .map((s) => {
       // Approximate time remaining
       const [h, m] = s.scheduled_start_time.split(":").map(Number);
@@ -473,10 +495,25 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
     hour12: true,
   });
 
+  const declaredWinners = getWinners().data.map((w) => ({
+    id: w.id,
+    competition_name_english: w.competition_name_english,
+    competition_name_telugu: w.competition_name_telugu,
+    category_name: w.category_name,
+    prize_title_english: w.prize_title_english,
+    prize_title_telugu: w.prize_title_telugu,
+    prize_rank: w.prize_rank,
+    token_number: w.token_number,
+    student_name: w.student_name,
+    institution_name: w.institution_name,
+    event_day: w.event_day,
+  }));
+
   return {
     settings,
     liveCompetitions,
     upcomingCompetitions,
+    completedCompetitions,
     venueStatuses,
     schedule,
     announcements: activeAnnouncements,
@@ -491,5 +528,30 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
       currentDate: currentDateStr,
     },
     serverTimeIST: nowIST,
+    winners: declaredWinners,
   };
+}
+
+export function getDisplaySnapshot() {
+  return {
+    displaySettings: { ...displaySettings },
+    announcements: [...announcements],
+    nextAnnouncementSeq,
+  };
+}
+
+export function hydrateDisplaySnapshot(snap: {
+  displaySettings?: DisplaySettings;
+  announcements?: LiveAnnouncement[];
+  nextAnnouncementSeq?: number;
+}) {
+  if (snap.displaySettings) {
+    displaySettings = { ...displaySettings, ...snap.displaySettings };
+  }
+  if (Array.isArray(snap.announcements)) {
+    announcements = [...snap.announcements];
+  }
+  if (typeof snap.nextAnnouncementSeq === "number" && snap.nextAnnouncementSeq > nextAnnouncementSeq) {
+    nextAnnouncementSeq = snap.nextAnnouncementSeq;
+  }
 }

@@ -230,13 +230,12 @@ export function CompetitionControlView({
   };
 
   const handleCorrection = () => {
-    if (!selectedSession || !correctionReason.trim()) return;
+    if (!selectedSession) return;
     startTransition(async () => {
       const res = await adminCorrectionAction({
         schedule_id: selectedSession.schedule_id,
         target_status: correctionTarget,
-        reason: correctionReason.trim(),
-        user_name: "Super Admin",
+        user_name: "Live Manager",
       });
       if (res.success && res.session) {
         setSessions((prev) =>
@@ -512,13 +511,14 @@ export function CompetitionControlView({
                       </>
                     )}
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
                       onClick={() => openAction(session, "CORRECTION")}
-                      className="text-xs h-7 px-1.5 text-slate-400 hover:text-slate-700"
-                      title="Exceptional Admin Status Override"
+                      className="text-xs h-7 px-2 text-[#426C5B] border-[#426C5B]/40 hover:bg-[#E8F0EB] hover:text-[#2A473B] font-semibold"
+                      title="Change Event Status"
                     >
-                      <Edit className="h-3.5 w-3.5" />
+                      <Edit className="h-3 w-3 mr-1" />
+                      <span>Status</span>
                     </Button>
                   </td>
                 </tr>
@@ -854,56 +854,53 @@ export function CompetitionControlView({
         </DialogContent>
       </Dialog>
 
-      {/* 7. EXCEPTIONAL ADMIN CORRECTION MODAL */}
+      {/* 7. EVENT STATUS CHANGE MODAL */}
       <Dialog open={activeModal === "CORRECTION"} onOpenChange={(open) => !open && setActiveModal(null)}>
         <DialogContent className="max-w-md bg-white">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-slate-900">
-              <ShieldAlert className="h-5 w-5 text-amber-600" />
-              Exceptional Admin Status Correction
+            <DialogTitle className="flex items-center gap-2 text-slate-900 text-base font-bold">
+              <Flame className="h-5 w-5 text-emerald-600" />
+              Change Event Status
             </DialogTitle>
             <DialogDescription className="text-slate-500 text-xs">
-              Override standard state machine transitions for exceptional administrative corrections. Every override is logged to the immutable audit ledger.
+              Quickly update the live status of this competition. Select the new status below and apply.
             </DialogDescription>
           </DialogHeader>
 
           {selectedSession && (
-            <div className="space-y-3 text-xs">
-              <div className="bg-amber-50 p-3 rounded-lg border border-amber-200">
-                <span className="font-bold text-amber-950 block">{selectedSession.competition_name_english}</span>
-                <span className="text-amber-800">Current Execution Status: {selectedSession.status}</span>
+            <div className="space-y-4 text-xs py-1">
+              <div className="bg-emerald-50/70 p-3.5 rounded-xl border border-emerald-200/80 space-y-1">
+                <span className="font-bold text-slate-900 block text-sm">
+                  {selectedSession.competition_name_english}
+                </span>
+                <div className="flex items-center gap-2 text-xs text-slate-600">
+                  <span>Current Execution Status:</span>
+                  <span className="font-bold text-emerald-900 bg-emerald-100/90 px-2 py-0.5 rounded-md border border-emerald-200">
+                    {selectedSession.status}
+                  </span>
+                </div>
               </div>
 
               <div>
-                <label className="font-medium text-slate-700 block mb-1">Target Override Status</label>
+                <label className="font-bold text-slate-700 block mb-1.5 text-xs uppercase tracking-wider">
+                  Select New Status:
+                </label>
                 <select
                   value={correctionTarget}
                   onChange={(e) => setCorrectionTarget(e.target.value as CompetitionExecutionStatus)}
-                  className="w-full text-xs bg-slate-50 border rounded p-1.5"
+                  className="w-full text-xs font-semibold bg-white border border-slate-300 rounded-xl p-2.5 text-slate-900 shadow-xs focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500"
                 >
-                  <option value="NOT_SCHEDULED">NOT_SCHEDULED</option>
-                  <option value="SCHEDULED">SCHEDULED</option>
-                  <option value="REGISTRATION_OPEN">REGISTRATION_OPEN</option>
-                  <option value="CLOSING_SOON">CLOSING_SOON</option>
-                  <option value="REGISTRATION_CLOSED">REGISTRATION_CLOSED</option>
-                  <option value="STARTING_SOON">STARTING_SOON</option>
-                  <option value="LIVE">LIVE</option>
-                  <option value="PAUSED">PAUSED</option>
-                  <option value="COMPLETED">COMPLETED</option>
-                  <option value="CANCELLED">CANCELLED</option>
+                  <option value="SCHEDULED">SCHEDULED (Scheduled to Run)</option>
+                  <option value="REGISTRATION_OPEN">REGISTRATION_OPEN (Open for Registrations)</option>
+                  <option value="CLOSING_SOON">CLOSING_SOON (Cutoff Imminent)</option>
+                  <option value="REGISTRATION_CLOSED">REGISTRATION_CLOSED (Registration Closed)</option>
+                  <option value="STARTING_SOON">STARTING_SOON (Starting in Venue Soon)</option>
+                  <option value="LIVE">LIVE (Currently On Stage)</option>
+                  <option value="PAUSED">PAUSED (Break / Intermission)</option>
+                  <option value="COMPLETED">COMPLETED (Event Finished)</option>
+                  <option value="CANCELLED">CANCELLED (Cancelled)</option>
+                  <option value="NOT_SCHEDULED">NOT_SCHEDULED (Not Scheduled)</option>
                 </select>
-              </div>
-
-              <div>
-                <label className="font-medium text-slate-700 block mb-1">
-                  Mandatory Audit Justification <span className="text-red-500">*</span>
-                </label>
-                <Textarea
-                  placeholder="Explain why this exceptional correction is required..."
-                  value={correctionReason}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setCorrectionReason(e.target.value)}
-                  className="text-xs min-h-[70px]"
-                />
               </div>
             </div>
           )}
@@ -918,8 +915,14 @@ export function CompetitionControlView({
             <Button variant="outline" size="sm" disabled={isPending} onClick={() => setActiveModal(null)}>
               Cancel
             </Button>
-            <Button variant="destructive" size="sm" disabled={isPending || correctionReason.trim().length < 5} onClick={handleCorrection} className="font-semibold">
-              {isPending ? "Applying..." : "Apply Admin Override"}
+            <Button
+              type="button"
+              size="sm"
+              disabled={isPending}
+              onClick={handleCorrection}
+              className="bg-[#426C5B] hover:bg-[#325245] text-white font-bold px-4"
+            >
+              {isPending ? "Updating Status..." : "Apply Status Change"}
             </Button>
           </DialogFooter>
         </DialogContent>

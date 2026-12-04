@@ -26,6 +26,7 @@ yarn-error.log*
 # local env files
 .env*.local
 .env
+.bsu-local-state.json
 
 # vercel
 .vercel

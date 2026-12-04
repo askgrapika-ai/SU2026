@@ -7,6 +7,9 @@ export type AccountStatus = "ACTIVE" | "INACTIVE" | "SUSPENDED";
 export type RoleName =
   | "super_admin"
   | "admin"
+  | "live_manager"
+  | "organization_member"
+  | "printing_desk"
   | "registration_team"
   | "venue_coordinator"
   | "data_entry"

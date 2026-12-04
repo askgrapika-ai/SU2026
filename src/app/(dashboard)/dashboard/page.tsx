@@ -23,8 +23,29 @@ import { EmptyState } from "@/components/shared/empty-state";
 import { EVENT_INFO, INITIAL_COMPETITIONS } from "@/lib/constants";
 import { DashboardCutoffWidget } from "@/components/cutoffs/dashboard-cutoff-widget";
 import Link from "next/link";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
+import { getPersistenceStatus } from "@/lib/persistence/cloud-store";
+import { getInstitutionStats } from "@/lib/institutions/store";
+import { getStudentStats } from "@/lib/students/store";
+import { getRegistrationStats, getRegistrations } from "@/lib/registrations/store";
+import { getWinnerStats } from "@/lib/winners/store";
+import { INITIAL_TEACHERS } from "@/lib/teachers/store";
+import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 
-export default function DashboardPage() {
+export const dynamic = "force-dynamic";
+
+export default async function DashboardPage() {
+  await ensureAppStateHydrated();
+
+  const instStats = getInstitutionStats();
+  const studentStats = getStudentStats();
+  const regStats = getRegistrationStats();
+  const winnerStats = getWinnerStats();
+  const persistence = getPersistenceStatus();
+  const allConfirmedRegs = getRegistrations({ status: "CONFIRMED", pageSize: 5000 }).data;
+  const presentCount = allConfirmedRegs.filter((r) => r.attendance_status === "PRESENT").length;
+  const recentLogs = INITIAL_ACTIVITY_LOGS.slice(0, 5);
+
   const day1Comps = INITIAL_COMPETITIONS.filter((c) => c.day === "Day 1");
   const day2Comps = INITIAL_COMPETITIONS.filter((c) => c.day === "Day 2");
   const day3Comps = INITIAL_COMPETITIONS.filter((c) => c.day === "Day 3");
@@ -67,12 +88,47 @@ export default function DashboardPage() {
           </div>
         </div>
 
-        {/* Phase 1 Advisory Notice */}
-        <div className="mt-5 flex items-center gap-2.5 rounded-xl bg-soft-green/60 border border-[#D5E3DA] p-3 text-xs text-[#315B49]">
-          <Info className="h-4 w-4 shrink-0 text-[#426C5B]" />
-          <span>
-            <strong>Phase 1 Foundation Active:</strong> All UI design system tokens, responsive layouts, Supabase schema definitions, and navigation structures are loaded. Operational counts will reflect real database records once enrollment modules are implemented in subsequent phases.
-          </span>
+        {/* Live System Status Notice */}
+        <div
+          className={`mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border p-3 text-xs ${
+            persistence.mode === "EPHEMERAL_MEMORY"
+              ? "bg-amber-50 border-amber-200 text-amber-900"
+              : "bg-soft-green/60 border-[#D5E3DA] text-[#315B49]"
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            <Info className="h-4 w-4 shrink-0" />
+            <span>
+              {persistence.mode === "SUPABASE_CLOUD" ? (
+                <>
+                  <strong>Cloud Database Connected (Supabase):</strong> All Excel uploads, desk check-ins, live stages, and declared winners are permanently synced.
+                </>
+              ) : persistence.mode === "LOCAL_DISK" ? (
+                <>
+                  <strong>Local Server Storage Active:</strong> Changes are saved locally. Add Supabase credentials in{" "}
+                  <Link href="/settings/database" className="underline font-semibold">Database Settings</Link> before deploying to Vercel.
+                </>
+              ) : (
+                <>
+                  <strong>Temporary Serverless Memory Mode:</strong> Connect Supabase credentials in Vercel Environment Variables so Excel uploads &amp; check-ins persist permanently.
+                </>
+              )}
+            </span>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <Link
+              href="/registrations/import"
+              className="px-3 py-1.5 rounded-lg bg-[#426C5B] text-white font-semibold hover:bg-[#315B49] transition-colors"
+            >
+              Upload Excel Sheet
+            </Link>
+            <Link
+              href="/registrations/pre"
+              className="px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-800 font-semibold hover:bg-slate-50 transition-colors"
+            >
+              Pre-Reg Desk ({presentCount} Present)
+            </Link>
+          </div>
         </div>
       </div>
 
@@ -82,72 +138,72 @@ export default function DashboardPage() {
       {/* 8 Required Summary Cards */}
       <DashboardSection
         title="Event Operations Summary"
-        description="Core metrics tracking institutional enrollment and student registrations"
+        description="Live operational metrics across institutions, students, registrations, and winners"
       >
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-4 gap-4">
           <OverviewCard
             title="Total Institutions"
-            value="0"
-            note="Registered schools & colleges"
+            value={instStats.totalInstitutions}
+            note={`${instStats.totalSchools} schools · ${instStats.totalColleges} colleges`}
             icon={Building2}
-            badge="Phase 3 Module"
-            isPlaceholder={true}
+            badge="Live Roster"
+            isPlaceholder={false}
           />
           <OverviewCard
-            title="Total Schools"
-            value="0"
-            note="Primary & high schools"
-            icon={Building2}
-            badge="Phase 3 Module"
-            isPlaceholder={true}
-          />
-          <OverviewCard
-            title="Total Colleges"
-            value="0"
-            note="Junior & degree colleges"
-            icon={GraduationCap}
-            badge="Phase 3 Module"
-            isPlaceholder={true}
+            title="Arrived / Present"
+            value={presentCount}
+            note={`Out of ${regStats.confirmedRegistrations} confirmed entries`}
+            icon={Users}
+            badge="Check-In Desk"
+            isPlaceholder={false}
           />
           <OverviewCard
             title="Total Students"
-            value="0"
+            value={studentStats.totalStudents}
             note="Master student repository"
-            icon={Users}
-            badge="Phase 4 Module"
-            isPlaceholder={true}
+            icon={GraduationCap}
+            badge="Live"
+            isPlaceholder={false}
           />
           <OverviewCard
             title="Total Registrations"
-            value="0"
+            value={regStats.totalRegistrations}
             note="Pre-reg + spot desk entries"
             icon={ClipboardList}
-            badge="Phase 5 Module"
-            isPlaceholder={true}
+            badge="Live"
+            isPlaceholder={false}
+          />
+          <OverviewCard
+            title="Winners Declared"
+            value={winnerStats.totalWinners}
+            note={`${winnerStats.whatsappSent} WhatsApp sent`}
+            icon={Trophy}
+            badge="Results Desk"
+            isPlaceholder={false}
           />
           <OverviewCard
             title="Total Teachers"
-            value="0"
+            value={INITIAL_TEACHERS.length}
             note="Assigned coordinators"
             icon={GraduationCap}
-            badge="Phase 4 Module"
-            isPlaceholder={true}
+            badge="Coordinators"
+            isPlaceholder={false}
           />
           <OverviewCard
             title="Total Competitions"
             value={INITIAL_COMPETITIONS.length}
-            note="Configured in master catalog"
+            note="Across 3 festival days"
             icon={Trophy}
-            badge="Phase 6 Module"
+            badge="Master Catalog"
             isPlaceholder={false}
           />
           <OverviewCard
             title="Group Registrations"
-            value="0"
+            value={regStats.groupRegistrations}
             note="Enrolled team entries"
             icon={Layers}
-            badge="Phase 5 Module"
-            isPlaceholder={true}
+            badge="Teams"
+            isPlaceholder={false}
           />
         </div>
       </DashboardSection>
@@ -278,28 +334,28 @@ export default function DashboardPage() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="p-4">
             <div className="text-xs font-medium text-ink-secondary">Pre-Registrations</div>
-            <div className="text-2xl font-bold text-ink-primary mt-1">0</div>
+            <div className="text-2xl font-bold text-ink-primary mt-1">{regStats.preRegistrations}</div>
             <p className="text-[11px] text-ink-muted mt-1">
-              Advance institution batches
+              Excel &amp; advance institution batches
             </p>
           </Card>
           <Card className="p-4">
             <div className="text-xs font-medium text-ink-secondary">Spot Registrations</div>
-            <div className="text-2xl font-bold text-ink-primary mt-1">0</div>
+            <div className="text-2xl font-bold text-ink-primary mt-1">{regStats.spotRegistrations}</div>
             <p className="text-[11px] text-ink-muted mt-1">
               On-ground event desk entries
             </p>
           </Card>
           <Card className="p-4">
             <div className="text-xs font-medium text-ink-secondary">Individual Entries</div>
-            <div className="text-2xl font-bold text-ink-primary mt-1">0</div>
+            <div className="text-2xl font-bold text-ink-primary mt-1">{regStats.individualRegistrations}</div>
             <p className="text-[11px] text-ink-muted mt-1">
               Single-participant entries
             </p>
           </Card>
           <Card className="p-4">
             <div className="text-xs font-medium text-ink-secondary">Group Teams</div>
-            <div className="text-2xl font-bold text-ink-primary mt-1">0</div>
+            <div className="text-2xl font-bold text-ink-primary mt-1">{regStats.groupRegistrations}</div>
             <p className="text-[11px] text-ink-muted mt-1">
               Multi-member cultural squads
             </p>
@@ -307,9 +363,9 @@ export default function DashboardPage() {
         </div>
       </DashboardSection>
 
-      {/* Section D & Section E: Recent Activity & Upcoming Competitions (Placeholders) */}
+      {/* Section D & Section E: Recent Activity & Quick Festival Desks */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Section D: Recent Activity Placeholder */}
+        {/* Section D: Recent Activity */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
@@ -323,37 +379,75 @@ export default function DashboardPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <EmptyState
-              icon={Clock}
-              title="Activity Logging Initialized"
-              description="System administrative actions (student creations, schedule adjustments, manual cutoff overrides) will appear in this real-time stream upon Phase 2 authentication and logging activation."
-              actionLabel="View Activity Log Schema"
-              actionHref="/users/activity-logs"
-            />
+            {recentLogs.length > 0 ? (
+              <div className="space-y-2.5">
+                {recentLogs.map((log) => (
+                  <div key={log.id} className="text-xs p-2.5 rounded-lg bg-[#F7F8F6] border border-border/60">
+                    <div className="flex items-center justify-between font-semibold text-ink-primary">
+                      <span>{log.action} · {log.module}</span>
+                      <span className="text-[10px] text-ink-muted">{log.user_name}</span>
+                    </div>
+                    <p className="text-[11px] text-ink-secondary mt-0.5 line-clamp-2">{log.description}</p>
+                  </div>
+                ))}
+                <Link
+                  href="/users/activity-logs"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline pt-1"
+                >
+                  <span>View full audit trail</span>
+                  <ArrowRight className="h-3 w-3" />
+                </Link>
+              </div>
+            ) : (
+              <EmptyState
+                icon={Clock}
+                title="Activity Logging Active"
+                description="Administrative actions (Excel imports, spot entries, check-ins, and winner declarations) appear here."
+                actionLabel="View Activity Logs"
+                actionHref="/users/activity-logs"
+              />
+            )}
           </CardContent>
         </Card>
 
-        {/* Section E: Upcoming Competitions Schedule Placeholder */}
+        {/* Section E: Festival Desk Shortcuts */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-sm font-semibold flex items-center justify-between">
               <span className="flex items-center gap-2">
                 <CalendarClock className="h-4 w-4 text-primary" />
-                Live Schedule Matrix
+                Festival Desks &amp; Live Displays
               </span>
               <Badge variant="outline" className="text-[10px]">
-                Timeline
+                Quick Launch
               </Badge>
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <EmptyState
-              icon={Calendar}
-              title="Schedules Ready for Allocation"
-              description="Venue allocations across Main Stage, Secondary Stage, Halls, and Rooms will populate here once schedules are established in Phase 7."
-              actionLabel="View 14 Competitions"
-              actionHref="/competitions"
-            />
+          <CardContent className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+            <Link href="/registrations/import" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">1. Upload Akondi Excel</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Import spreadsheet &amp; assign tokens</div>
+            </Link>
+            <Link href="/registrations/pre" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">2. Pre-Registration Desk</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Check in arrived participants</div>
+            </Link>
+            <Link href="/registrations/spot" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">3. Spot Registration Desk</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Fast on-ground token counter</div>
+            </Link>
+            <Link href="/winners" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">4. Winners &amp; WhatsApp</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Assign prizes &amp; 1-click WhatsApp</div>
+            </Link>
+            <Link href="/display/main" target="_blank" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">5. Public LED Display</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Full-screen venue monitor</div>
+            </Link>
+            <Link href="/display/qr" target="_blank" className="p-3 rounded-xl border border-border hover:bg-soft-green/40 transition-colors">
+              <div className="font-bold text-ink-primary">6. Printable QR Poster</div>
+              <div className="text-[11px] text-ink-secondary mt-0.5">Live mobile feed (/m) for phones</div>
+            </Link>
           </CardContent>
         </Card>
       </div>

@@ -18,21 +18,25 @@ import {
   getPublicDisplayData,
 } from "@/lib/display/store";
 import { getCurrentUser } from "@/lib/auth/server";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 function revalidateDisplayRoutes() {
   revalidatePath("/display/main");
   revalidatePath("/display");
+  revalidatePath("/m");
   revalidatePath("/settings/display");
   revalidatePath("/live/display-settings");
 }
 
 export async function getDisplaySettingsAction(): Promise<DisplaySettings> {
+  await ensureAppStateHydrated();
   return getDisplaySettings();
 }
 
 export async function updateDisplaySettingsAction(
   input: Partial<DisplaySettings>
 ): Promise<{ success: boolean; message: string; settings?: DisplaySettings }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   if (!user) {
     return { success: false, message: "Authentication required to update display settings." };
@@ -48,6 +52,7 @@ export async function updateDisplaySettingsAction(
   }
 
   const updated = updateDisplaySettings(input, user.full_name);
+  await persistAppState(["display"]);
   revalidateDisplayRoutes();
   return { success: true, message: "Display settings updated successfully.", settings: updated };
 }
@@ -74,12 +79,14 @@ export async function setRotationIntervalAction(
 }
 
 export async function getAnnouncementsAction(): Promise<LiveAnnouncement[]> {
+  await ensureAppStateHydrated();
   return getAnnouncements();
 }
 
 export async function createAnnouncementAction(
   input: CreateAnnouncementInput
 ): Promise<{ success: boolean; message: string; announcement?: LiveAnnouncement }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   if (!user) {
     return { success: false, message: "Authentication required to create announcements." };
@@ -95,6 +102,7 @@ export async function createAnnouncementAction(
 
   const result = createAnnouncement(input, user.full_name);
   if (result.success) {
+    await persistAppState(["display"]);
     revalidateDisplayRoutes();
   }
   return result;
@@ -104,6 +112,7 @@ export async function updateAnnouncementAction(
   id: string,
   input: UpdateAnnouncementInput
 ): Promise<{ success: boolean; message: string; announcement?: LiveAnnouncement }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   if (!user) {
     return { success: false, message: "Authentication required to modify announcements." };
@@ -119,6 +128,7 @@ export async function updateAnnouncementAction(
 
   const result = updateAnnouncement(id, input, user.full_name);
   if (result.success) {
+    await persistAppState(["display"]);
     revalidateDisplayRoutes();
   }
   return result;
@@ -127,6 +137,7 @@ export async function updateAnnouncementAction(
 export async function deleteAnnouncementAction(
   id: string
 ): Promise<{ success: boolean; message: string }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   if (!user) {
     return { success: false, message: "Authentication required to remove announcements." };
@@ -142,6 +153,7 @@ export async function deleteAnnouncementAction(
 
   const result = deleteAnnouncement(id, user.full_name);
   if (result.success) {
+    await persistAppState(["display"]);
     revalidateDisplayRoutes();
   }
   return result;
@@ -150,5 +162,6 @@ export async function deleteAnnouncementAction(
 export async function getPublicDisplayDataAction(
   day?: 1 | 2 | 3
 ): Promise<PublicDisplayPayload> {
+  await ensureAppStateHydrated();
   return getPublicDisplayData(day);
 }

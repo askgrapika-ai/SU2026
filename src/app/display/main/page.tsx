@@ -2,6 +2,7 @@ import React from "react";
 import { Metadata } from "next";
 import { getPublicDisplayData } from "@/lib/display/store";
 import { UnifiedLiveDisplayView } from "@/components/display/unified-live-display-view";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function PublicLiveDisplayPage() {
+  await ensureAppStateHydrated();
   const initialData = getPublicDisplayData();
 
   return <UnifiedLiveDisplayView initialData={initialData} />;

@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { ChevronDown, ChevronRight, X } from "lucide-react";
+import { ChevronDown, ChevronRight, X, ShieldAlert } from "lucide-react";
 import { NAVIGATION_ITEMS } from "@/config/navigation";
 import { cn } from "@/lib/utils";
+import { UserProfile } from "@/types/auth";
 import {
   Tooltip,
   TooltipContent,
@@ -27,6 +28,59 @@ export function AppSidebar({
   onCloseMobile,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+
+  useEffect(() => {
+    fetch("/api/auth/me")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data?.user) setCurrentUser(data.user);
+      })
+      .catch(() => {});
+  }, []);
+
+  const role = currentUser?.role;
+
+  // Role-based visibility filtering
+  const visibleNavItems = NAVIGATION_ITEMS.filter((item) => {
+    if (!role || role === "admin" || role === "super_admin") return true;
+
+    if (role === "printing_desk") {
+      // Strictly isolate to Judge Calling Sheets
+      return item.href === "/reports";
+    }
+
+    if (role === "live_manager") {
+      // Live Manager: live progression, slot adjusting, rescheduling, and LED display
+      const allowed = ["/dashboard", "/live", "/event", "/winners"];
+      return allowed.includes(item.href);
+    }
+
+    if (role === "organization_member") {
+      // Organization members (Lavanya & Tejaswi) manage Fast Spot & Pre-registration
+      // Venues, Timings, LED Display, Admin Panel are managed by Admin Chanakya
+      const allowed = ["/dashboard", "/students", "/registrations", "/attendance", "/institutions", "/winners"];
+      return allowed.includes(item.href);
+    }
+
+    return true;
+  }).map((item) => {
+    if (role === "printing_desk" && item.href === "/reports") {
+      return {
+        ...item,
+        subItems: item.subItems?.filter((sub) => sub.href === "/reports/judge-sheets"),
+      };
+    }
+    if (role === "live_manager" && item.href === "/event") {
+      return {
+        ...item,
+        subItems: item.subItems?.filter((sub) =>
+          ["/event/schedules", "/event/timetable", "/event/venue-schedule", "/event/timeline"].includes(sub.href)
+        ),
+      };
+    }
+    return item;
+  });
   // Open submenus by default if active or track open state
   const [openMenus, setOpenMenus] = useState<Record<string, boolean>>({
     Institutions: false,
@@ -118,7 +172,7 @@ export function AppSidebar({
 
         {/* Scrollable Navigation Items */}
         <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1">
-          {NAVIGATION_ITEMS.map((item) => {
+          {visibleNavItems.map((item) => {
             const Icon = item.icon;
             const active = isItemActive(item.href);
             const hasSub = item.subItems && item.subItems.length > 0;

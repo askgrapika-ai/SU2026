@@ -23,10 +23,22 @@ import {
   RegistrationStats,
   ExcelImportRow,
   ExcelImportValidationResult,
+  AttendanceStatus,
+  ExternalRegistrationPayload,
+  ExternalRegistrationResult,
 } from "@/types/registration";
 import { STUDENT_CATEGORIES, INITIAL_COMPETITIONS } from "@/lib/constants";
-import { INITIAL_STUDENTS, INITIAL_CLASSES, getStudentById } from "@/lib/students/store";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
+import {
+  INITIAL_STUDENTS,
+  INITIAL_CLASSES,
+  getStudentById,
+  resolveClassGradeSmart,
+  findOrCreateStudentRecord,
+} from "@/lib/students/store";
+import {
+  INITIAL_INSTITUTIONS,
+  findOrCreateInstitutionRecord,
+} from "@/lib/institutions/store";
 
 // =====================================================================
 // CUTOFF VALIDATOR HOOK (Phase 9 Integration without circular import)
@@ -77,25 +89,49 @@ export function getCompetitionById(idOrCode: string): Competition | undefined {
   );
 }
 
-// =====================================================================
-// 2. ATOMIC SEQUENCE COUNTERS & PER-COMPETITION TOKEN GENERATOR
-// =====================================================================
-let regSequence = 0;
-let teamSequence = 0;
-
-// Per-competition sequential token counters starting from 1 for each competition
-const competitionTokenCounters: Record<string, number> = {};
-
 import { COMPETITION_TOKEN_PREFIXES, DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
+import { SEED_PRE_REGISTRATIONS } from "./seed-pre-registrations";
+
+// =====================================================================
+// 2 & 3. ATOMIC SEQUENCE COUNTERS & GLOBAL PERSISTENCE BACKING
+// =====================================================================
+const initialRegistrations: Registration[] = [...SEED_PRE_REGISTRATIONS];
+
+interface GlobalRegistrationStore {
+  registrations: Registration[];
+  regSequence: number;
+  teamSequence: number;
+  competitionTokenCounters: Record<string, number>;
+}
+
+const gReg = globalThis as unknown as { __BSU_REG_STORE__?: GlobalRegistrationStore };
+if (!gReg.__BSU_REG_STORE__) {
+  gReg.__BSU_REG_STORE__ = {
+    registrations: [...initialRegistrations],
+    regSequence: 16,
+    teamSequence: 0,
+    competitionTokenCounters: {
+      "COMP-01": 6,
+      "COMP-02": 4,
+      "COMP-04": 4,
+      "COMP-05": 3,
+      "COMP-06": 1,
+      "COMP-07": 1,
+    },
+  };
+}
+
+const regStore = gReg.__BSU_REG_STORE__!;
+const registrations = regStore.registrations;
 
 export function getNextRegistrationCode(): string {
-  regSequence += 1;
-  return "REG-2026-" + String(regSequence).padStart(5, "0");
+  regStore.regSequence += 1;
+  return "REG-2026-" + String(regStore.regSequence).padStart(5, "0");
 }
 
 export function getNextTeamCode(): string {
-  teamSequence += 1;
-  return "TEAM-2026-" + String(teamSequence).padStart(5, "0");
+  regStore.teamSequence += 1;
+  return "TEAM-2026-" + String(regStore.teamSequence).padStart(5, "0");
 }
 
 export function getNextCompetitionToken(competitionCodeOrId: string): string {
@@ -103,23 +139,45 @@ export function getNextCompetitionToken(competitionCodeOrId: string): string {
   const code = comp?.competition_code || competitionCodeOrId.toUpperCase();
   const prefix = COMPETITION_TOKEN_PREFIXES[code] || code.replace("COMP-", "T");
 
-  const currentCount = competitionTokenCounters[code] || 0;
+  const currentCount = regStore.competitionTokenCounters[code] || 0;
   const nextCount = currentCount + 1;
-  competitionTokenCounters[code] = nextCount;
+  regStore.competitionTokenCounters[code] = nextCount;
 
   return `${prefix}-${String(nextCount).padStart(2, "0")}`;
 }
 
-// =====================================================================
-// 3. INITIAL SEED REGISTRATIONS
-// =====================================================================
-/**
- * Clean registration store ready for live event participant registrations.
- */
-const initialRegistrations: Registration[] = [];
+export function getRegistrationsSnapshot() {
+  return {
+    registrations: [...regStore.registrations],
+    regSequence: regStore.regSequence,
+    teamSequence: regStore.teamSequence,
+    competitionTokenCounters: { ...regStore.competitionTokenCounters },
+  };
+}
 
-// Global in-memory list
-const registrations: Registration[] = [...initialRegistrations];
+export function hydrateRegistrationsSnapshot(snap: {
+  registrations?: Registration[];
+  regSequence?: number;
+  teamSequence?: number;
+  competitionTokenCounters?: Record<string, number>;
+}) {
+  if (Array.isArray(snap.registrations) && snap.registrations.length > 0) {
+    regStore.registrations.splice(0, regStore.registrations.length, ...snap.registrations);
+  }
+  if (typeof snap.regSequence === "number" && snap.regSequence > regStore.regSequence) {
+    regStore.regSequence = snap.regSequence;
+  }
+  if (typeof snap.teamSequence === "number" && snap.teamSequence > regStore.teamSequence) {
+    regStore.teamSequence = snap.teamSequence;
+  }
+  if (snap.competitionTokenCounters) {
+    for (const [k, v] of Object.entries(snap.competitionTokenCounters)) {
+      if (typeof v === "number" && v > (regStore.competitionTokenCounters[k] || 0)) {
+        regStore.competitionTokenCounters[k] = v;
+      }
+    }
+  }
+}
 
 export { initialRegistrations as INITIAL_REGISTRATIONS };
 
@@ -280,6 +338,11 @@ export function getRegistrations(params: RegistrationFilterParams = {}): {
     filtered = filtered.filter((r) => r.registration_status === params.status);
   }
 
+  // 10. Attendance Status Filter (NOT_ARRIVED / PRESENT / ABSENT)
+  if (params.attendanceStatus && params.attendanceStatus !== "ALL") {
+    filtered = filtered.filter((r) => (r.attendance_status || "NOT_ARRIVED") === params.attendanceStatus);
+  }
+
   // Sorting
   const sortBy = params.sortBy || "registered_at";
   const sortOrder = params.sortOrder || "desc";
@@ -373,8 +436,8 @@ export function createIndividualRegistration(
     };
   }
 
-  // 4b. Phase 9 Backend Cutoff Enforcement (Authoritative Server Deadline Check)
-  if (cutoffValidatorFn) {
+  // 4b. Phase 9 Backend Cutoff Enforcement (Authoritative Server Deadline Check for Spot Registrations)
+  if (cutoffValidatorFn && input.registrationType !== "PRE_REGISTRATION") {
     const cutoffCheck = cutoffValidatorFn(competition.id, (input as any).scheduleId);
     if (!cutoffCheck.is_allowed) {
       return {
@@ -388,8 +451,15 @@ export function createIndividualRegistration(
   const newRegistrationCode = getNextRegistrationCode();
   const tokenNumber = getNextCompetitionToken(competition.competition_code);
 
+  const compAny = competition as any;
+  const effectiveVenue =
+    compAny.venue_name ||
+    (compAny.venue_id === "ven-sa" ? "Sponsored Area" :
+     compAny.venue_id === "ven-od" ? "Open Dias" :
+     compAny.venue_id === "ven-all" ? "All Areas" : "AGK Premises");
+
   const newReg: Registration = {
-    id: `reg-${Date.now()}`,
+    id: `reg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     registration_code: newRegistrationCode,
     registration_type: input.registrationType,
     participation_type: "INDIVIDUAL",
@@ -407,9 +477,12 @@ export function createIndividualRegistration(
     category_name: student.category_name,
     event_day: input.eventDay || competition.event_day,
     registration_status: "CONFIRMED",
+    attendance_status: input.registrationType === "PRE_REGISTRATION" ? "NOT_ARRIVED" : "PRESENT",
     token_number: tokenNumber,
-    venue_name: DEFAULT_FESTIVAL_VENUE,
+    venue_name: effectiveVenue,
     scheduled_time: DEFAULT_FESTIVAL_TIME,
+    place_name: (input as any).placeName || null,
+    attendance_notes: (input as any).notes || null,
     registered_at: new Date().toISOString(),
     registered_by: "usr-admin",
     registered_by_name: actorName,
@@ -560,6 +633,13 @@ export function createGroupRegistration(
 
   const newRegId = `reg-${Date.now()}`;
 
+  const compGroupAny = competition as any;
+  const effectiveGroupVenue =
+    compGroupAny.venue_name ||
+    (compGroupAny.venue_id === "ven-sa" ? "Sponsored Area" :
+     compGroupAny.venue_id === "ven-od" ? "Open Dias" :
+     compGroupAny.venue_id === "ven-all" ? "All Areas" : "AGK Premises");
+
   const newReg: Registration = {
     id: newRegId,
     registration_code: newRegistrationCode,
@@ -580,24 +660,26 @@ export function createGroupRegistration(
     event_day: input.eventDay || competition.event_day,
     registration_status: "CONFIRMED",
     token_number: tokenNumber,
-    venue_name: DEFAULT_FESTIVAL_VENUE,
+    venue_name: effectiveGroupVenue,
     scheduled_time: DEFAULT_FESTIVAL_TIME,
     registered_at: new Date().toISOString(),
     registered_by: "usr-admin",
     registered_by_name: actorName,
     updated_at: new Date().toISOString(),
+    place_name: input.placeName || null,
+    team_member_names: input.additionalMemberNames || [],
     students: regStudents,
     team: {
       id: `team-${Date.now()}`,
       team_code: newTeamCode,
-      team_name: input.teamName,
+      team_name: input.teamName || `${leader.student_name}'s Group`,
       registration_id: newRegId,
       competition_id: competition.id,
       institution_id: primaryStudent.institution_id,
       branch_id: input.branchId || primaryStudent.branch_id,
       team_leader_student_id: leaderId,
       team_leader_name: leader.student_name,
-      member_count: memberStudents.length,
+      member_count: 1 + (input.additionalMemberNames?.length || 0),
       members: teamMembers,
     },
   };
@@ -662,6 +744,295 @@ export function updateRegistration(
 
   reg.updated_at = new Date().toISOString();
   return { success: true, data: reg };
+}
+
+// =====================================================================
+// 9.5 ATTENDANCE & VERIFICATION CONTROLLERS
+// =====================================================================
+export function markRegistrationAttendance(
+  idOrCode: string,
+  status: AttendanceStatus,
+  actorName: string = "Pre-Registration Desk",
+  notes?: string
+): { success: boolean; data?: Registration; error?: string } {
+  const reg = registrations.find(
+    (r) => r.id === idOrCode || r.registration_code === idOrCode
+  );
+  if (!reg) {
+    return { success: false, error: "Registration record not found." };
+  }
+
+  reg.attendance_status = status;
+  reg.verified_at = status === "NOT_ARRIVED" ? null : new Date().toISOString();
+  reg.verified_by_name = status === "NOT_ARRIVED" ? null : actorName;
+  if (notes !== undefined) {
+    reg.attendance_notes = notes;
+  }
+  reg.updated_at = new Date().toISOString();
+
+  return { success: true, data: reg };
+}
+
+export function batchMarkSchoolAttendance(
+  institutionId: string,
+  updates: { registrationId: string; status: AttendanceStatus }[],
+  actorName: string = "Pre-Registration Desk"
+): { success: boolean; count: number; error?: string } {
+  let updatedCount = 0;
+  const now = new Date().toISOString();
+
+  for (const item of updates) {
+    const reg = registrations.find(
+      (r) =>
+        (r.id === item.registrationId || r.registration_code === item.registrationId) &&
+        r.institution_id === institutionId
+    );
+    if (reg) {
+      reg.attendance_status = item.status;
+      reg.verified_at = item.status === "NOT_ARRIVED" ? null : now;
+      reg.verified_by_name = item.status === "NOT_ARRIVED" ? null : actorName;
+      reg.updated_at = now;
+      updatedCount++;
+    }
+  }
+
+  return { success: true, count: updatedCount };
+}
+
+export function getPresentRegistrationsForCompetition(
+  competitionIdOrCode: string,
+  eventDay?: number
+): Registration[] {
+  const comp = getCompetitionById(competitionIdOrCode);
+  const targetId = comp?.id || competitionIdOrCode;
+  const targetCode = comp?.competition_code || competitionIdOrCode;
+
+  return registrations
+    .filter((r) => {
+      const matchesComp =
+        r.competition_id === targetId ||
+        r.competition_code === targetCode ||
+        (comp && r.competition_name_english.toLowerCase() === comp.name_english.toLowerCase());
+      const matchesDay = eventDay ? r.event_day === eventDay : true;
+      const isPresent = r.attendance_status === "PRESENT";
+      const isConfirmed = r.registration_status === "CONFIRMED";
+      return matchesComp && matchesDay && isPresent && isConfirmed;
+    })
+    .sort((a, b) => {
+      const tokenA = a.token_number || a.registration_code;
+      const tokenB = b.token_number || b.registration_code;
+      return tokenA.localeCompare(tokenB, undefined, { numeric: true });
+    });
+}
+
+// =====================================================================
+// 9.6 EXTERNAL WEBHOOK PRE-REGISTRATION HANDLER
+// =====================================================================
+export function createExternalPreRegistration(
+  payload: ExternalRegistrationPayload
+): ExternalRegistrationResult {
+  if (!payload.student_name || !payload.student_name.trim()) {
+    return { success: false, error: "student_name is required" };
+  }
+  if (!payload.phone || !payload.phone.trim()) {
+    return { success: false, error: "phone number is required" };
+  }
+  if (!payload.institution_name || !payload.institution_name.trim()) {
+    return { success: false, error: "institution_name is required" };
+  }
+
+  // 1. Resolve Competition
+  let comp: Competition | undefined;
+  if (payload.competition_code) {
+    comp = getCompetitionById(payload.competition_code);
+  }
+  if (!comp && payload.competition_name) {
+    const q = payload.competition_name.toLowerCase().trim();
+    comp = COMPETITIONS_CATALOG.find(
+      (c) =>
+        c.name_english.toLowerCase().includes(q) ||
+        c.name_telugu.toLowerCase().includes(q) ||
+        c.competition_code.toLowerCase() === q
+    );
+  }
+  if (!comp) {
+    // Default to first individual competition (Bhagavad Gita) if not specified
+    comp = COMPETITIONS_CATALOG[0];
+  }
+
+  // 2. Resolve Category
+  let categoryName: any = "Juniors - 1";
+  let categoryCode: any = "CAT_JUNIORS_1";
+  const catInput = (payload.category_name || "").toLowerCase();
+  const classInput = (payload.class_name || "").toLowerCase();
+
+  if (
+    catInput.includes("sub") ||
+    classInput.includes("1") ||
+    classInput.includes("2") ||
+    classInput.includes("3") ||
+    classInput.includes("4") ||
+    classInput.includes("lkg") ||
+    classInput.includes("ukg")
+  ) {
+    categoryName = "Sub Juniors";
+    categoryCode = "CAT_SUB_JUNIORS";
+  } else if (
+    catInput.includes("juniors - 2") ||
+    catInput.includes("juniors 2") ||
+    classInput.includes("8") ||
+    classInput.includes("9") ||
+    classInput.includes("10")
+  ) {
+    categoryName = "Juniors - 2";
+    categoryCode = "CAT_JUNIORS_2";
+  } else if (
+    catInput.includes("super") ||
+    classInput.includes("degree") ||
+    classInput.includes("b.sc") ||
+    classInput.includes("b.com") ||
+    classInput.includes("b.tech") ||
+    classInput.includes("pg")
+  ) {
+    categoryName = "Super Seniors";
+    categoryCode = "CAT_SUPER_SENIORS";
+  } else if (
+    catInput.includes("senior") ||
+    classInput.includes("inter") ||
+    classInput.includes("11") ||
+    classInput.includes("12")
+  ) {
+    categoryName = "Seniors";
+    categoryCode = "CAT_SENIORS";
+  } else {
+    categoryName = "Juniors - 1";
+    categoryCode = "CAT_JUNIORS_1";
+  }
+
+  // 3. Duplicate check (4-point rule)
+  const normName = payload.student_name.trim().toLowerCase();
+  const normInst = payload.institution_name.trim().toLowerCase();
+  const normCompId = comp.id;
+
+  const existing = registrations.find((r) => {
+    if (r.registration_status !== "CONFIRMED") return false;
+    if (r.competition_id !== normCompId) return false;
+    const instMatch = r.institution_name.trim().toLowerCase() === normInst;
+    if (!instMatch) return false;
+    return r.students.some((st) => st.student_name.trim().toLowerCase() === normName);
+  });
+
+  if (existing) {
+    return {
+      success: true,
+      is_existing: true,
+      registration_code: existing.registration_code,
+      token_number: existing.token_number,
+      student_name: existing.students[0]?.student_name || payload.student_name,
+      competition: existing.competition_name_english,
+      event_day: existing.event_day,
+      attendance_status: existing.attendance_status || "NOT_ARRIVED",
+      message: `Registration already exists with code ${existing.registration_code} and token ${existing.token_number}.`,
+    };
+  }
+
+  // 4. Generate Codes
+  const newRegistrationCode = getNextRegistrationCode();
+  const tokenNumber = getNextCompetitionToken(comp.competition_code);
+  const studentCode = `STU-EXT-${String(Date.now()).slice(-5)}`;
+
+  const studentObj: any = {
+    student_id: `stu-${Date.now()}`,
+    student_code: studentCode,
+    student_name: payload.student_name.trim(),
+    institution_id: `inst-ext`,
+    institution_name: payload.institution_name.trim(),
+    branch_id: null,
+    branch_name: null,
+    class_id: `cls-ext`,
+    class_name: payload.class_name || "General",
+    category_id: `cat-${String(categoryCode).toLowerCase()}`,
+    category_code: categoryCode,
+    category_name: categoryName,
+    parent_phone: payload.phone.trim(),
+    participation_role: "PARTICIPANT",
+  };
+
+  const compAny = comp as any;
+  const effectiveVenue =
+    compAny.venue_name ||
+    (compAny.venue_id === "ven-sa"
+      ? "Sponsored Area"
+      : compAny.venue_id === "ven-od"
+      ? "Open Dias"
+      : compAny.venue_id === "ven-all"
+      ? "All Areas"
+      : "AGK Premises");
+
+  const notesParts: string[] = [];
+  if (payload.external_reference_id) {
+    notesParts.push(`Online Web Receipt: #${payload.external_reference_id}`);
+  }
+  notesParts.push(`Phone: ${payload.phone.trim()}`);
+  if (payload.email) {
+    notesParts.push(`Email: ${payload.email.trim()}`);
+  }
+  if (payload.gender) {
+    notesParts.push(`Gender: ${payload.gender.trim()}`);
+  }
+  if (payload.dob) {
+    notesParts.push(`DOB: ${payload.dob.trim()}`);
+  }
+  if (payload.audio_url) {
+    notesParts.push(`Audio: ${payload.audio_url.trim()}`);
+  }
+  if (payload.notes) {
+    notesParts.push(`Note: ${payload.notes.trim()}`);
+  }
+
+  const newReg: Registration = {
+    id: `reg-ext-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    registration_code: newRegistrationCode,
+    registration_type: "PRE_REGISTRATION",
+    participation_type: "INDIVIDUAL",
+    competition_id: comp.id,
+    competition_code: comp.competition_code,
+    competition_name_english: comp.name_english,
+    competition_name_telugu: comp.name_telugu,
+    institution_id: `inst-ext`,
+    institution_name: payload.institution_name.trim(),
+    institution_code: "INST-ONLINE",
+    branch_id: null,
+    branch_name: null,
+    category_id: `cat-${String(categoryCode).toLowerCase()}`,
+    category_code: categoryCode,
+    category_name: categoryName,
+    event_day: comp.event_day,
+    registration_status: "CONFIRMED",
+    attendance_status: "NOT_ARRIVED",
+    registered_at: new Date().toISOString(),
+    registered_by_name: "Akondi Trust Website (Online Pre-Reg)",
+    updated_at: new Date().toISOString(),
+    token_number: tokenNumber,
+    venue_name: effectiveVenue,
+    scheduled_time: DEFAULT_FESTIVAL_TIME,
+    place_name: payload.city?.trim() || "Amalapuram",
+    attendance_notes: notesParts.join(" | "),
+    students: [studentObj],
+  };
+
+  registrations.push(newReg);
+
+  return {
+    success: true,
+    registration_code: newReg.registration_code,
+    token_number: newReg.token_number,
+    student_name: studentObj.student_name,
+    competition: comp.name_english,
+    event_day: comp.event_day,
+    attendance_status: newReg.attendance_status,
+    message: `Pre-registration successfully created! Token ${newReg.token_number} assigned.`,
+  };
 }
 
 // =====================================================================
@@ -751,17 +1122,78 @@ export function getRegistrationStats(): RegistrationStats {
 }
 
 // =====================================================================
-// 11. EXCEL IMPORT MULTI-STAGE VALIDATION ENGINE
+// 11. EXCEL IMPORT MULTI-STAGE VALIDATION & IMPORT ENGINE
 // =====================================================================
+function pickExcelField(row: Record<string, any>, aliases: string[]): string {
+  const keys = Object.keys(row);
+  for (const alias of aliases) {
+    if (row[alias] !== undefined && row[alias] !== null && String(row[alias]).trim() !== "") {
+      return String(row[alias]).trim();
+    }
+  }
+  const normalizedMap = new Map<string, any>();
+  for (const k of keys) {
+    normalizedMap.set(k.toLowerCase().replace(/[^a-z0-9]/g, ""), row[k]);
+  }
+  for (const alias of aliases) {
+    const norm = alias.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const val = normalizedMap.get(norm);
+    if (val !== undefined && val !== null && String(val).trim() !== "") {
+      return String(val).trim();
+    }
+  }
+  return "";
+}
+
+function matchCompetitionSmart(input: string): Competition | undefined {
+  const raw = (input || "").trim().toLowerCase();
+  if (!raw) return undefined;
+
+  // Direct / exact / partial match against English, Telugu, or Code
+  const direct = COMPETITIONS_CATALOG.find(
+    (comp) =>
+      comp.name_english.toLowerCase() === raw ||
+      comp.name_telugu.toLowerCase() === raw ||
+      comp.competition_code.toLowerCase() === raw
+  );
+  if (direct) return direct;
+
+  const partial = COMPETITIONS_CATALOG.find(
+    (comp) =>
+      comp.name_english.toLowerCase().includes(raw) ||
+      raw.includes(comp.name_english.toLowerCase()) ||
+      comp.name_telugu.toLowerCase().includes(raw) ||
+      raw.includes(comp.name_telugu.toLowerCase())
+  );
+  if (partial) return partial;
+
+  // Common short aliases from Akondi Trust forms
+  if (raw.includes("gita")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-01");
+  if (raw.includes("bhagavata") || raw.includes("padya")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-02");
+  if (raw.includes("burrakatha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-03");
+  if (raw.includes("ramayan")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-04");
+  if (raw.includes("vignana") || raw.includes("science")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-05");
+  if (raw.includes("harikatha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-06");
+  if (raw.includes("katha sudha") || raw.includes("rama katha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-07");
+  if (raw.includes("quiz") || raw.includes("sangam")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-08");
+  if (raw.includes("janapada") || raw.includes("folk")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-09");
+  if (raw.includes("story")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-10");
+  if (raw.includes("craft")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-11");
+  if (raw.includes("retro") || raw.includes("80")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-12");
+  if (raw.includes("elocution") || raw.includes("speech")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-13");
+  if (raw.includes("prerana") || raw.includes("inspirational")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-14");
+
+  return undefined;
+}
+
 export function validateExcelImportData(
   rawRows: Array<Record<string, any>>
 ): ExcelImportValidationResult {
   const allInstitutions = INITIAL_INSTITUTIONS;
   const allStudents = INITIAL_STUDENTS;
-  const allCompetitions = COMPETITIONS_CATALOG;
-  const allClasses = INITIAL_CLASSES;
 
   const validatedRows: ExcelImportRow[] = [];
+  const seenBatchKeys = new Set<string>();
   let validCount = 0;
   let existingStudentsCount = 0;
   let potentialDuplicateStudentsCount = 0;
@@ -772,71 +1204,133 @@ export function validateExcelImportData(
     const rowNumber = index + 2; // assuming 1-based index with header at row 1
     const errors: string[] = [];
 
-    // Extract fields with normalization
-    const studentName = String(row["Student Name"] || row["student_name"] || "").trim();
-    const institutionName = String(row["Institution Name"] || row["institution_name"] || "").trim();
-    const branchName = String(row["Branch Name"] || row["branch_name"] || "").trim();
-    const institutionType = String(row["Institution Type"] || row["institution_type"] || "SCHOOL").toUpperCase().trim();
-    const className = String(row["Class"] || row["class"] || "").trim();
-    const section = String(row["Section"] || row["section"] || "").trim();
-    const parentGuardianName = String(row["Parent / Guardian Name"] || row["parent_name"] || "").trim();
-    const parentPhone = String(row["Parent Phone"] || row["parent_phone"] || "").trim();
-    const institutionContactNumber = String(row["Institution Contact Number"] || row["contact_number"] || "").trim();
-    const competitionName = String(row["Competition Name"] || row["competition_name"] || "").trim();
-    const registrationType = String(row["Registration Type"] || row["registration_type"] || "PRE_REGISTRATION").toUpperCase().trim();
+    // Extract fields flexibly (supports both SU2026 template & akonditrust.com Excel exports)
+    const studentName = pickExcelField(row, [
+      "Student Name",
+      "student_name",
+      "Participant Name",
+      "Name",
+      "Full Name",
+    ]);
+    const schoolRaw = pickExcelField(row, [
+      "Institution Name",
+      "institution_name",
+      "School Name",
+      "school_name",
+      "School / College",
+      "School",
+    ]);
+    const collegeRaw = pickExcelField(row, ["College Name", "college_name", "College"]);
+    const institutionName = schoolRaw || collegeRaw;
+    const branchName = pickExcelField(row, ["Branch Name", "branch_name", "Branch"]);
+    let institutionType = pickExcelField(row, ["Institution Type", "institution_type"]).toUpperCase();
+    if (!institutionType) {
+      institutionType =
+        collegeRaw || /college|junior|degree|polytechnic|university|b\.tech|pg/i.test(institutionName)
+          ? "COLLEGE"
+          : "SCHOOL";
+    }
+    const className = pickExcelField(row, [
+      "Class",
+      "class_name",
+      "Class / Qualification",
+      "Standard",
+      "Grade",
+      "Qualification",
+    ]);
+    const section = pickExcelField(row, ["Section", "section"]);
+    const categoryNameHint = pickExcelField(row, [
+      "Age Category",
+      "age_category",
+      "Category",
+      "category_name",
+      "Age Section / Category",
+      "Age Section",
+    ]);
+    const parentGuardianName = pickExcelField(row, [
+      "Parent / Guardian Name",
+      "Parent Name",
+      "parent_name",
+      "Guardian Name",
+      "Father Name",
+    ]);
+    const parentPhone = pickExcelField(row, [
+      "Parent Phone",
+      "parent_phone",
+      "Mobile Number",
+      "Mobile",
+      "mobile",
+      "Phone",
+      "phone",
+      "Contact Number",
+    ]);
+    const institutionContactNumber = pickExcelField(row, [
+      "Institution Contact Number",
+      "contact_number",
+    ]);
+    const competitionName = pickExcelField(row, [
+      "Competition Name",
+      "competition_name",
+      "Competition",
+      "Event Name",
+      "Event",
+    ]);
+    const registrationType = (
+      pickExcelField(row, ["Registration Type", "registration_type"]) || "PRE_REGISTRATION"
+    ).toUpperCase();
+    const city = pickExcelField(row, ["City", "city", "City / Village", "Place", "Village", "Town"]);
+    const dob = pickExcelField(row, ["DOB", "dob", "Date of Birth"]);
+    const gender = pickExcelField(row, ["Gender", "gender"]);
+    const email = pickExcelField(row, ["Email", "email", "Email ID"]);
+    const receiptId = pickExcelField(row, [
+      "Receipt ID",
+      "receipt_id",
+      "external_reference_id",
+      "Registration ID",
+      "Reference ID",
+    ]);
+    const audioUrl = pickExcelField(row, ["Audio URL", "audio_url", "Song URL"]);
 
     // 1. Mandatory field validations
     if (!studentName) errors.push("Student Name is required");
-    if (!institutionName) errors.push("Institution Name is required");
-    if (!className) errors.push("Class is required");
-    if (!parentPhone) errors.push("Parent Phone is required");
+    if (!institutionName) errors.push("School / Institution Name is required");
+    if (!className && !categoryNameHint) errors.push("Class or Age Category is required");
+    if (!parentPhone) errors.push("Mobile / Phone Number is required");
     if (!competitionName) errors.push("Competition Name is required");
 
-    // 2. Institution matching
-    const matchedInst = allInstitutions.find(
-      (inst: any) =>
-        inst.institution_name.toLowerCase() === institutionName.toLowerCase() ||
-        inst.institution_code.toLowerCase() === institutionName.toLowerCase()
-    );
-    if (!matchedInst) {
-      errors.push(`Institution "${institutionName}" not found in database`);
-    }
+    // 2. Institution matching (auto-created on import if not already in seed list)
+    const matchedInst = institutionName
+      ? allInstitutions.find(
+          (inst: any) =>
+            inst.institution_name.trim().toLowerCase() === institutionName.toLowerCase() ||
+            inst.institution_code.trim().toLowerCase() === institutionName.toLowerCase()
+        )
+      : undefined;
 
-    // 3. Class matching & category resolution
-    const matchedClass = allClasses.find(
-      (c: any) => c.class_name.toLowerCase() === className.toLowerCase() || c.class_code.toLowerCase() === className.toLowerCase()
+    // 3. Smart Class & Category resolution
+    const resolvedClass = resolveClassGradeSmart(
+      className,
+      categoryNameHint,
+      institutionType === "COLLEGE" ? "COLLEGE" : "SCHOOL"
     );
-    if (!matchedClass) {
-      errors.push(`Class "${className}" is not a recognized grade`);
-    }
+    const displayClassName = className || resolvedClass.class_name;
 
-    // 4. Competition matching
-    const matchedComp = allCompetitions.find(
-      (comp: any) =>
-        comp.name_english.toLowerCase() === competitionName.toLowerCase() ||
-        comp.competition_code.toLowerCase() === competitionName.toLowerCase()
-    );
-    if (!matchedComp) {
-      errors.push(`Competition "${competitionName}" not found`);
-    } else if (matchedClass) {
-      // Validate category eligibility
-      if (!matchedComp.eligible_categories.includes(matchedClass.category_name)) {
-        errors.push(
-          `Category "${matchedClass.category_name}" is not eligible for ${matchedComp.name_english}`
-        );
-      }
+    // 4. Smart Competition matching
+    const matchedComp = matchCompetitionSmart(competitionName);
+    if (competitionName && !matchedComp) {
+      errors.push(`Competition "${competitionName}" not recognized`);
     }
 
     // 5. Existing student identification
     let status: ExcelImportRow["status"] = "VALID";
     let matchedStudentId: string | undefined;
 
-    if (matchedInst && matchedClass && studentName) {
+    if (matchedInst && studentName) {
       const existingStudent = allStudents.find(
         (st: any) =>
           st.institution_id === matchedInst.id &&
-          st.student_name.toLowerCase() === studentName.toLowerCase() &&
-          st.class_id === matchedClass.id
+          st.student_name.trim().toLowerCase() === studentName.toLowerCase() &&
+          st.class_id === resolvedClass.id
       );
 
       if (existingStudent) {
@@ -846,21 +1340,31 @@ export function validateExcelImportData(
       }
     }
 
-    // 6. Duplicate Registration check (4-point rule)
-    if (matchedInst && matchedClass && matchedComp && studentName) {
-      const dup = checkDuplicateRegistration({
-        studentName,
-        institutionId: matchedInst.id,
-        className: matchedClass.class_name,
-        competitionId: matchedComp.id,
-      });
-
-      if (dup.isDuplicate) {
+    // 6. Duplicate Registration check (existing DB + intra-spreadsheet)
+    if (institutionName && matchedComp && studentName) {
+      const batchKey = `${studentName.toLowerCase()}|${institutionName.toLowerCase()}|${resolvedClass.class_name.toLowerCase()}|${matchedComp.id}`;
+      if (seenBatchKeys.has(batchKey)) {
         status = "DUPLICATE_REGISTRATION";
-        errors.push(
-          `Duplicate registration: Already registered for ${matchedComp.name_english} (${dup.matchedRegistration?.registration_code})`
-        );
+        errors.push(`Duplicate row in Excel sheet for ${matchedComp.name_english}`);
         duplicateRegistrationsCount += 1;
+      } else {
+        seenBatchKeys.add(batchKey);
+        if (matchedInst) {
+          const dup = checkDuplicateRegistration({
+            studentName,
+            institutionId: matchedInst.id,
+            className: resolvedClass.class_name,
+            competitionId: matchedComp.id,
+          });
+
+          if (dup.isDuplicate) {
+            status = "DUPLICATE_REGISTRATION";
+            errors.push(
+              `Already registered for ${matchedComp.name_english} (${dup.matchedRegistration?.registration_code})`
+            );
+            duplicateRegistrationsCount += 1;
+          }
+        }
       }
     }
 
@@ -877,13 +1381,20 @@ export function validateExcelImportData(
       institutionName,
       branchName: branchName || undefined,
       institutionType,
-      className,
+      className: displayClassName,
       section: section || undefined,
+      categoryName: categoryNameHint || resolvedClass.category_name,
       parentGuardianName: parentGuardianName || undefined,
       parentPhone,
       institutionContactNumber: institutionContactNumber || undefined,
-      competitionName,
+      competitionName: matchedComp ? matchedComp.name_english : competitionName,
       registrationType: registrationType.includes("SPOT") ? "SPOT_REGISTRATION" : "PRE_REGISTRATION",
+      city: city || undefined,
+      dob: dob || undefined,
+      gender: gender || undefined,
+      email: email || undefined,
+      receiptId: receiptId || undefined,
+      audioUrl: audioUrl || undefined,
       status,
       errors,
       matchedStudentId,
@@ -900,5 +1411,101 @@ export function validateExcelImportData(
     duplicateRegistrationsCount,
     invalidCount,
     rows: validatedRows,
+  };
+}
+
+/**
+ * Executes bulk Excel import: auto-creates any new institutions & students,
+ * then creates sequential pre-registration records with chest tokens.
+ */
+export function importValidatedExcelRows(
+  rows: ExcelImportRow[],
+  actorName: string = "Admin Staff"
+): {
+  importedCount: number;
+  failedCount: number;
+  createdRegistrationCodes: string[];
+  errors: string[];
+} {
+  let importedCount = 0;
+  let failedCount = 0;
+  const createdRegistrationCodes: string[] = [];
+  const errors: string[] = [];
+
+  for (const row of rows) {
+    if (row.status !== "VALID" && row.status !== "EXISTING_STUDENT") {
+      failedCount += 1;
+      continue;
+    }
+
+    const comp =
+      (row.matchedCompetitionId && getCompetitionById(row.matchedCompetitionId)) ||
+      matchCompetitionSmart(row.competitionName);
+
+    if (!comp) {
+      failedCount += 1;
+      errors.push(`Row ${row.rowNumber}: Competition not found (${row.competitionName})`);
+      continue;
+    }
+
+    const instType = row.institutionType === "COLLEGE" ? "COLLEGE" : "SCHOOL";
+    const institution =
+      (row.matchedInstitutionId &&
+        INITIAL_INSTITUTIONS.find((i) => i.id === row.matchedInstitutionId)) ||
+      findOrCreateInstitutionRecord({
+        name: row.institutionName,
+        type: instType,
+        city: row.city,
+        contactNumber: row.institutionContactNumber || row.parentPhone,
+      });
+
+    const resolvedClass = resolveClassGradeSmart(row.className, row.categoryName, institution.institution_type);
+    const student =
+      (row.matchedStudentId && getStudentById(row.matchedStudentId)) ||
+      findOrCreateStudentRecord({
+        studentName: row.studentName,
+        institution,
+        classGrade: resolvedClass,
+        section: row.section,
+        parentGuardianName: row.parentGuardianName,
+        parentPhone: row.parentPhone,
+        institutionContactNumber: row.institutionContactNumber,
+      });
+
+    const noteParts: string[] = [];
+    if (row.receiptId) noteParts.push(`Akondi Receipt: #${row.receiptId}`);
+    if (row.gender) noteParts.push(`Gender: ${row.gender}`);
+    if (row.dob) noteParts.push(`DOB: ${row.dob}`);
+    if (row.email) noteParts.push(`Email: ${row.email}`);
+    if (row.audioUrl) noteParts.push(`Audio: ${row.audioUrl}`);
+
+    const result = createIndividualRegistration(
+      {
+        registrationType: (row.registrationType as any) || "PRE_REGISTRATION",
+        eventDay: comp.event_day,
+        competitionId: comp.id,
+        institutionId: institution.id,
+        branchId: null,
+        studentId: student.id,
+        placeName: row.city || institution.city || "Amalapuram",
+        notes: noteParts.length > 0 ? noteParts.join(" | ") : undefined,
+      } as any,
+      actorName
+    );
+
+    if (result.success && result.data) {
+      importedCount += 1;
+      createdRegistrationCodes.push(result.data.registration_code);
+    } else {
+      failedCount += 1;
+      errors.push(`Row ${row.rowNumber}: ${result.error || "Failed to register"}`);
+    }
+  }
+
+  return {
+    importedCount,
+    failedCount,
+    createdRegistrationCodes,
+    errors,
   };
 }

@@ -25,6 +25,7 @@ import {
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 /**
  * Server Action: Query institutions with filters, sorting, and pagination
@@ -36,6 +37,7 @@ export async function getInstitutionsAction(params: InstitutionFilterParams): Pr
   limit: number;
   totalPages: number;
 }> {
+  await ensureAppStateHydrated();
   return queryInstitutions(params);
 }
 
@@ -45,6 +47,7 @@ export async function getInstitutionsAction(params: InstitutionFilterParams): Pr
 export async function getInstitutionByIdAction(
   idOrCode: string
 ): Promise<{ success: boolean; institution?: InstitutionWithBranches; error?: string }> {
+  await ensureAppStateHydrated();
   const institution = getInstitutionById(idOrCode);
   if (!institution) {
     return { success: false, error: "Institution record not found." };
@@ -89,6 +92,7 @@ export async function checkDuplicateInstitutionAction(
 export async function createInstitutionAction(
   data: InstitutionFormData
 ): Promise<{ success: boolean; institution?: InstitutionWithBranches; error?: string }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return { success: false, error: "Unauthenticated. Please sign in to create institutions." };
@@ -145,6 +149,7 @@ export async function createInstitutionAction(
   };
 
   INITIAL_INSTITUTIONS.unshift(newInstitution);
+  await persistAppState(["institutions"]);
 
   // Create initial branches if provided
   const createdBranches: InstitutionBranch[] = [];

@@ -39,6 +39,7 @@ export default function ExcelImportPage() {
     importedCount: number;
     failedCount: number;
     createdRegistrationCodes: string[];
+    error?: string;
   } | null>(null);
 
   // 1. GENERATE & DOWNLOAD EXCEL TEMPLATE
@@ -144,25 +145,21 @@ export default function ExcelImportPage() {
     setValidationResult(null);
     setExecutionResult(null);
 
-    const reader = new FileReader();
-    reader.onload = async (evt) => {
-      try {
-        const bstr = evt.target?.result;
-        const wb = XLSX.read(bstr, { type: "binary" });
-        const wsname = wb.SheetNames[0];
-        const ws = wb.Sheets[wsname];
-        const data: any[] = XLSX.utils.sheet_to_json(ws);
+    try {
+      const buffer = await uploadedFile.arrayBuffer();
+      const wb = XLSX.read(buffer, { type: "array" });
+      const wsname = wb.SheetNames[0];
+      const ws = wb.Sheets[wsname];
+      const data: any[] = XLSX.utils.sheet_to_json(ws, { defval: "" });
 
-        // Send to Server Action for multi-stage validation
-        const valRes = await validateExcelImportAction(data);
-        setValidationResult(valRes);
-      } catch (err) {
-        console.error("Excel parse error", err);
-      } finally {
-        setIsValidating(false);
-      }
-    };
-    reader.readAsBinaryString(uploadedFile);
+      // Send to Server Action for multi-stage validation
+      const valRes = await validateExcelImportAction(data);
+      setValidationResult(valRes);
+    } catch (err) {
+      console.error("Excel parse error", err);
+    } finally {
+      setIsValidating(false);
+    }
   };
 
   // 3. LOAD DEMO BATCH (For quick testing)
@@ -343,11 +340,11 @@ export default function ExcelImportPage() {
               Import Instructions
             </h3>
             <ul className="text-xs text-slate-600 space-y-2 list-disc list-inside">
-              <li>Use the official 11-column Excel template.</li>
-              <li>Existing students are automatically matched and reused without duplication.</li>
-              <li>Category is determined dynamically from the Class grade.</li>
-              <li>Duplicate registrations for the same competition are flagged and rejected.</li>
-              <li>Multi-competition registrations for the same student are fully supported!</li>
+              <li>Supports both <strong>akonditrust.com</strong> Excel/CSV exports and the official 11-column template.</li>
+              <li>New schools, colleges, and students are automatically created during import.</li>
+              <li>Age category is resolved automatically from Class or Age Category column.</li>
+              <li>Duplicate registrations for the same competition are flagged and skipped safely.</li>
+              <li>Every imported student automatically gets a chest token &amp; <code>NOT_ARRIVED</code> desk status.</li>
             </ul>
             <div className="pt-2">
               <button
@@ -435,10 +432,24 @@ export default function ExcelImportPage() {
             </div>
           </div>
 
-          {/* EXECUTION SUCCESS BANNER */}
-          {executionResult && (
+          {/* EXECUTION RESULT BANNER */}
+          {executionResult && !executionResult.success && (
+            <div className="bg-rose-50 border-2 border-rose-400 rounded-2xl p-6 shadow-md space-y-2">
+              <div className="flex items-center gap-3">
+                <XCircle className="h-7 w-7 text-rose-600 shrink-0" />
+                <div>
+                  <h3 className="text-base font-bold text-rose-900">Import Failed</h3>
+                  <p className="text-xs text-rose-700">
+                    {executionResult.error || "Unable to complete Excel import. Please verify your permissions."}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {executionResult && executionResult.success && (
             <div className="bg-emerald-50 border-2 border-emerald-500 rounded-2xl p-6 shadow-md space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="h-10 w-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center font-bold">
                     <CheckCircle2 className="h-6 w-6" />
@@ -448,17 +459,26 @@ export default function ExcelImportPage() {
                       Import Executed Successfully!
                     </h3>
                     <p className="text-xs text-emerald-700">
-                      {executionResult.importedCount} registrations created. {executionResult.failedCount} rows skipped.
+                      {executionResult.importedCount} pre-registrations created with sequential chest tokens.{" "}
+                      {executionResult.failedCount} rows skipped.
                     </p>
                   </div>
                 </div>
 
-                <Link
-                  href="/registrations"
-                  className="px-4 py-2 text-xs font-bold rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
-                >
-                  View Registrations Directory →
-                </Link>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <Link
+                    href="/registrations/pre"
+                    className="px-4 py-2 text-xs font-bold rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white shadow-xs"
+                  >
+                    Open Pre-Registration Desk →
+                  </Link>
+                  <Link
+                    href="/registrations"
+                    className="px-4 py-2 text-xs font-bold rounded-lg border border-emerald-300 bg-white hover:bg-emerald-50 text-emerald-800 shadow-xs"
+                  >
+                    View Directory
+                  </Link>
+                </div>
               </div>
 
               {executionResult.createdRegistrationCodes.length > 0 && (

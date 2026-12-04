@@ -117,19 +117,19 @@ export function initializeSessionExecutions() {
         competition_name_english: c.name_english,
         competition_name_telugu: c.name_telugu,
         participation_format: c.participation_format,
-        venue_id: i % 2 === 0 ? "ven-seed-01" : "ven-seed-02",
-        venue_code: i % 2 === 0 ? "VEN-2026-00001" : "VEN-2026-00002",
-        venue_name: i % 2 === 0 ? "Sri Krishna Auditorium" : "Swami Vivekananda Seminar Hall",
-        venue_type: i % 2 === 0 ? "Auditorium" : "Seminar Hall",
+        venue_id: c.venue_id || "ven-agk",
+        venue_code: c.venue_id === "ven-sa" ? "VEN-2026-00002" : c.venue_id === "ven-od" ? "VEN-2026-00003" : c.venue_id === "ven-all" ? "VEN-2026-00004" : "VEN-2026-00001",
+        venue_name: c.venue_id === "ven-sa" ? "Sponsored Area" : c.venue_id === "ven-od" ? "Open Dias" : c.venue_id === "ven-all" ? "All Areas" : "AGK Premises",
+        venue_type: "Festival Venue",
         event_day: c.event_day,
         event_date: `2026-12-${16 + c.event_day}`,
-        session: (i < 5 ? "MORNING" : i < 10 ? "AFTERNOON" : "EVENING") as any,
-        start_time: i < 5 ? "09:00" : i < 10 ? "13:30" : "16:00",
-        end_time: i < 5 ? "11:30" : i < 10 ? "15:30" : "18:00",
-        expected_duration_minutes: 120,
+        session: "MORNING" as any,
+        start_time: "10:00",
+        end_time: "12:30",
+        expected_duration_minutes: 150,
         buffer_minutes: 15,
-        reporting_time: i < 5 ? "08:30" : i < 10 ? "13:00" : "15:30",
-        registration_cutoff_time: i < 5 ? "08:50" : i < 10 ? "13:20" : "15:50",
+        reporting_time: "09:30",
+        registration_cutoff_time: "09:50",
         status: "SCHEDULED" as any,
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
@@ -237,89 +237,9 @@ export function initializeSessionExecutions() {
     };
   });
 
-  // Seed default status history ledger entries
-  const s0 = liveStore.sessionExecutions[0];
-  const s1 = liveStore.sessionExecutions[1] || s0;
-  const s4 = liveStore.sessionExecutions[4] || s0;
-  const s5 = liveStore.sessionExecutions[5] || s0;
-
-  if (s0) {
-    liveStore.statusHistory = [
-      {
-        id: "HIST-001",
-        competition_id: s0.competition_id,
-        competition_code: s0.competition_code,
-        competition_name_english: s0.competition_name_english,
-        schedule_id: s0.schedule_id,
-        schedule_code: s0.schedule_code,
-        venue_id: s0.venue_id,
-        venue_name: s0.venue_name,
-        previous_status: "STARTING_SOON",
-        new_status: "LIVE",
-        action: "START",
-        reason: "Stage 1 participants assembled and audio check completed",
-        performed_by_id: "usr-admin-1",
-        performed_by_name: "Super Admin (R. K. Sharma)",
-        is_system_action: false,
-        performed_at: new Date(baseTime - 45 * 60 * 1000).toISOString(),
-      },
-      {
-        id: "HIST-002",
-        competition_id: s1.competition_id,
-        competition_code: s1.competition_code,
-        competition_name_english: s1.competition_name_english,
-        schedule_id: s1.schedule_id,
-        schedule_code: s1.schedule_code,
-        venue_id: s1.venue_id,
-        venue_name: s1.venue_name,
-        previous_status: "LIVE",
-        new_status: "PAUSED",
-        action: "PAUSE",
-        reason: "Audio monitor feedback adjustment & mic replacement on Main Stage",
-        performed_by_id: "usr-coord-1",
-        performed_by_name: "Stage Coordinator (K. V. Subrahmanyam)",
-        is_system_action: false,
-        performed_at: new Date(baseTime - 12 * 60 * 1000).toISOString(),
-      },
-      {
-        id: "HIST-003",
-        competition_id: s4.competition_id,
-        competition_code: s4.competition_code,
-        competition_name_english: s4.competition_name_english,
-        schedule_id: s4.schedule_id,
-        schedule_code: s4.schedule_code,
-        venue_id: s4.venue_id,
-        venue_name: s4.venue_name,
-        previous_status: "LIVE",
-        new_status: "COMPLETED",
-        action: "COMPLETE",
-        reason: "All 14 registered solo participants completed performances and judge scoring finalized",
-        performed_by_id: "usr-admin-1",
-        performed_by_name: "Super Admin (R. K. Sharma)",
-        is_system_action: false,
-        performed_at: new Date(baseTime - 60 * 60 * 1000).toISOString(),
-      },
-      {
-        id: "HIST-004",
-        competition_id: s5.competition_id,
-        competition_code: s5.competition_code,
-        competition_name_english: s5.competition_name_english,
-        schedule_id: s5.schedule_id,
-        schedule_code: s5.schedule_code,
-        venue_id: s5.venue_id,
-        venue_name: s5.venue_name,
-        previous_status: "SCHEDULED",
-        new_status: "CANCELLED",
-        action: "CANCEL",
-        reason: "Merged into afternoon grand slot due to judge travel delay",
-        performed_by_id: "usr-admin-2",
-        performed_by_name: "Admin (V. R. Sharma)",
-        is_system_action: false,
-        performed_at: new Date(baseTime - 120 * 60 * 1000).toISOString(),
-      },
-    ];
-  }
-
+  // All sessions start in fresh SCHEDULED state for event execution
+  // No initial events live or completed until user starts them
+  liveStore.statusHistory = [];
   liveStore.isInitialized = true;
 }
 
@@ -903,12 +823,9 @@ export function adminCorrection(input: AdminCorrectionInput): {
     return { success: false, message: `Schedule ID ${input.schedule_id} not found.` };
   }
 
-  if (!input.reason || input.reason.trim().length < 5) {
-    return {
-      success: false,
-      message: "Mandatory justification reason (at least 5 characters) required for administrative correction.",
-    };
-  }
+  const effectiveReason =
+    input.reason?.trim() ||
+    `Status updated to ${input.target_status} by ${input.user_name || "Live Manager"}`;
 
   const previousStatus = session.status;
   const nowIso = new Date().toISOString();
@@ -930,7 +847,7 @@ export function adminCorrection(input: AdminCorrectionInput): {
     previous_status: previousStatus,
     new_status: input.target_status,
     action: "ADMIN_CORRECTION",
-    reason: `[ADMIN OVERRIDE] ${input.reason.trim()}`,
+    reason: effectiveReason,
     performed_by_id: input.user_id,
     performed_by_name: input.user_name,
     is_system_action: false,
@@ -1252,4 +1169,32 @@ export function getCompetitionStatusHistory(params: {
   }
 
   return list;
+}
+
+export function getLiveSnapshot() {
+  initializeSessionExecutions();
+  return {
+    sessionExecutions: [...liveStore.sessionExecutions],
+    pauseIntervals: [...liveStore.pauseIntervals],
+    statusHistory: [...liveStore.statusHistory],
+    isInitialized: liveStore.isInitialized,
+  };
+}
+
+export function hydrateLiveSnapshot(snap: {
+  sessionExecutions?: SessionExecution[];
+  pauseIntervals?: PauseInterval[];
+  statusHistory?: CompetitionStatusHistory[];
+  isInitialized?: boolean;
+}) {
+  if (Array.isArray(snap.sessionExecutions) && snap.sessionExecutions.length > 0) {
+    liveStore.sessionExecutions = [...snap.sessionExecutions];
+    liveStore.isInitialized = true;
+  }
+  if (Array.isArray(snap.pauseIntervals)) {
+    liveStore.pauseIntervals = [...snap.pauseIntervals];
+  }
+  if (Array.isArray(snap.statusHistory)) {
+    liveStore.statusHistory = [...snap.statusHistory];
+  }
 }

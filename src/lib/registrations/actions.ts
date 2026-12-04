@@ -12,6 +12,7 @@ import {
   RegistrationStats,
   ExcelImportRow,
   ExcelImportValidationResult,
+  AttendanceStatus,
 } from "@/types/registration";
 import {
   getRegistrations,
@@ -25,7 +26,12 @@ import {
   updateRegistration,
   getRegistrationStats,
   validateExcelImportData,
+  importValidatedExcelRows,
+  markRegistrationAttendance,
+  batchMarkSchoolAttendance,
+  getPresentRegistrationsForCompetition,
 } from "@/lib/registrations/store";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
@@ -34,6 +40,7 @@ import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
  * Server Action: Query registrations with filters, pagination, and sorting
  */
 export async function getRegistrationsAction(params: RegistrationFilterParams) {
+  await ensureAppStateHydrated();
   return getRegistrations(params);
 }
 
@@ -43,6 +50,7 @@ export async function getRegistrationsAction(params: RegistrationFilterParams) {
 export async function getRegistrationByIdAction(
   idOrCode: string
 ): Promise<{ success: boolean; registration?: Registration; error?: string }> {
+  await ensureAppStateHydrated();
   const reg = getRegistrationById(idOrCode);
   if (!reg) {
     return { success: false, error: "Registration record not found." };
@@ -63,6 +71,7 @@ export async function getCompetitionsAction(): Promise<Competition[]> {
 export async function checkDuplicateRegistrationAction(
   params: DuplicateCheckParams
 ): Promise<DuplicateCheckResult> {
+  await ensureAppStateHydrated();
   return checkDuplicateRegistration(params);
 }
 
@@ -72,6 +81,7 @@ export async function checkDuplicateRegistrationAction(
 export async function createIndividualRegistrationAction(
   input: IndividualRegistrationInput
 ): Promise<{ success: boolean; registration?: Registration; error?: string }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return { success: false, error: "Unauthenticated. Please sign in to create registrations." };
@@ -87,6 +97,8 @@ export async function createIndividualRegistrationAction(
   if (!result.success || !result.data) {
     return { success: false, error: result.error || "Failed to create registration." };
   }
+
+  await persistAppState(["registrations"]);
 
   // Log activity
   INITIAL_ACTIVITY_LOGS.unshift({
@@ -114,6 +126,7 @@ export async function createIndividualRegistrationAction(
 export async function createGroupRegistrationAction(
   input: GroupRegistrationInput
 ): Promise<{ success: boolean; registration?: Registration; error?: string }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return { success: false, error: "Unauthenticated. Please sign in to create registrations." };
@@ -129,6 +142,8 @@ export async function createGroupRegistrationAction(
   if (!result.success || !result.data) {
     return { success: false, error: result.error || "Failed to create team registration." };
   }
+
+  await persistAppState(["registrations"]);
 
   // Log activity
   INITIAL_ACTIVITY_LOGS.unshift({
@@ -157,6 +172,7 @@ export async function cancelRegistrationAction(
   idOrCode: string,
   reason: string
 ): Promise<{ success: boolean; registration?: Registration; error?: string }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return { success: false, error: "Unauthenticated. Please sign in." };
@@ -174,6 +190,8 @@ export async function cancelRegistrationAction(
   if (!result.success || !result.data) {
     return { success: false, error: result.error || "Failed to cancel registration." };
   }
+
+  await persistAppState(["registrations"]);
 
   // Log activity
   INITIAL_ACTIVITY_LOGS.unshift({
@@ -201,6 +219,7 @@ export async function updateRegistrationAction(
   idOrCode: string,
   data: Partial<Registration>
 ): Promise<{ success: boolean; registration?: Registration; error?: string }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return { success: false, error: "Unauthenticated." };
@@ -215,6 +234,8 @@ export async function updateRegistrationAction(
   if (!result.success || !result.data) {
     return { success: false, error: result.error || "Failed to update registration." };
   }
+
+  await persistAppState(["registrations"]);
 
   INITIAL_ACTIVITY_LOGS.unshift({
     id: `log-${Date.now()}`,
@@ -237,6 +258,7 @@ export async function updateRegistrationAction(
  * Server Action: Get Registration Reports & Statistics
  */
 export async function getRegistrationReportsAction(): Promise<RegistrationStats> {
+  await ensureAppStateHydrated();
   return getRegistrationStats();
 }
 
@@ -246,6 +268,7 @@ export async function getRegistrationReportsAction(): Promise<RegistrationStats>
 export async function validateExcelImportAction(
   rawRows: Array<Record<string, any>>
 ): Promise<ExcelImportValidationResult> {
+  await ensureAppStateHydrated();
   return validateExcelImportData(rawRows);
 }
 
@@ -261,6 +284,7 @@ export async function processExcelImportAction(
   createdRegistrationCodes: string[];
   error?: string;
 }> {
+  await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
   if (!currentUser) {
     return {
@@ -268,7 +292,7 @@ export async function processExcelImportAction(
       importedCount: 0,
       failedCount: 0,
       createdRegistrationCodes: [],
-      error: "Unauthenticated.",
+      error: "Unauthenticated. Please sign in to import registrations.",
     };
   }
 
@@ -279,43 +303,14 @@ export async function processExcelImportAction(
       importedCount: 0,
       failedCount: 0,
       createdRegistrationCodes: [],
-      error: "Unauthorized. You lack permission to import registrations.",
+      error: "Unauthorized. Your role does not have Excel import permission.",
     };
   }
 
-  let importedCount = 0;
-  let failedCount = 0;
-  const createdRegistrationCodes: string[] = [];
+  const importSummary = importValidatedExcelRows(validRows, currentUser.full_name);
 
-  for (const row of validRows) {
-    // Only import rows that are VALID or have a matched student
-    if (row.status === "VALID" || row.status === "EXISTING_STUDENT") {
-      // Find or create student, then create individual registration
-      if (row.matchedStudentId && row.matchedInstitutionId && row.matchedCompetitionId) {
-        const result = createIndividualRegistration(
-          {
-            registrationType: row.registrationType as any,
-            eventDay: 1,
-            competitionId: row.matchedCompetitionId,
-            institutionId: row.matchedInstitutionId,
-            branchId: null,
-            studentId: row.matchedStudentId,
-          },
-          currentUser.full_name
-        );
-
-        if (result.success && result.data) {
-          importedCount += 1;
-          createdRegistrationCodes.push(result.data.registration_code);
-        } else {
-          failedCount += 1;
-        }
-      } else {
-        failedCount += 1;
-      }
-    } else {
-      failedCount += 1;
-    }
+  if (importSummary.importedCount > 0) {
+    await persistAppState(["institutions", "students", "registrations"]);
   }
 
   // Log batch import activity
@@ -326,26 +321,36 @@ export async function processExcelImportAction(
     action: "import",
     module: "Registrations",
     record_id: `BATCH-${Date.now()}`,
-    description: `Bulk Excel Import completed: ${importedCount} registrations created successfully, ${failedCount} skipped or failed.`,
+    description: `Bulk Excel Import completed: ${importSummary.importedCount} registrations created successfully, ${importSummary.failedCount} skipped or failed.`,
     created_at: new Date().toISOString(),
   });
 
   revalidatePath("/registrations");
+  revalidatePath("/registrations/pre");
   revalidatePath("/registrations/reports");
+  revalidatePath("/attendance");
+  revalidatePath("/students");
+  revalidatePath("/institutions");
+  revalidatePath("/dashboard");
 
   return {
     success: true,
-    importedCount,
-    failedCount,
-    createdRegistrationCodes,
+    importedCount: importSummary.importedCount,
+    failedCount: importSummary.failedCount,
+    createdRegistrationCodes: importSummary.createdRegistrationCodes,
+    error: importSummary.errors.length > 0 ? importSummary.errors.slice(0, 3).join("; ") : undefined,
   };
 }
+
+import { DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
+import { getVenues } from "@/lib/competitions/store";
 
 /**
  * Server Action: Get Judge Calling Sheet Data for a Competition
  */
 export async function getJudgeCallingSheetAction(
-  competitionIdOrCode: string
+  competitionIdOrCode: string,
+  options?: { presentOnly?: boolean; eventDay?: number }
 ): Promise<{
   success: boolean;
   competition?: Competition;
@@ -353,15 +358,22 @@ export async function getJudgeCallingSheetAction(
   venueName: string;
   scheduledTime: string;
   totalParticipants: number;
+  presentCount: number;
+  absentCount: number;
+  unmarkedCount: number;
 }> {
+  await ensureAppStateHydrated();
   const comp = getCompetitionById(competitionIdOrCode);
   if (!comp) {
     return {
       success: false,
       registrations: [],
-      venueName: "Joyru",
-      scheduledTime: "10:00 AM",
+      venueName: DEFAULT_FESTIVAL_VENUE,
+      scheduledTime: DEFAULT_FESTIVAL_TIME,
       totalParticipants: 0,
+      presentCount: 0,
+      absentCount: 0,
+      unmarkedCount: 0,
     };
   }
 
@@ -372,16 +384,215 @@ export async function getJudgeCallingSheetAction(
     pageSize: 500,
   }).data;
 
-  const matching = allRegs.filter(
+  let matching = allRegs.filter(
     (r) => r.competition_code === comp.competition_code || r.competition_id === comp.id
   );
+
+  if (options?.eventDay) {
+    matching = matching.filter((r) => r.event_day === options.eventDay);
+  }
+
+  const presentCount = matching.filter((r) => r.attendance_status === "PRESENT").length;
+  const absentCount = matching.filter((r) => r.attendance_status === "ABSENT").length;
+  const unmarkedCount = matching.filter((r) => !r.attendance_status || r.attendance_status === "NOT_ARRIVED").length;
+
+  if (options?.presentOnly) {
+    matching = matching.filter((r) => r.attendance_status === "PRESENT");
+  }
+
+  // Sort by token number
+  matching.sort((a, b) => {
+    const tokenA = a.token_number || a.registration_code;
+    const tokenB = b.token_number || b.registration_code;
+    return tokenA.localeCompare(tokenB, undefined, { numeric: true });
+  });
+
+  const venues = getVenues({ limit: 100 }).venues;
+  const assignedVenue = venues.find((v) => v.id === (comp as any).venue_id);
+  const venueName = assignedVenue ? assignedVenue.venue_name : (matching[0]?.venue_name || DEFAULT_FESTIVAL_VENUE);
 
   return {
     success: true,
     competition: comp,
     registrations: matching,
-    venueName: "Joyru",
-    scheduledTime: "10:00 AM",
+    venueName,
+    scheduledTime: DEFAULT_FESTIVAL_TIME,
     totalParticipants: matching.length,
+    presentCount,
+    absentCount,
+    unmarkedCount,
   };
+}
+
+/**
+ * Server Action: Mark individual registration attendance
+ */
+export async function markRegistrationAttendanceAction(
+  registrationId: string,
+  status: AttendanceStatus,
+  notes?: string
+): Promise<{ success: boolean; registration?: Registration; error?: string }> {
+  await ensureAppStateHydrated();
+  const user = await getCurrentUser();
+  const actorName = user?.full_name || "Pre-Registration Desk";
+
+  const result = markRegistrationAttendance(registrationId, status, actorName, notes);
+  if (result.success && result.data) {
+    await persistAppState(["registrations"]);
+    revalidatePath("/registrations/pre");
+    revalidatePath("/attendance");
+    revalidatePath("/reports/judge-sheets");
+    return { success: true, registration: result.data };
+  }
+  return { success: false, error: result.error || "Failed to update attendance." };
+}
+
+/**
+ * Server Action: Batch mark attendance for an entire school or list of students
+ */
+export async function batchMarkSchoolAttendanceAction(
+  institutionId: string,
+  updates: { registrationId: string; status: AttendanceStatus }[]
+): Promise<{ success: boolean; count: number; error?: string }> {
+  await ensureAppStateHydrated();
+  const user = await getCurrentUser();
+  const actorName = user?.full_name || "School Batch Desk";
+
+  const result = batchMarkSchoolAttendance(institutionId, updates, actorName);
+  if (result.success) {
+    await persistAppState(["registrations"]);
+    revalidatePath("/registrations/pre");
+    revalidatePath("/attendance");
+    revalidatePath("/reports/judge-sheets");
+    return { success: true, count: result.count };
+  }
+  return { success: false, count: 0, error: result.error || "Failed to batch update attendance." };
+}
+
+/**
+ * Server Action: Fetch present registrations for competition judges
+ */
+export async function getPresentRegistrationsForCompetitionAction(
+  competitionIdOrCode: string,
+  eventDay?: number
+): Promise<{ success: boolean; registrations: Registration[] }> {
+  await ensureAppStateHydrated();
+  const data = getPresentRegistrationsForCompetition(competitionIdOrCode, eventDay);
+  return { success: true, registrations: data };
+}
+
+export interface BatchSpotRegistrationInput {
+  studentId: string;
+  institutionId: string;
+  branchId?: string;
+  placeName?: string;
+  competitionIds: string[];
+  participationFormat: "INDIVIDUAL" | "GROUP";
+  additionalMemberNames?: string[];
+  teamName?: string;
+}
+
+/**
+ * Server Action: Multi-Competition Batch Spot Registration
+ * Registers the participant for multiple selected competitions simultaneously,
+ * issuing continuous sequential tokens per competition in one transaction.
+ */
+export async function createBatchSpotRegistrationsAction(
+  input: BatchSpotRegistrationInput
+): Promise<{ success: boolean; registrations: Registration[]; error?: string }> {
+  await ensureAppStateHydrated();
+  const currentUser = await getCurrentUser();
+  if (!currentUser) {
+    return { success: false, registrations: [], error: "Unauthenticated. Please sign in." };
+  }
+
+  const canCreate = hasPermission(currentUser, "Registrations", "create");
+  if (!canCreate) {
+    return { success: false, registrations: [], error: "Unauthorized to create registrations." };
+  }
+
+  if (!input.competitionIds || input.competitionIds.length === 0) {
+    return { success: false, registrations: [], error: "Please select at least one competition." };
+  }
+
+  const createdList: Registration[] = [];
+  const errors: string[] = [];
+
+  for (const compId of input.competitionIds) {
+    const comp = getCompetitionById(compId);
+    if (!comp) continue;
+
+    if (input.participationFormat === "GROUP") {
+      const groupRes = createGroupRegistration(
+        {
+          teamName: input.teamName || undefined,
+          institutionId: input.institutionId,
+          branchId: input.branchId,
+          placeName: input.placeName,
+          competitionId: comp.id,
+          registrationType: "SPOT_REGISTRATION",
+          eventDay: comp.event_day,
+          memberStudentIds: [input.studentId],
+          teamLeaderStudentId: input.studentId,
+          additionalMemberNames: input.additionalMemberNames || [],
+        },
+        currentUser.full_name
+      );
+
+      if (groupRes.success && groupRes.data) {
+        createdList.push(groupRes.data);
+      } else {
+        errors.push(`${comp.name_english}: ${groupRes.error || "Failed to register"}`);
+      }
+    } else {
+      const indRes = createIndividualRegistration(
+        {
+          studentId: input.studentId,
+          institutionId: input.institutionId,
+          competitionId: comp.id,
+          registrationType: "SPOT_REGISTRATION",
+          eventDay: comp.event_day,
+          placeName: input.placeName,
+        },
+        currentUser.full_name
+      );
+
+      if (indRes.success && indRes.data) {
+        createdList.push(indRes.data);
+      } else {
+        errors.push(`${comp.name_english}: ${indRes.error || "Failed to register"}`);
+      }
+    }
+  }
+
+  if (createdList.length === 0) {
+    return {
+      success: false,
+      registrations: [],
+      error: errors.join("; ") || "Failed to register for selected competitions.",
+    };
+  }
+
+  // Activity Log
+  INITIAL_ACTIVITY_LOGS.unshift({
+    id: `log-${Date.now()}`,
+    user_id: currentUser.id,
+    user_name: currentUser.full_name,
+    action: "create",
+    module: "Registrations",
+    record_id: createdList[0].registration_code,
+    description: `Multi-spot registration: Enrolled participant in ${createdList.length} competition(s) with tokens: ${createdList.map((r) => r.token_number).join(", ")}.`,
+    created_at: new Date().toISOString(),
+  });
+
+  if (createdList.length > 0) {
+    await persistAppState(["registrations"]);
+  }
+
+  revalidatePath("/registrations");
+  revalidatePath("/registrations/spot");
+  revalidatePath("/display/main");
+  revalidatePath("/dashboard");
+
+  return { success: true, registrations: createdList };
 }

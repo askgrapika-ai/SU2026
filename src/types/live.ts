@@ -216,7 +216,7 @@ export interface RescheduleCompetitionInput {
 export interface AdminCorrectionInput {
   schedule_id: string;
   target_status: CompetitionExecutionStatus;
-  reason: string;
+  reason?: string;
   user_id?: string;
   user_name: string;
 }

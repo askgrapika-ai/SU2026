@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicDisplayData } from "@/lib/display/store";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
   try {
+    await ensureAppStateHydrated();
     const { searchParams } = new URL(request.url);
     const dayParam = searchParams.get("day");
     let day: (1 | 2 | 3) | undefined;

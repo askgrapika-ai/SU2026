@@ -31,6 +31,7 @@ import {
   adminCorrection,
 } from "@/lib/live/store";
 import { getCurrentUser } from "@/lib/auth/server";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 function revalidateLiveRoutes() {
   revalidatePath("/live");
@@ -42,6 +43,7 @@ function revalidateLiveRoutes() {
   revalidatePath("/live/history");
   revalidatePath("/dashboard");
   revalidatePath("/display/main");
+  revalidatePath("/m");
   revalidatePath("/api/display/live-data");
 }
 
@@ -54,12 +56,17 @@ async function verifyLiveActionPermission(session: SessionExecution): Promise<{
   error?: string;
 }> {
   const user = await getCurrentUser();
-  const actor = user
-    ? { id: user.id, name: user.full_name || "Authorized Staff", role: user.role }
-    : { id: "usr-admin", name: "Simhachalam Akondi (Super Admin)", role: "super_admin" };
+  if (!user) {
+    return {
+      allowed: false,
+      user: { id: "", name: "Guest", role: "viewer" },
+      error: "Authentication required. Please sign in to control live sessions.",
+    };
+  }
+  const actor = { id: user.id, name: user.full_name || "Authorized Staff", role: user.role };
 
-  // Super Admin and Admin have full stage control
-  if (actor.role === "super_admin" || actor.role === "admin") {
+  // Super Admin, Admin, and Live Manager have full stage control
+  if (actor.role === "super_admin" || actor.role === "admin" || actor.role === "live_manager") {
     return { allowed: true, user: actor };
   }
 
@@ -92,6 +99,7 @@ export async function startCompetitionAction(scheduleId: string): Promise<{
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const session = getSessionExecutionById(scheduleId);
   if (!session) {
     return { success: false, message: `Session ${scheduleId} not found.` };
@@ -109,6 +117,7 @@ export async function startCompetitionAction(scheduleId: string): Promise<{
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -125,6 +134,7 @@ export async function pauseCompetitionAction(
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const session = getSessionExecutionById(scheduleId);
   if (!session) {
     return { success: false, message: `Session ${scheduleId} not found.` };
@@ -143,6 +153,7 @@ export async function pauseCompetitionAction(
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -156,6 +167,7 @@ export async function resumeCompetitionAction(scheduleId: string): Promise<{
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const session = getSessionExecutionById(scheduleId);
   if (!session) {
     return { success: false, message: `Session ${scheduleId} not found.` };
@@ -173,6 +185,7 @@ export async function resumeCompetitionAction(scheduleId: string): Promise<{
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -186,6 +199,7 @@ export async function completeCompetitionAction(scheduleId: string): Promise<{
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const session = getSessionExecutionById(scheduleId);
   if (!session) {
     return { success: false, message: `Session ${scheduleId} not found.` };
@@ -203,6 +217,7 @@ export async function completeCompetitionAction(scheduleId: string): Promise<{
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -219,6 +234,7 @@ export async function cancelCompetitionAction(
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const session = getSessionExecutionById(scheduleId);
   if (!session) {
     return { success: false, message: `Session ${scheduleId} not found.` };
@@ -237,6 +253,7 @@ export async function cancelCompetitionAction(
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -252,6 +269,7 @@ export async function rescheduleCompetitionAction(
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const session = getSessionExecutionById(input.schedule_id);
   if (!session) {
     return { success: false, message: `Session ${input.schedule_id} not found.` };
@@ -269,6 +287,7 @@ export async function rescheduleCompetitionAction(
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -284,15 +303,16 @@ export async function adminCorrectionAction(
   message: string;
   session?: SessionExecution;
 }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   const actor = user
     ? { id: user.id, name: user.full_name || "Admin", role: user.role }
     : { id: "usr-admin", name: "Super Admin (R. K. Sharma)", role: "super_admin" };
 
-  if (actor.role !== "super_admin" && actor.role !== "admin") {
+  if (actor.role !== "super_admin" && actor.role !== "admin" && actor.role !== "live_manager") {
     return {
       success: false,
-      message: "Only Super Admin and authorized Administrators can perform exceptional status corrections.",
+      message: "Only Super Admin, Administrators, and Live Manager can update event status.",
     };
   }
 
@@ -303,6 +323,7 @@ export async function adminCorrectionAction(
   });
 
   if (result.success) {
+    await persistAppState(["live"]);
     revalidateLiveRoutes();
   }
   return result;
@@ -312,12 +333,14 @@ export async function adminCorrectionAction(
  * Read Server Actions
  */
 export async function getLiveDashboardDataAction(params: LiveCompetitionFilterParams = {}) {
+  await ensureAppStateHydrated();
   const sessions = getSessionExecutions(params);
   const summary = getLiveDashboardSummary();
   return { ...sessions, summary };
 }
 
 export async function getVenueLiveStatusesAction(eventDay?: 1 | 2 | 3): Promise<VenueLiveStatus[]> {
+  await ensureAppStateHydrated();
   return getVenueLiveStatuses(eventDay);
 }
 
@@ -326,9 +349,11 @@ export async function getStatusHistoryAction(params: {
   schedule_id?: string;
   limit?: number;
 } = {}): Promise<CompetitionStatusHistory[]> {
+  await ensureAppStateHydrated();
   return getCompetitionStatusHistory(params);
 }
 
 export async function getMultiSessionAggregationsAction(eventDay?: 1 | 2 | 3) {
+  await ensureAppStateHydrated();
   return getMultiSessionAggregations(eventDay);
 }

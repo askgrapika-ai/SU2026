@@ -7,7 +7,10 @@ export function middleware(request: NextRequest) {
   // Public routes that never require authentication
   const isPublicRoute =
     pathname.startsWith("/login") ||
+    pathname === "/m" ||
+    pathname.startsWith("/m/") ||
     pathname.startsWith("/display") ||
+    pathname.startsWith("/live/mobile") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon.ico") ||
     pathname.startsWith("/images") ||
@@ -20,30 +23,34 @@ export function middleware(request: NextRequest) {
   // Check for session cookie
   const sessionCookie = request.cookies.get("bsu_auth_session")?.value;
 
-  // In production with strict auth enabled:
   if (!sessionCookie) {
-    // Check if development mode with default preview or redirect to login
-    // If accessing root, redirect to dashboard or login
-    if (pathname === "/") {
-      return NextResponse.redirect(new URL("/dashboard", request.url));
+    const loginUrl = new URL("/login", request.url);
+    if (pathname !== "/") {
+      loginUrl.searchParams.set("error", "unauthenticated");
     }
-  } else {
-    try {
-      const user = JSON.parse(sessionCookie);
-      // Check account status
-      if (user.account_status === "INACTIVE") {
-        const loginUrl = new URL("/login", request.url);
-        loginUrl.searchParams.set("error", "account_inactive");
-        return NextResponse.redirect(loginUrl);
-      }
-      if (user.account_status === "SUSPENDED") {
-        const loginUrl = new URL("/login", request.url);
-        loginUrl.searchParams.set("error", "account_suspended");
-        return NextResponse.redirect(loginUrl);
-      }
-    } catch {
-      // Invalid cookie JSON format
+    return NextResponse.redirect(loginUrl);
+  }
+
+  try {
+    const user = JSON.parse(sessionCookie);
+    if (user.account_status === "INACTIVE") {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("error", "account_inactive");
+      return NextResponse.redirect(loginUrl);
     }
+    if (user.account_status === "SUSPENDED") {
+      const loginUrl = new URL("/login", request.url);
+      loginUrl.searchParams.set("error", "account_suspended");
+      return NextResponse.redirect(loginUrl);
+    }
+  } catch {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("error", "unauthenticated");
+    return NextResponse.redirect(loginUrl);
+  }
+
+  if (pathname === "/") {
+    return NextResponse.redirect(new URL("/dashboard", request.url));
   }
 
   return NextResponse.next();

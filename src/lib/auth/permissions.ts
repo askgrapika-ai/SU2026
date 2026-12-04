@@ -87,6 +87,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
       matrix[mod].edit = true;
       matrix[mod].export = true;
     }
+    matrix.Registrations.import = true;
+    matrix.Students.import = true;
     matrix["Event Management"].manage = true;
     matrix["Live Management"].manage = true;
     matrix["Reports & Analytics"].view = true;
@@ -109,6 +111,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix.Registrations.view = true;
     matrix.Registrations.create = true;
     matrix.Registrations.edit = true;
+    matrix.Registrations.import = true;
     matrix.Registrations.export = true;
     matrix.Attendance.view = true;
     matrix["Reports & Analytics"].view = true;
@@ -139,6 +142,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix.Students.import = true;
     matrix.Registrations.view = true;
     matrix.Registrations.create = true;
+    matrix.Registrations.import = true;
     return matrix;
   })(),
 
@@ -151,6 +155,45 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix.Teachers.view = true;
     matrix.Competitions.view = true;
     matrix["Event Management"].view = true;
+    matrix["Reports & Analytics"].view = true;
+    return matrix;
+  })(),
+
+  organization_member: (() => {
+    const matrix = createEmptyPermissionMatrix();
+    matrix.Dashboard.view = true;
+    matrix.Institutions.view = true;
+    matrix.Students.view = true;
+    matrix.Students.create = true;
+    matrix.Students.edit = true;
+    matrix.Students.export = true;
+    matrix.Registrations.view = true;
+    matrix.Registrations.create = true;
+    matrix.Registrations.edit = true;
+    matrix.Registrations.import = true;
+    matrix.Registrations.export = true;
+    matrix.Attendance.view = true;
+    matrix["Reports & Analytics"].view = true;
+    return matrix;
+  })(),
+
+  printing_desk: (() => {
+    const matrix = createEmptyPermissionMatrix();
+    matrix.Dashboard.view = true;
+    matrix["Reports & Analytics"].view = true;
+    return matrix;
+  })(),
+
+  live_manager: (() => {
+    const matrix = createEmptyPermissionMatrix();
+    matrix.Dashboard.view = true;
+    matrix["Live Management"].view = true;
+    matrix["Live Management"].edit = true;
+    matrix["Live Management"].manage = true;
+    matrix["Event Management"].view = true;
+    matrix["Event Management"].edit = true;
+    matrix["Event Management"].manage = true;
+    matrix.Competitions.view = true;
     matrix["Reports & Analytics"].view = true;
     return matrix;
   })(),

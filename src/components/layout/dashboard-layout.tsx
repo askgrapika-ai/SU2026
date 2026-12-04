@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { AppSidebar } from "@/components/layout/app-sidebar";
 import { TopNavbar } from "@/components/layout/top-navbar";
+import { WorkstationLock } from "@/components/layout/workstation-lock";
 import { cn } from "@/lib/utils";
 
 interface DashboardLayoutProps {
@@ -15,6 +16,9 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
 
   return (
     <div className="min-h-screen bg-background">
+      {/* Screen Lock for Stepping Away from Laptop */}
+      <WorkstationLock />
+
       {/* Sidebar */}
       <AppSidebar
         collapsed={sidebarCollapsed}

@@ -3,7 +3,13 @@
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { UserProfile, AccountStatus, RoleName, PermissionMatrix } from "@/types/auth";
-import { INITIAL_MEMBERS, INITIAL_ROLES, INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
+import {
+  INITIAL_MEMBERS,
+  INITIAL_ROLES,
+  INITIAL_ACTIVITY_LOGS,
+  INITIAL_VOLUNTEERS,
+  VolunteerMember,
+} from "@/lib/auth/store";
 import { getCurrentUser } from "@/lib/auth/server";
 
 const SESSION_COOKIE_NAME = "bsu_auth_session";
@@ -16,16 +22,35 @@ export async function loginAction(
   email: string,
   password?: string
 ): Promise<{ success: boolean; error?: string; user?: UserProfile }> {
-  const cleanEmail = email.trim().toLowerCase();
+  const cleanInput = email.trim().toLowerCase();
 
-  const user = INITIAL_MEMBERS.find(
-    (m) => m.email.toLowerCase() === cleanEmail
-  );
+  // Find user by full email, username prefix, name, or role alias
+  const user = INITIAL_MEMBERS.find((m) => {
+    const emailMatch = m.email.toLowerCase() === cleanInput;
+    const usernameMatch = m.email.toLowerCase().split("@")[0] === cleanInput;
+    const nameMatch = m.full_name.toLowerCase() === cleanInput;
+    const aliasMatch =
+      (cleanInput === "printing@akonditrust.com" || cleanInput === "printing") &&
+      m.role === "printing_desk";
+    return emailMatch || usernameMatch || nameMatch || aliasMatch;
+  });
 
   if (!user) {
     return {
       success: false,
-      error: "Invalid email address or password. Please verify your credentials.",
+      error: "Invalid account name or email address. Please check your credentials.",
+    };
+  }
+
+  // Password Enforcement:
+  // Admin (Chanakya) and all organization accounts require password "SU2026"
+  const requiredPassword = "SU2026";
+  if (!password || password.trim() !== requiredPassword) {
+    return {
+      success: false,
+      error: user.role === "admin"
+        ? "Invalid Admin password. The authorized Admin password is required."
+        : "Invalid password. Please enter the authorized festival system password.",
     };
   }
 
@@ -33,7 +58,7 @@ export async function loginAction(
   if (user.account_status === "INACTIVE") {
     return {
       success: false,
-      error: "Your account is currently inactive. Please contact the Super Administrator.",
+      error: "Your account is currently inactive. Please contact Admin Chanakya.",
     };
   }
 
@@ -62,7 +87,7 @@ export async function loginAction(
     action: "User Sign In",
     module: "Authentication",
     record_id: user.id,
-    description: `User authenticated successfully from session`,
+    description: `User authenticated successfully with SU2026 credentials`,
     created_at: new Date().toISOString(),
   });
 
@@ -79,11 +104,20 @@ export async function logoutAction(): Promise<void> {
 }
 
 /**
- * Quick switch session action for development testing of all 6 roles
+ * Quick switch session action: requires authorized festival password
  */
 export async function switchDevRoleAction(
-  roleName: RoleName
-): Promise<{ success: boolean; user: UserProfile }> {
+  roleName: RoleName,
+  password?: string
+): Promise<{ success: boolean; error?: string; user?: UserProfile }> {
+  const requiredPassword = "SU2026";
+  if (!password || password.trim() !== requiredPassword) {
+    return {
+      success: false,
+      error: "Access Denied: Incorrect or missing password. Authorized password required to switch roles.",
+    };
+  }
+
   const user =
     INITIAL_MEMBERS.find((m) => m.role === roleName && m.account_status === "ACTIVE") ||
     INITIAL_MEMBERS[0];
@@ -248,4 +282,60 @@ export async function createMemberAction(data: {
 
   revalidatePath("/users");
   return { success: true, member: newMember };
+}
+
+/**
+ * Get current authenticated user session on demand
+ */
+export async function getCurrentUserAction(): Promise<UserProfile | null> {
+  return await getCurrentUser();
+}
+
+/**
+ * Get the list of all on-ground volunteers
+ */
+export async function getVolunteersAction(): Promise<VolunteerMember[]> {
+  return [...INITIAL_VOLUNTEERS];
+}
+
+/**
+ * Assign a volunteer to a specific event and venue
+ */
+export async function assignVolunteerAction(
+  volunteerId: string,
+  eventName: string,
+  venueName: string,
+  eventDay: 1 | 2 | 3 = 1
+): Promise<{ success: boolean; error?: string; volunteers: VolunteerMember[] }> {
+  const vol = INITIAL_VOLUNTEERS.find((v) => v.id === volunteerId);
+  if (!vol) {
+    return { success: false, error: "Volunteer not found", volunteers: INITIAL_VOLUNTEERS };
+  }
+
+  vol.assigned_event_name = eventName;
+  vol.assigned_venue_name = venueName;
+  vol.event_day = eventDay;
+
+  revalidatePath("/event/schedules");
+  return { success: true, volunteers: [...INITIAL_VOLUNTEERS] };
+}
+
+/**
+ * Add a new volunteer by name only (no site login or access)
+ */
+export async function addVolunteerAction(
+  name: string
+): Promise<{ success: boolean; volunteer?: VolunteerMember; volunteers: VolunteerMember[] }> {
+  const cleanName = name.trim();
+  if (!cleanName) {
+    return { success: false, volunteers: INITIAL_VOLUNTEERS };
+  }
+
+  const newVol: VolunteerMember = {
+    id: `vol-${Date.now()}`,
+    name: cleanName,
+  };
+
+  INITIAL_VOLUNTEERS.push(newVol);
+  return { success: true, volunteer: newVol, volunteers: [...INITIAL_VOLUNTEERS] };
 }
