@@ -199,7 +199,7 @@ export const INITIAL_COMPETITIONS_CATALOG: Competition[] = [
     competition_code: "COMP-06",
     name_telugu: "హారతి పాటలు మరియు లాలి పాటలు",
     name_english: "Harathi Paatalu & Lali Patalu",
-    description: "Vocal rendition of traditional devotional songs, mangala harathulu, and classical kirtanas in the Harikatha tradition.",
+    description: "Vocal rendition of traditional devotional harathi songs, mangala harathulu, and soothing lali patalu (lullabies).",
     event_day: 2,
     event_date: "18 December 2026",
     participation_format: "INDIVIDUAL",

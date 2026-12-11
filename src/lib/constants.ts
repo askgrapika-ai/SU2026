@@ -35,7 +35,7 @@ export const COMPETITION_TOKEN_PREFIXES: Record<string, string> = {
   "COMP-03": "BK", // Burrakatha
   "COMP-04": "RM", // Ramayanam
   "COMP-05": "BV", // Bharatiya Vignana Vaibhavam
-  "COMP-06": "HK", // Harikatha Paatalu
+  "COMP-06": "HP", // Harathi Paatalu & Lali Patalu
   "COMP-07": "RS", // Rama Katha Sudha
   "COMP-08": "QZ", // Quiz (Jnana Sangamam)
   "COMP-09": "FD", // Janapada Nrutyalu (Folk Dance)
@@ -87,8 +87,8 @@ export const INITIAL_COMPETITIONS = [
   {
     code: "COMP-06",
     day: "Day 2",
-    teluguName: "హరికథ పాటలు",
-    englishName: "Harikatha Paatalu",
+    teluguName: "హారతి పాటలు మరియు లాలి పాటలు",
+    englishName: "Harathi Paatalu & Lali Patalu",
     eligibleCategories: ["Sub Juniors", "Juniors - 1", "Juniors - 2", "Seniors", "Super Seniors"],
   },
   {

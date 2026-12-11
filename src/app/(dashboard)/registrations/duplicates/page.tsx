@@ -148,7 +148,7 @@ export default function DuplicateRegistrationAuditPage() {
                 <td className="py-2.5 px-3">Aarav Sharma</td>
                 <td className="py-2.5 px-3">Sri Sathya Sai</td>
                 <td className="py-2.5 px-3">10th Grade</td>
-                <td className="py-2.5 px-3">Harikatha Paatalu</td>
+                <td className="py-2.5 px-3">Harathi Paatalu & Lali Patalu</td>
                 <td className="py-2.5 px-3">
                   <span className="px-2 py-0.5 rounded-full font-bold bg-emerald-100 text-emerald-800">
                     ACCEPTED

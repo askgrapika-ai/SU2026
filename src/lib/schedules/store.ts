@@ -231,7 +231,7 @@ export function initializeSchedules() {
       start: "10:00",
       end: "12:30",
       status: "SCHEDULED",
-      notes: "Harathi Paatalu and Lali Patalu (Harikatha Paatalu) at Sponsored Area.",
+      notes: "Harathi Paatalu & Lali Patalu at Sponsored Area.",
     },
     {
       code: "SCH-2026-00007",

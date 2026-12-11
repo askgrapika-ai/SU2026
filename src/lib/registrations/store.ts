@@ -1168,8 +1168,8 @@ function matchCompetitionSmart(input: string): Competition | undefined {
   if (raw.includes("bhagavata") || raw.includes("padya")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-02");
   if (raw.includes("burrakatha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-03");
   if (raw.includes("ramayan")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-04");
-  if (raw.includes("vignana") || raw.includes("science")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-05");
-  if (raw.includes("harikatha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-06");
+  if (raw.includes("vignana") || raw.includes("vijnana") || raw.includes("science")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-05");
+  if (raw.includes("harathi") || raw.includes("harati") || raw.includes("lali") || raw.includes("harikatha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-06");
   if (raw.includes("katha sudha") || raw.includes("rama katha")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-07");
   if (raw.includes("quiz") || raw.includes("sangam")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-08");
   if (raw.includes("janapada") || raw.includes("folk")) return COMPETITIONS_CATALOG.find((c) => c.competition_code === "COMP-09");
