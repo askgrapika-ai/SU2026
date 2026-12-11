@@ -882,7 +882,7 @@ export default function ExcelImportPage() {
                 Persisted registrations loaded from the database (remains visible across refreshes).
               </p>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
                 <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
                 <input
@@ -893,7 +893,7 @@ export default function ExcelImportPage() {
                     setStoredPage(1);
                   }}
                   placeholder="Search name, school, token..."
-                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg w-44 sm:w-52 focus:outline-none focus:ring-2 focus:ring-teal-600"
                 />
               </div>
               <Link

@@ -129,7 +129,6 @@ export async function updateScheduleAction(id: string, input: UpdateScheduleInpu
         DEFAULT_ACTOR
       );
       revalidatePath("/registrations/control");
-      revalidatePath("/live/registration-status");
       revalidatePath("/event");
       revalidatePath("/event/schedules");
       revalidatePath(`/event/schedules/${id}`);
@@ -159,7 +158,6 @@ export async function rescheduleScheduleAction(id: string, input: RescheduleInpu
         DEFAULT_ACTOR
       );
       revalidatePath("/registrations/control");
-      revalidatePath("/live/registration-status");
       revalidatePath("/event");
       revalidatePath("/event/schedules");
       revalidatePath(`/event/schedules/${id}`);

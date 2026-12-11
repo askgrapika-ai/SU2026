@@ -16,6 +16,8 @@ import {
   RefreshCw,
   QrCode,
   MapPin,
+  Navigation,
+  Compass,
   ChevronRight,
   Phone,
   AlertCircle,
@@ -43,6 +45,28 @@ export function MobileLiveScheduleView({ initialData }: MobileLiveScheduleViewPr
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [lastUpdatedTime, setLastUpdatedTime] = useState<string>("");
   const [copiedLink, setCopiedLink] = useState(false);
+  const [selectedVenueId, setSelectedVenueId] = useState<string>(
+    initialData.venueStatuses?.[0]?.venue_id || "ven-agk"
+  );
+
+  const jumpToVenueMap = useCallback(
+    (venueNameOrId: string) => {
+      const venues = data.venueStatuses || [];
+      const match = venues.find(
+        (v) =>
+          v.venue_id === venueNameOrId ||
+          v.venue_name.toLowerCase() === venueNameOrId.toLowerCase()
+      );
+      if (match) {
+        setSelectedVenueId(match.venue_id);
+      }
+      if (typeof document !== "undefined") {
+        const el = document.getElementById("campus-wayfinding");
+        el?.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    },
+    [data.venueStatuses]
+  );
 
   // Live IST Clock
   useEffect(() => {
@@ -271,10 +295,15 @@ export function MobileLiveScheduleView({ initialData }: MobileLiveScheduleViewPr
                     </div>
 
                     <div className="text-right shrink-0">
-                      <div className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">
+                      <button
+                        type="button"
+                        onClick={() => jumpToVenueMap(live.venue_name)}
+                        title="See walking directions to this stage"
+                        className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-700 bg-slate-100 hover:bg-emerald-50 hover:text-emerald-800 px-2.5 py-1 rounded-md transition-colors cursor-pointer"
+                      >
                         <MapPin className="h-3 w-3 text-[#426C5B]" />
                         <span>{live.venue_name}</span>
-                      </div>
+                      </button>
                     </div>
                   </div>
 
@@ -315,10 +344,14 @@ export function MobileLiveScheduleView({ initialData }: MobileLiveScheduleViewPr
                       <span className="text-[10px] font-bold text-amber-800 bg-amber-50 px-1.5 py-0.5 rounded border border-amber-200">
                         {up.scheduled_start_time}
                       </span>
-                      <span className="text-xs text-slate-500 flex items-center gap-1 truncate">
-                        <MapPin className="h-3 w-3 text-slate-400 shrink-0" />
+                      <button
+                        type="button"
+                        onClick={() => jumpToVenueMap(up.venue_name)}
+                        className="text-xs text-[#426C5B] hover:underline flex items-center gap-1 truncate cursor-pointer"
+                      >
+                        <MapPin className="h-3 w-3 shrink-0" />
                         <span className="truncate">{up.venue_name}</span>
-                      </span>
+                      </button>
                     </div>
                     <h4 className="text-xs font-bold text-slate-900 truncate">
                       {up.competition_name_english}
@@ -348,7 +381,7 @@ export function MobileLiveScheduleView({ initialData }: MobileLiveScheduleViewPr
                 <span>🏆 Official Winners Announced ({data.winners.length})</span>
               </h2>
               <span className="text-[10px] font-bold text-amber-900 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
-                Ceremony: 19 Dec
+                Ceremony: 21 Dec
               </span>
             </div>
 
@@ -431,10 +464,14 @@ export function MobileLiveScheduleView({ initialData }: MobileLiveScheduleViewPr
                           <span className="text-xs font-black text-slate-900 font-mono bg-slate-100 px-2 py-0.5 rounded">
                             {entry.scheduled_start_time} - {entry.scheduled_end_time}
                           </span>
-                          <span className="text-xs font-semibold text-[#426C5B] flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => jumpToVenueMap(entry.venue_name)}
+                            className="text-xs font-semibold text-[#426C5B] hover:underline flex items-center gap-1 cursor-pointer"
+                          >
                             <MapPin className="h-3 w-3" />
                             {entry.venue_name}
-                          </span>
+                          </button>
                         </div>
 
                         {/* Title */}
@@ -479,6 +516,200 @@ export function MobileLiveScheduleView({ initialData }: MobileLiveScheduleViewPr
             )}
           </div>
         </section>
+
+        {/* ======================================================================= */}
+        {/* SECTION C.5: 📍 WHERE TO GO — CAMPUS STAGE MAP & WALKING DIRECTIONS     */}
+        {/* ======================================================================= */}
+        {(() => {
+          const venues = data.venueStatuses || [];
+          const activeVenue =
+            venues.find((v) => v.venue_id === selectedVenueId) || venues[0];
+          const directionsMap = data.settings?.venue_directions || {};
+          const campusMapsUrl =
+            data.settings?.campus_maps_url ||
+            "https://www.google.com/maps/search/?api=1&query=Amalapuram,+Andhra+Pradesh+533201";
+
+          const pinLayout: Record<
+            string,
+            { zone: string; coords: string; shortTag: string }
+          > = {
+            "ven-agk": {
+              zone: "Akondi Trust Main Premises",
+              coords: "Venue 1 • Cultural Auditorium",
+              shortTag: "Auditorium",
+            },
+            "ven-sa": {
+              zone: "Sponsored Area Pavilion",
+              coords: "Venue 2 • Seminar & Canopy Wing",
+              shortTag: "Pavilion",
+            },
+            "ven-od": {
+              zone: "Open Dias Performance Ground",
+              coords: "Venue 3 • Open Stage & Ceremony",
+              shortTag: "Open Stage",
+            },
+            "ven-all": {
+              zone: "Written / Exhibition Areas",
+              coords: "Venue 4 • Multiple Contest Halls",
+              shortTag: "All Areas",
+            },
+          };
+
+          const currentDir =
+            (activeVenue && directionsMap[activeVenue.venue_id]) ||
+            "Tap the button below to open this venue in Google Maps.";
+          const meta =
+            (activeVenue && pinLayout[activeVenue.venue_id]) || {
+              zone: "Festival Competition Venue",
+              coords: "Amalapuram Venue Area",
+              shortTag: "Venue",
+            };
+
+          return (
+            <section
+              id="campus-wayfinding"
+              className="bg-white rounded-xl border border-emerald-200 p-4 shadow-sm space-y-3 scroll-mt-4"
+            >
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <h2 className="text-xs font-black uppercase tracking-wider text-emerald-900 flex items-center gap-1.5">
+                    <Compass className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Where to Go — 4 Venue Locations</span>
+                  </h2>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Competitions run across 4 different venues. Tap any venue to open Google Maps directions.
+                  </p>
+                </div>
+                <span className="text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-full shrink-0">
+                  4 Separate Venues
+                </span>
+              </div>
+
+              {/* 4 Separate Venue Selector Cards */}
+              <div className="rounded-xl border border-slate-200 bg-gradient-to-b from-[#F5F8F4] to-[#EBF2EA] p-3 space-y-2.5">
+                <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                  <span>Select Competition Venue</span>
+                  <span className="text-emerald-700">Amalapuram Areas</span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2">
+                  {venues.map((v) => {
+                    const isSelected = activeVenue?.venue_id === v.venue_id;
+                    const isLive = v.status === "LIVE";
+                    const hasVenuePin = Boolean(data.settings?.venue_maps_urls?.[v.venue_id]?.trim());
+                    const vMeta = pinLayout[v.venue_id] || {
+                      zone: "Festival Venue",
+                      coords: "Separate Area",
+                      shortTag: "Venue",
+                    };
+                    return (
+                      <button
+                        key={v.venue_id}
+                        type="button"
+                        onClick={() => setSelectedVenueId(v.venue_id)}
+                        className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer ${
+                          isSelected
+                            ? "bg-white border-emerald-600 ring-2 ring-emerald-500/20 shadow-xs"
+                            : "bg-white/80 border-slate-200 hover:bg-white"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-[11px] font-black text-slate-900 truncate">
+                            {v.venue_name}
+                          </span>
+                          {isLive ? (
+                            <span className="inline-flex h-2 w-2 rounded-full bg-rose-600 animate-pulse shrink-0" />
+                          ) : (
+                            <span className="inline-flex h-2 w-2 rounded-full bg-emerald-500/60 shrink-0" />
+                          )}
+                        </div>
+                        <div className="text-[10px] font-semibold text-[#426C5B] mt-0.5 truncate">
+                          {vMeta.shortTag} • {hasVenuePin ? "Pin Ready" : v.venue_code}
+                        </div>
+                        <div className="text-[10px] text-slate-500 mt-0.5 truncate">
+                          {vMeta.coords}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              {/* Selected Venue Area & Arrival Details */}
+              {activeVenue && (
+                <div className="bg-emerald-50/70 border border-emerald-200 rounded-xl p-3 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-slate-950">
+                      {activeVenue.venue_name}
+                    </span>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                        activeVenue.status === "LIVE"
+                          ? "bg-rose-100 text-rose-700 border border-rose-200"
+                          : "bg-white text-emerald-800 border border-emerald-200"
+                      }`}
+                    >
+                      {activeVenue.status === "LIVE"
+                        ? "LIVE NOW"
+                        : activeVenue.status === "UPCOMING"
+                        ? "UPCOMING"
+                        : "VENUE READY"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] font-semibold text-emerald-900">
+                    {meta.zone}
+                  </p>
+                  <p className="text-xs text-slate-700 leading-relaxed bg-white/90 p-2 rounded-lg border border-emerald-100">
+                    <strong>Area &amp; Directions:</strong> {currentDir}
+                  </p>
+                  {activeVenue.current_competition &&
+                    activeVenue.current_competition !== "No Active Session" && (
+                      <p className="text-[11px] text-rose-700 font-semibold">
+                        Happening now: {activeVenue.current_competition}
+                      </p>
+                    )}
+                  {(!activeVenue.current_competition ||
+                    activeVenue.current_competition === "No Active Session") &&
+                    activeVenue.next_competition &&
+                    activeVenue.next_competition !== "End of Schedule" && (
+                      <p className="text-[11px] text-amber-800 font-semibold">
+                        Next up ({activeVenue.scheduled_time || "Soon"}):{" "}
+                        {activeVenue.next_competition}
+                      </p>
+                    )}
+                </div>
+              )}
+
+              {/* Venue-Specific or Campus Gate Google Maps Navigation Button */}
+              {(() => {
+                const specificVenueUrl =
+                  activeVenue && data.settings?.venue_maps_urls?.[activeVenue.venue_id]?.trim();
+                const targetMapsHref = specificVenueUrl || campusMapsUrl;
+                const buttonLabel = specificVenueUrl
+                  ? `Open ${activeVenue.venue_name} in Google Maps`
+                  : `Open Amalapuram Directions in Google Maps`;
+                return (
+                  <div className="pt-1 space-y-1.5">
+                    <a
+                      href={targetMapsHref}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs font-bold bg-[#1F6A4A] hover:bg-[#175339] text-white shadow-xs transition-colors"
+                    >
+                      <Navigation className="h-3.5 w-3.5" />
+                      <span>{buttonLabel}</span>
+                    </a>
+                    <p className="text-[10px] text-center text-slate-500">
+                      {specificVenueUrl
+                        ? `Direct Google Maps pin configured for ${activeVenue.venue_name}.`
+                        : "Each venue is in a different area — paste individual Google Maps pins in Display Settings."}
+                    </p>
+                  </div>
+                );
+              })()}
+            </section>
+          );
+        })()}
 
         {/* ======================================================================= */}
         {/* SECTION D: QUICK UTILITIES & SHARING */}

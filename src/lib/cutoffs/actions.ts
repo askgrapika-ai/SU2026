@@ -108,7 +108,6 @@ export async function setSimulatedReferenceTimeAction(
   }
   setSimulatedReferenceTime(isoString);
   revalidatePath("/registrations/control");
-  revalidatePath("/live/registration-status");
   return { success: true, serverTime: getAuthoritativeTime() };
 }
 
@@ -136,7 +135,6 @@ export async function extendCutoffAction(
   }
 
   revalidatePath("/registrations/control");
-  revalidatePath("/live/registration-status");
   revalidatePath("/registrations");
 
   return { success: true, cutoff: result.data };
@@ -166,7 +164,6 @@ export async function reopenCutoffAction(
   }
 
   revalidatePath("/registrations/control");
-  revalidatePath("/live/registration-status");
   revalidatePath("/registrations");
 
   return { success: true, cutoff: result.data };
@@ -196,7 +193,6 @@ export async function manualCloseCutoffAction(
   }
 
   revalidatePath("/registrations/control");
-  revalidatePath("/live/registration-status");
   revalidatePath("/registrations");
 
   return { success: true, cutoff: result.data };
@@ -228,7 +224,6 @@ export async function resetCutoffToAutomaticAction(
   }
 
   revalidatePath("/registrations/control");
-  revalidatePath("/live/registration-status");
   revalidatePath("/registrations");
 
   return { success: true, cutoff: result.data };
@@ -262,7 +257,6 @@ export async function toggleUnscheduledRegistrationAction(
   }
 
   revalidatePath("/registrations/control");
-  revalidatePath("/live/registration-status");
   revalidatePath("/registrations");
 
   return { success: true, cutoff: result.data };

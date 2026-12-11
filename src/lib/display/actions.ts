@@ -25,7 +25,7 @@ function revalidateDisplayRoutes() {
   revalidatePath("/display");
   revalidatePath("/m");
   revalidatePath("/settings/display");
-  revalidatePath("/live/display-settings");
+  revalidatePath("/live");
 }
 
 export async function getDisplaySettingsAction(): Promise<DisplaySettings> {

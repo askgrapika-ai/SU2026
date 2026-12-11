@@ -19,6 +19,9 @@ export interface DisplaySettings {
   show_announcements: boolean;
   announcement_speed: "slow" | "normal" | "fast";
   maintenance_message: string;
+  campus_maps_url?: string;
+  venue_maps_urls?: Record<string, string>;
+  venue_directions?: Record<string, string>;
   updated_at: string;
   updated_by: string;
 }

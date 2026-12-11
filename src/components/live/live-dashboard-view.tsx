@@ -6,8 +6,10 @@ import {
   SessionExecution,
   LiveDashboardSummary,
   CompetitionExecutionStatus,
+  VenueLiveStatus,
 } from "@/types/live";
 import { LiveStatusBadge } from "./live-status-badge";
+import { VenueLocationMap } from "./venue-location-map";
 import {
   startCompetitionAction,
   pauseCompetitionAction,
@@ -52,12 +54,20 @@ interface LiveDashboardViewProps {
   initialSessions: SessionExecution[];
   initialSummary: LiveDashboardSummary;
   venues: Array<{ id: string; venue_name: string }>;
+  venuesByDay?: Record<1 | 2 | 3, VenueLiveStatus[]>;
+  campusMapsUrl?: string;
+  venueMapsUrls?: Record<string, string>;
+  venueDirections?: Record<string, string>;
 }
 
 export function LiveDashboardView({
   initialSessions,
   initialSummary,
   venues,
+  venuesByDay,
+  campusMapsUrl,
+  venueMapsUrls,
+  venueDirections,
 }: LiveDashboardViewProps) {
   const [sessions, setSessions] = useState<SessionExecution[]>(initialSessions);
   const [summary, setSummary] = useState<LiveDashboardSummary>(initialSummary);
@@ -235,8 +245,8 @@ export function LiveDashboardView({
           </Link>
           <Link href="/live/venues">
             <Button variant="outline" className="gap-1.5 border-slate-300">
-              <MapPin className="h-4 w-4 text-slate-600" />
-              Venue Live Status
+              <MapPin className="h-4 w-4 text-emerald-700" />
+              Venue-Wise Status
             </Button>
           </Link>
           <Link href="/live/history">
@@ -909,6 +919,22 @@ export function LiveDashboardView({
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* ==============================================================================
+          INTERACTIVE CAMPUS STAGE MAP & WAYFINDING (PARTICIPANTS & TEACHERS)
+      ============================================================================== */}
+      {venuesByDay && (() => {
+        const mapDay: 1 | 2 | 3 = selectedDay === "2" ? 2 : selectedDay === "3" ? 3 : 1;
+        return (
+          <VenueLocationMap
+            venues={venuesByDay[mapDay] || []}
+            selectedDay={mapDay}
+            campusMapsUrl={campusMapsUrl}
+            venueMapsUrls={venueMapsUrls}
+            venueDirections={venueDirections}
+          />
+        );
+      })()}
 
       {/* ==============================================================================
           ACTION CONFIRMATION MODALS (STRICT ADMINISTRATIVE CONTROLS)

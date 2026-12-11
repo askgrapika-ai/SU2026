@@ -10,7 +10,6 @@ export function middleware(request: NextRequest) {
     pathname === "/m" ||
     pathname.startsWith("/m/") ||
     pathname.startsWith("/display") ||
-    pathname.startsWith("/live/mobile") ||
     pathname.startsWith("/_next") ||
     pathname.startsWith("/favicon.ico") ||
     pathname.startsWith("/images") ||

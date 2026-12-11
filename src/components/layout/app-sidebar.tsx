@@ -51,8 +51,8 @@ export function AppSidebar({
     }
 
     if (role === "live_manager") {
-      // Live Manager: live progression, slot adjusting, rescheduling, and LED display
-      const allowed = ["/dashboard", "/live", "/event", "/winners"];
+      // Live Manager: live progression, slot adjusting, rescheduling, and LED display settings
+      const allowed = ["/dashboard", "/live", "/event", "/winners", "/settings"];
       return allowed.includes(item.href);
     }
 
@@ -77,6 +77,12 @@ export function AppSidebar({
         subItems: item.subItems?.filter((sub) =>
           ["/event/schedules", "/event/timetable", "/event/venue-schedule", "/event/timeline"].includes(sub.href)
         ),
+      };
+    }
+    if (role === "live_manager" && item.href === "/settings") {
+      return {
+        ...item,
+        subItems: item.subItems?.filter((sub) => sub.href === "/settings/display"),
       };
     }
     return item;

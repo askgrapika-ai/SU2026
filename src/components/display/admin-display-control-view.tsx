@@ -36,6 +36,9 @@ import {
   Layers,
   Save,
   Check,
+  MapPin,
+  Navigation,
+  Compass,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,11 +56,20 @@ import {
 interface AdminDisplayControlViewProps {
   initialSettings: DisplaySettings;
   initialAnnouncements: LiveAnnouncement[];
+  venues?: Array<{ id: string; venue_name: string; venue_type?: string }>;
 }
+
+const FALLBACK_VENUES = [
+  { id: "ven-agk", venue_name: "AGK Premises", venue_type: "Premises / Auditorium" },
+  { id: "ven-sa", venue_name: "Sponsored Area", venue_type: "Covered Pavilion" },
+  { id: "ven-od", venue_name: "Open Dias", venue_type: "Open Stage" },
+  { id: "ven-all", venue_name: "All Areas", venue_type: "Across Venues" },
+];
 
 export function AdminDisplayControlView({
   initialSettings,
   initialAnnouncements,
+  venues,
 }: AdminDisplayControlViewProps) {
   const [settings, setSettings] = useState<DisplaySettings>(initialSettings);
   const [announcements, setAnnouncements] = useState<LiveAnnouncement[]>(initialAnnouncements);
@@ -432,6 +444,147 @@ export function AdminDisplayControlView({
               </Button>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* ==================================================================== */}
+      {/* VENUE GOOGLE MAPS LINKS & AREA DIRECTIONS (4 SEPARATE VENUES)        */}
+      {/* ==================================================================== */}
+      <div className="bg-white rounded-2xl border border-[#DFE5DC] shadow-sm p-6 space-y-5">
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[#EEF2ED] pb-4">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#EEF7F2] border border-[#D4E6DC] flex items-center justify-center text-[#1F6A4A] shrink-0">
+              <MapPin className="h-5 w-5" />
+            </div>
+            <div>
+              <h2 className="text-base font-bold text-[#14201A]">
+                Venue Google Maps Links &amp; Area Guides (All 4 Venues)
+              </h2>
+              <p className="text-xs text-[#6B7A72] mt-0.5 leading-relaxed max-w-2xl">
+                Since the 4 competition venues are in different areas, paste each venue&apos;s own Google Maps link (dropped pin or share link)
+                and area landmark notes below. Updates appear immediately on the Public Mobile Feed (<code className="font-mono">/m</code>), Live Dashboard (<code className="font-mono">/live</code>), and LED Board.
+              </p>
+            </div>
+          </div>
+          {settings.campus_maps_url && (
+            <a
+              href={settings.campus_maps_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F6A4A] bg-[#EEF7F2] hover:bg-[#DFF0E7] border border-[#CDE4D7] px-3 py-1.5 rounded-xl transition-colors"
+            >
+              <Navigation className="h-3.5 w-3.5" />
+              Test Fallback Pin
+              <ExternalLink className="h-3 w-3" />
+            </a>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {(venues && venues.length > 0 ? venues : FALLBACK_VENUES).map((venueMeta) => {
+            const customVenueUrl = settings.venue_maps_urls?.[venueMeta.id]?.trim();
+            return (
+              <div key={venueMeta.id} className="space-y-2.5 bg-[#FAFBF9] border border-[#E5EBE2] rounded-xl p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-[#14201A]">
+                    {venueMeta.venue_name}
+                    {venueMeta.venue_type ? (
+                      <span className="font-normal text-[#6B7A72]"> ({venueMeta.venue_type})</span>
+                    ) : null}
+                  </label>
+                  {customVenueUrl && (
+                    <a
+                      href={customVenueUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-[#1F6A4A] hover:underline shrink-0"
+                    >
+                      Test Link <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  )}
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#526058] block">
+                    Google Maps Link for {venueMeta.venue_name}
+                  </span>
+                  <Input
+                    value={settings.venue_maps_urls?.[venueMeta.id] || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSettings((prev) => ({
+                        ...prev,
+                        venue_maps_urls: {
+                          ...(prev.venue_maps_urls || {}),
+                          [venueMeta.id]: val,
+                        },
+                      }));
+                    }}
+                    placeholder="Paste dropped-pin / share link (e.g. https://maps.app.goo.gl/...)"
+                    className="rounded-lg text-xs bg-white h-8"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[10px] font-semibold uppercase tracking-wider text-[#526058] block">
+                    Area Landmark / Arrival Note
+                  </span>
+                  <Textarea
+                    rows={2}
+                    value={settings.venue_directions?.[venueMeta.id] || ""}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSettings((prev) => ({
+                        ...prev,
+                        venue_directions: {
+                          ...(prev.venue_directions || {}),
+                          [venueMeta.id]: val,
+                        },
+                      }));
+                    }}
+                    placeholder="Nearest landmark, street, or parking/arrival instruction..."
+                    className="rounded-lg text-xs bg-white resize-none"
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="space-y-1.5 pt-2 border-t border-[#EEF2ED]">
+          <label className="text-xs font-bold text-[#426C5B] uppercase tracking-wider flex items-center gap-1.5">
+            <Compass className="h-3.5 w-3.5" />
+            Default / Trust Office Fallback Google Maps URL (used if any venue above is left blank)
+          </label>
+          <Input
+            value={settings.campus_maps_url || ""}
+            onChange={(e) =>
+              setSettings((prev) => ({ ...prev, campus_maps_url: e.target.value }))
+            }
+            placeholder="Paste default Google Maps Share Link or GPS URL (e.g. https://maps.app.goo.gl/...)"
+            className="rounded-xl text-xs bg-[#FAFBF9]"
+          />
+          <p className="text-[11px] text-[#6B7A72]">
+            Tip: Even if a venue isn&apos;t listed on Google Maps by name, open Google Maps at that spot -&gt; Long-press to drop a pin -&gt; Tap <strong>Share</strong> -&gt; Copy Link and paste it in that venue&apos;s box above.
+          </p>
+        </div>
+
+        <div className="flex justify-end">
+          <Button
+            size="sm"
+            disabled={isPending}
+            onClick={() =>
+              handleUpdateSettings({
+                campus_maps_url: settings.campus_maps_url,
+                venue_maps_urls: settings.venue_maps_urls,
+                venue_directions: settings.venue_directions,
+              })
+            }
+            className="rounded-xl text-xs font-bold bg-[#1F6A4A] hover:bg-[#18553B] text-white"
+          >
+            <Save className="h-3.5 w-3.5 mr-1.5" />
+            Save All Venue Maps Links &amp; Notes
+          </Button>
         </div>
       </div>
 

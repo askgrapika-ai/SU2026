@@ -35,6 +35,16 @@ import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 // 1. IN-MEMORY STORES
 // ==============================================================================
 
+export const DEFAULT_CAMPUS_MAPS_URL =
+  "https://www.google.com/maps/search/?api=1&query=Amalapuram,+Andhra+Pradesh+533201";
+
+export const DEFAULT_VENUE_DIRECTIONS: Record<string, string> = {
+  "ven-agk": "Akondi Trust Main Premises (AGK Premises) — Tap Open in Google Maps for turn-by-turn directions to this venue.",
+  "ven-sa": "Sponsored Area Pavilion — Dedicated venue area; check Google Maps pin or contact Reception Helpdesk for exact street landmark.",
+  "ven-od": "Open Dias Performance Ground — Dedicated outdoor stage venue (also Award Ceremony venue on 21 Dec).",
+  "ven-all": "Multiple Competition Areas / Written & Exhibition Halls — Check your competition venue note or Google Maps pin.",
+};
+
 let displaySettings: DisplaySettings = {
   id: "default",
   is_enabled: true,
@@ -46,6 +56,9 @@ let displaySettings: DisplaySettings = {
   show_announcements: true,
   announcement_speed: "normal",
   maintenance_message: "The live display is temporarily paused for stage updates. Competitions continue as scheduled.",
+  campus_maps_url: DEFAULT_CAMPUS_MAPS_URL,
+  venue_maps_urls: {},
+  venue_directions: { ...DEFAULT_VENUE_DIRECTIONS },
   updated_at: new Date().toISOString(),
   updated_by: "system",
 };
@@ -110,7 +123,15 @@ function sanitizeText(str: string): string {
 // ==============================================================================
 
 export function getDisplaySettings(): DisplaySettings {
-  return { ...displaySettings };
+  return {
+    ...displaySettings,
+    campus_maps_url: displaySettings.campus_maps_url || DEFAULT_CAMPUS_MAPS_URL,
+    venue_maps_urls: { ...(displaySettings.venue_maps_urls || {}) },
+    venue_directions: {
+      ...DEFAULT_VENUE_DIRECTIONS,
+      ...(displaySettings.venue_directions || {}),
+    },
+  };
 }
 
 export function updateDisplaySettings(
@@ -120,6 +141,19 @@ export function updateDisplaySettings(
   displaySettings = {
     ...displaySettings,
     ...input,
+    campus_maps_url:
+      input.campus_maps_url !== undefined
+        ? input.campus_maps_url.trim() || DEFAULT_CAMPUS_MAPS_URL
+        : displaySettings.campus_maps_url || DEFAULT_CAMPUS_MAPS_URL,
+    venue_maps_urls: {
+      ...(displaySettings.venue_maps_urls || {}),
+      ...(input.venue_maps_urls || {}),
+    },
+    venue_directions: {
+      ...DEFAULT_VENUE_DIRECTIONS,
+      ...(displaySettings.venue_directions || {}),
+      ...(input.venue_directions || {}),
+    },
     updated_at: new Date().toISOString(),
     updated_by: actorName,
   };
@@ -546,7 +580,21 @@ export function hydrateDisplaySnapshot(snap: {
   nextAnnouncementSeq?: number;
 }) {
   if (snap.displaySettings) {
-    displaySettings = { ...displaySettings, ...snap.displaySettings };
+    displaySettings = {
+      ...displaySettings,
+      ...snap.displaySettings,
+      campus_maps_url:
+        snap.displaySettings.campus_maps_url || displaySettings.campus_maps_url || DEFAULT_CAMPUS_MAPS_URL,
+      venue_maps_urls: {
+        ...(displaySettings.venue_maps_urls || {}),
+        ...(snap.displaySettings.venue_maps_urls || {}),
+      },
+      venue_directions: {
+        ...DEFAULT_VENUE_DIRECTIONS,
+        ...(displaySettings.venue_directions || {}),
+        ...(snap.displaySettings.venue_directions || {}),
+      },
+    };
   }
   if (Array.isArray(snap.announcements)) {
     announcements = [...snap.announcements];

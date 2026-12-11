@@ -25,6 +25,8 @@ import {
   Flame,
   CheckCircle2,
   QrCode,
+  MapPin,
+  Compass,
 } from "lucide-react";
 import {
   PublicDisplayPayload,
@@ -1201,6 +1203,54 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
             </div>
           )}
         </section>
+        )}
+        {/* ================================================================== */}
+        {/* SECTION D: STAGE WAYFINDING GUIDE (WHERE TO GO FROM MAIN GATE)     */}
+        {/* ================================================================== */}
+        {data.venueStatuses && data.venueStatuses.length > 0 && (
+          <section className="rounded-2xl border border-[#D7E2D5] bg-white px-5 py-4 shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <div className="flex items-center gap-2">
+                <Compass className="h-4 w-4 text-[#1F6A4A]" />
+                <h2 className="text-xs font-black uppercase tracking-wider text-[#14201A]">
+                  Festival Venue Locations Guide — Across All 4 Venues
+                </h2>
+              </div>
+              <span className="text-[11px] font-semibold text-[#426C5B]">
+                Scan Gate QR (<code className="font-mono">/m</code>) for interactive map on phone
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+              {data.venueStatuses.map((v) => {
+                const dir =
+                  data.settings?.venue_directions?.[v.venue_id] ||
+                  "Follow Trust Direction Boards from Main Courtyard.";
+                return (
+                  <div
+                    key={v.venue_id}
+                    className="rounded-xl border border-[#E5EBE2] bg-[#FAFBF9] p-3 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-1.5">
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-[#14201A]">
+                        <MapPin className="h-3.5 w-3.5 text-[#1F6A4A]" />
+                        {v.venue_name}
+                      </span>
+                      <span
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          v.status === "LIVE"
+                            ? "bg-rose-100 text-rose-700"
+                            : "bg-emerald-100 text-emerald-800"
+                        }`}
+                      >
+                        {v.status === "LIVE" ? "LIVE" : v.venue_code}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-[#526058] leading-snug">{dir}</p>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         )}
       </main>
 

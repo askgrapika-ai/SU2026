@@ -211,7 +211,6 @@ export async function createVenueAction(input: CreateVenueInput) {
     const result = createVenue(input, DEFAULT_ACTOR);
     if (result.success) {
       revalidatePath("/competitions/venues");
-      revalidatePath("/event/venues");
       revalidatePath("/competitions/new");
       revalidatePath("/competitions/reports");
     }
@@ -228,7 +227,6 @@ export async function updateVenueAction(id: string, input: UpdateVenueInput) {
     if (result.success) {
       revalidatePath("/competitions/venues");
       revalidatePath(`/competitions/venues/${id}`);
-      revalidatePath("/event/venues");
       revalidatePath("/competitions/reports");
     }
     return result;
@@ -243,7 +241,6 @@ export async function toggleVenueStatusAction(id: string, newStatus: VenueStatus
     const result = toggleVenueStatus(id, newStatus, DEFAULT_ACTOR);
     if (result.success) {
       revalidatePath("/competitions/venues");
-      revalidatePath("/event/venues");
       revalidatePath("/competitions/reports");
     }
     return result;
