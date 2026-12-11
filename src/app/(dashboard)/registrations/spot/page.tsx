@@ -24,6 +24,8 @@ import {
   CheckSquare,
   Square,
   FileText,
+  ChevronDown,
+  Check,
 } from "lucide-react";
 import { Competition, Registration } from "@/types/registration";
 import { Student, ClassGrade } from "@/types/student";
@@ -82,13 +84,17 @@ export default function SpotRegistrationDeskPage() {
   const [allInstitutions, setAllInstitutions] = useState<Institution[]>([]);
   const [loadingInitial, setLoadingInitial] = useState(true);
 
-  // Pinned School
+  // Pinned School & Searchable Dropdown
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>("");
   const [isOtherInstitution, setIsOtherInstitution] = useState(false);
   const [customInstitutionName, setCustomInstitutionName] = useState("");
   const [customBranchName, setCustomBranchName] = useState("");
   const [customPlaceName, setCustomPlaceName] = useState("");
   const [isSchoolPinned, setIsSchoolPinned] = useState(true);
+  const [schoolDropdownOpen, setSchoolDropdownOpen] = useState(false);
+  const [schoolSearchQuery, setSchoolSearchQuery] = useState("");
+  const schoolDropdownRef = useRef<HTMLDivElement>(null);
+  const schoolSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Participant Form
   const [studentName, setStudentName] = useState("");
@@ -132,7 +138,7 @@ export default function SpotRegistrationDeskPage() {
         const [comps, clsRes, instRes] = await Promise.all([
           getCompetitionsAction(),
           getClassesAction(),
-          getInstitutionsAction({ limit: 100, sortBy: "name", sortOrder: "asc" }),
+          getInstitutionsAction({ limit: 500, sortBy: "name", sortOrder: "asc" }),
         ]);
 
         const sortedInstitutions = [...instRes.institutions].sort((a, b) =>
@@ -143,9 +149,11 @@ export default function SpotRegistrationDeskPage() {
         setAllClasses(clsRes);
         setAllInstitutions(sortedInstitutions);
 
-        // Select first school if available
-        if (instRes.institutions.length > 0) {
-          setSelectedInstitutionId(instRes.institutions[0].id);
+        // Select first school if available; otherwise allow custom school entry
+        if (sortedInstitutions.length > 0) {
+          setSelectedInstitutionId(sortedInstitutions[0].id);
+        } else {
+          setIsOtherInstitution(true);
         }
       } catch (err) {
         console.error("Failed to load reference data", err);
@@ -165,6 +173,34 @@ export default function SpotRegistrationDeskPage() {
   const activeInstitution = useMemo(() => {
     return allInstitutions.find((i) => i.id === selectedInstitutionId);
   }, [allInstitutions, selectedInstitutionId]);
+
+  const filteredInstitutions = useMemo(() => {
+    const q = schoolSearchQuery.trim().toLowerCase();
+    if (!q) return allInstitutions;
+    return allInstitutions.filter(
+      (inst) =>
+        inst.institution_name.toLowerCase().includes(q) ||
+        (inst.city || "").toLowerCase().includes(q) ||
+        inst.institution_code.toLowerCase().includes(q)
+    );
+  }, [allInstitutions, schoolSearchQuery]);
+
+  // Close school search dropdown on outside click
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (
+        schoolDropdownRef.current &&
+        !schoolDropdownRef.current.contains(e.target as Node)
+      ) {
+        setSchoolDropdownOpen(false);
+      }
+    }
+    if (schoolDropdownOpen) {
+      document.addEventListener("mousedown", handleOutsideClick);
+      setTimeout(() => schoolSearchInputRef.current?.focus(), 20);
+    }
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, [schoolDropdownOpen]);
 
   const effectiveSchoolName = isOtherInstitution
     ? customInstitutionName.trim() || "Custom School"
@@ -588,31 +624,139 @@ export default function SpotRegistrationDeskPage() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-            <div className="md:col-span-2">
+            <div className="md:col-span-2 relative" ref={schoolDropdownRef}>
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                Select School / College *
+                Select School / College *{" "}
+                <span className="font-normal text-slate-500">
+                  ({allInstitutions.length} loaded — click to search)
+                </span>
               </label>
-              <select
-                value={isOtherInstitution ? "OTHER" : selectedInstitutionId}
-                onChange={(e) => {
-                  if (e.target.value === "OTHER") {
-                    setIsOtherInstitution(true);
-                  } else {
-                    setIsOtherInstitution(false);
-                    setSelectedInstitutionId(e.target.value);
-                  }
-                }}
-                className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-orange-600 focus:border-orange-600"
+
+              {/* Searchable Dropdown Trigger */}
+              <button
+                type="button"
+                onClick={() => setSchoolDropdownOpen((open) => !open)}
+                className="w-full px-3.5 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 flex items-center justify-between gap-2 text-left hover:border-orange-500 focus:outline-hidden focus:ring-2 focus:ring-orange-600 focus:border-orange-600 transition-colors"
               >
-                {allInstitutions.map((inst) => (
-                  <option key={inst.id} value={inst.id}>
-                    {inst.institution_name}
-                  </option>
-                ))}
-                <option value="OTHER" className="font-extrabold text-orange-800">
-                  ➕ Other School / College
-                </option>
-              </select>
+                <span className="flex items-center gap-2 min-w-0 truncate">
+                  <Building2 className="h-4 w-4 text-orange-700 shrink-0" />
+                  <span className="truncate">
+                    {isOtherInstitution
+                      ? customInstitutionName.trim()
+                        ? `New: ${customInstitutionName.trim()}`
+                        : "➕ Other School / College"
+                      : activeInstitution
+                      ? `${activeInstitution.institution_name}${
+                          activeInstitution.city ? ` (${activeInstitution.city})` : ""
+                        }`
+                      : "Search and select school / college..."}
+                  </span>
+                </span>
+                <ChevronDown
+                  className={`h-4 w-4 text-slate-500 shrink-0 transition-transform ${
+                    schoolDropdownOpen ? "rotate-180" : ""
+                  }`}
+                />
+              </button>
+
+              {/* Searchable Dropdown Menu */}
+              {schoolDropdownOpen && (
+                <div className="absolute left-0 right-0 z-40 mt-1.5 bg-white border-2 border-orange-400 rounded-xl shadow-xl overflow-hidden">
+                  <div className="p-2 border-b border-slate-100 bg-amber-50/50 flex items-center gap-2">
+                    <Search className="h-4 w-4 text-slate-400 shrink-0 ml-1" />
+                    <input
+                      ref={schoolSearchInputRef}
+                      type="text"
+                      value={schoolSearchQuery}
+                      onChange={(e) => setSchoolSearchQuery(e.target.value)}
+                      placeholder="Type school name, city, or code..."
+                      className="w-full py-1.5 px-1 bg-transparent text-sm font-medium text-slate-900 focus:outline-hidden"
+                    />
+                    {schoolSearchQuery && (
+                      <button
+                        type="button"
+                        onClick={() => setSchoolSearchQuery("")}
+                        className="p-1 text-slate-400 hover:text-slate-700"
+                        title="Clear search"
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto divide-y divide-slate-100">
+                    {filteredInstitutions.length === 0 ? (
+                      <div className="px-3.5 py-4 text-xs text-slate-500 text-center">
+                        No matching schools found for &quot;{schoolSearchQuery}&quot;.
+                      </div>
+                    ) : (
+                      filteredInstitutions.map((inst) => {
+                        const isSelected = !isOtherInstitution && selectedInstitutionId === inst.id;
+                        return (
+                          <button
+                            key={inst.id}
+                            type="button"
+                            onClick={() => {
+                              setIsOtherInstitution(false);
+                              setSelectedInstitutionId(inst.id);
+                              if (!customPlaceName && inst.city) {
+                                setCustomPlaceName(inst.city);
+                              }
+                              setSchoolDropdownOpen(false);
+                              setSchoolSearchQuery("");
+                            }}
+                            className={`w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-2 hover:bg-amber-50 transition-colors ${
+                              isSelected ? "bg-amber-100/70" : ""
+                            }`}
+                          >
+                            <div className="min-w-0">
+                              <div className="text-sm font-bold text-slate-900 truncate">
+                                {inst.institution_name}
+                              </div>
+                              <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                                <span className="font-mono">{inst.institution_code}</span>
+                                <span>•</span>
+                                <span>{inst.institution_type}</span>
+                                {inst.city && (
+                                  <>
+                                    <span>•</span>
+                                    <span>{inst.city}</span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            {isSelected && (
+                              <Check className="h-4 w-4 text-orange-700 shrink-0" />
+                            )}
+                          </button>
+                        );
+                      })
+                    )}
+
+                    {/* Quick Add Custom / Other School Option */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsOtherInstitution(true);
+                        if (schoolSearchQuery.trim()) {
+                          setCustomInstitutionName(schoolSearchQuery.trim());
+                        }
+                        setSchoolDropdownOpen(false);
+                        setSchoolSearchQuery("");
+                      }}
+                      className="w-full px-3.5 py-2.5 text-left bg-orange-50/70 hover:bg-orange-100 text-orange-900 font-extrabold text-xs flex items-center justify-between gap-2"
+                    >
+                      <span>
+                        ➕{" "}
+                        {schoolSearchQuery.trim()
+                          ? `Use "${schoolSearchQuery.trim()}" as New School / College`
+                          : "Other School / College (Enter Manually)"}
+                      </span>
+                      <Plus className="h-3.5 w-3.5 shrink-0" />
+                    </button>
+                  </div>
+                </div>
+              )}
             </div>
 
             {isOtherInstitution && (
