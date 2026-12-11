@@ -2,6 +2,8 @@ import React from "react";
 import { DayWiseReportsView } from "@/components/reports/day-wise-reports-view";
 import { getDayWiseAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Day-Wise Festival Analytics | Bharatiya Samskruti Utsav 2026",
   description: "Operational summaries, student headcounts, venue activity, and attendance across all 3 festival days.",

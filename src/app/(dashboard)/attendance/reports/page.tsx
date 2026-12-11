@@ -4,6 +4,8 @@ import { getAttendanceReportsAction } from "@/lib/attendance/actions";
 import { INITIAL_COMPETITIONS_CATALOG, getVenues } from "@/lib/competitions/store";
 import { AttendanceReportDimension } from "@/types/attendance";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Multi-Dimensional Attendance Reports | Bharatiya Samskruti Utsav 2026",
   description: "Cross-sectional attendance reporting across 8 dimensions with CSV export and print preview.",

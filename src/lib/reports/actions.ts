@@ -32,11 +32,13 @@ import {
 } from "@/lib/reports/store";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 /**
  * Server Action: Get Main Analytics Overview Statistics
  */
 export async function getAnalyticsOverviewStatsAction(): Promise<AnalyticsOverviewStats> {
+  await ensureAppStateHydrated();
   return getAnalyticsOverviewStats();
 }
 
@@ -44,6 +46,7 @@ export async function getAnalyticsOverviewStatsAction(): Promise<AnalyticsOvervi
  * Server Action: Get Institution Analytics Reports
  */
 export async function getInstitutionAnalyticsReportAction(params: ReportFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getInstitutionAnalyticsReport(params);
 }
 
@@ -51,6 +54,7 @@ export async function getInstitutionAnalyticsReportAction(params: ReportFilterPa
  * Server Action: Get Student Analytics Reports
  */
 export async function getStudentAnalyticsReportAction(params: ReportFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getStudentAnalyticsReport(params);
 }
 
@@ -58,6 +62,7 @@ export async function getStudentAnalyticsReportAction(params: ReportFilterParams
  * Server Action: Get Registration Analytics Reports
  */
 export async function getRegistrationAnalyticsReportAction(params: ReportFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getRegistrationAnalyticsReport(params);
 }
 
@@ -65,6 +70,7 @@ export async function getRegistrationAnalyticsReportAction(params: ReportFilterP
  * Server Action: Get Competition Analytics Reports
  */
 export async function getCompetitionAnalyticsReportAction(params: ReportFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getCompetitionAnalyticsReport(params);
 }
 
@@ -72,6 +78,7 @@ export async function getCompetitionAnalyticsReportAction(params: ReportFilterPa
  * Server Action: Get Day-Wise Analytics Reports
  */
 export async function getDayWiseAnalyticsReportAction(): Promise<DayWiseReportItem[]> {
+  await ensureAppStateHydrated();
   return getDayWiseAnalyticsReport();
 }
 
@@ -79,6 +86,7 @@ export async function getDayWiseAnalyticsReportAction(): Promise<DayWiseReportIt
  * Server Action: Get Category-Wise Analytics Reports
  */
 export async function getCategoryWiseAnalyticsReportAction(): Promise<CategoryWiseReportItem[]> {
+  await ensureAppStateHydrated();
   return getCategoryWiseAnalyticsReport();
 }
 
@@ -86,6 +94,7 @@ export async function getCategoryWiseAnalyticsReportAction(): Promise<CategoryWi
  * Server Action: Get Teacher Analytics Reports
  */
 export async function getTeacherAnalyticsReportAction(params: ReportFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getTeacherAnalyticsReport(params);
 }
 
@@ -93,6 +102,7 @@ export async function getTeacherAnalyticsReportAction(params: ReportFilterParams
  * Server Action: Get Team / Troupe Analytics Reports
  */
 export async function getTeamAnalyticsReportAction(params: ReportFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getTeamAnalyticsReport(params);
 }
 
@@ -100,6 +110,7 @@ export async function getTeamAnalyticsReportAction(params: ReportFilterParams = 
  * Server Action: Get Venue and Schedule Analytics Reports
  */
 export async function getVenueScheduleAnalyticsReportAction() {
+  await ensureAppStateHydrated();
   return getVenueScheduleAnalyticsReport();
 }
 
@@ -107,6 +118,7 @@ export async function getVenueScheduleAnalyticsReportAction() {
  * Server Action: Get Cutoff Analytics Reports
  */
 export async function getCutoffAnalyticsReportAction() {
+  await ensureAppStateHydrated();
   return getCutoffAnalyticsReport();
 }
 
@@ -126,6 +138,7 @@ export async function exportDatasetAction(
   csvContent?: string;
   error?: string;
 }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   const canViewPhone = user ? user.role === "super_admin" || user.role === "admin" : false;
 

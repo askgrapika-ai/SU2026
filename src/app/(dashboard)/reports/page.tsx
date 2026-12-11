@@ -6,6 +6,8 @@ import {
   getCategoryWiseAnalyticsReportAction,
 } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Reports & Analytics Dashboard | Bharatiya Samskruti Utsav 2026",
   description: "Comprehensive event analytics, participation breakdowns, and statistical reports.",

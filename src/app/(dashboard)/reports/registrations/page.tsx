@@ -2,6 +2,8 @@ import React from "react";
 import { RegistrationReportsView } from "@/components/reports/registration-reports-view";
 import { getRegistrationAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Registration Reports & Analytics | Bharatiya Samskruti Utsav 2026",
   description: "Comprehensive breakdown of registration records, unique students, teams, and squad performers.",

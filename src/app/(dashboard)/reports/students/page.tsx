@@ -2,6 +2,8 @@ import React from "react";
 import { StudentReportsView } from "@/components/reports/student-reports-view";
 import { getStudentAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Student Reports & Master Directory | Bharatiya Samskruti Utsav 2026",
   description: "Comprehensive student participation analytics, unique student counts, and competition enrollments.",

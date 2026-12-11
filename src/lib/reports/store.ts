@@ -47,7 +47,7 @@ export function getAnalyticsOverviewStats(): AnalyticsOverviewStats {
   const spotRegistrations = confirmedRegs.filter((r) => r.registration_type === "SPOT_REGISTRATION").length;
 
   // Attendance metrics
-  const stuAtt = getStudentAttendance({ limit: 500 });
+  const stuAtt = getStudentAttendance({ limit: 5000 });
   const studentsPresent = stuAtt.presentCount;
   const studentsAbsent = stuAtt.absentCount;
   const studentsNotMarked = stuAtt.notMarkedCount;
@@ -145,7 +145,7 @@ export function getInstitutionAnalyticsReport(params: ReportFilterParams = {}): 
     );
   }
 
-  const stuAtt = getStudentAttendance({ limit: 500 }).records;
+  const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   const items: InstitutionReportItem[] = list.map((inst) => {
     const branches = INITIAL_BRANCHES.filter((b) => b.institution_id === inst.id);
@@ -229,7 +229,7 @@ export function getStudentAnalyticsReport(params: ReportFilterParams = {}): {
     );
   }
 
-  const stuAtt = getStudentAttendance({ limit: 500 }).records;
+  const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   const items: StudentReportItem[] = list.map((stu) => {
     // Find all registrations where this student participates
@@ -420,10 +420,14 @@ export function getCompetitionAnalyticsReport(params: ReportFilterParams = {}): 
 
   const allSchedules = getSchedules({ limit: 100 }).schedules;
   const allCutoffs = getRegistrationCutoffs();
-  const stuAtt = getStudentAttendance({ limit: 500 }).records;
+  const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   const items: CompetitionReportItem[] = list.map((comp) => {
-    const regs = INITIAL_REGISTRATIONS.filter((r) => r.competition_id === comp.id && r.registration_status === "CONFIRMED");
+    const regs = INITIAL_REGISTRATIONS.filter(
+      (r) =>
+        (r.competition_id === comp.id || r.competition_code === comp.competition_code) &&
+        r.registration_status === "CONFIRMED"
+    );
     const indRegs = regs.filter((r) => r.participation_type === "INDIVIDUAL");
     const teamRegs = regs.filter((r) => r.participation_type === "GROUP");
 
@@ -499,14 +503,21 @@ export function getDayWiseAnalyticsReport(): DayWiseReportItem[] {
     { day: 3, date: "19 December 2026", dow: "Saturday", theme: "Vedic Chanting, Story Telling & Cultural Finale (Award Ceremony: 21 Dec 2026)" },
   ];
 
-  const allSchedules = getSchedules({ limit: 100 }).schedules;
-  const stuAtt = getStudentAttendance({ limit: 500 }).records;
+  const allSchedules = getSchedules({ limit: 500 }).schedules;
+  const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   return days.map((d) => {
     const comps = INITIAL_COMPETITIONS_CATALOG.filter((c) => c.event_day === d.day);
     const compIds = comps.map((c) => c.id);
+    const compCodes = comps.map((c) => c.competition_code);
 
-    const regs = INITIAL_REGISTRATIONS.filter((r) => compIds.includes(r.competition_id) && r.registration_status === "CONFIRMED");
+    const regs = INITIAL_REGISTRATIONS.filter(
+      (r) =>
+        (compIds.includes(r.competition_id) ||
+          compCodes.includes(r.competition_code) ||
+          r.event_day === d.day) &&
+        r.registration_status === "CONFIRMED"
+    );
     const indRegs = regs.filter((r) => r.participation_type === "INDIVIDUAL").length;
     const teamRegs = regs.filter((r) => r.participation_type === "GROUP").length;
 
@@ -556,7 +567,7 @@ export function getDayWiseAnalyticsReport(): DayWiseReportItem[] {
  * 7. Category-Wise Analytics Reports
  */
 export function getCategoryWiseAnalyticsReport(): CategoryWiseReportItem[] {
-  const stuAtt = getStudentAttendance({ limit: 500 }).records;
+  const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   return INITIAL_CATEGORIES.map((cat) => {
     const students = INITIAL_STUDENTS.filter((s) => s.category_code === cat.category_code);
@@ -565,6 +576,7 @@ export function getCategoryWiseAnalyticsReport(): CategoryWiseReportItem[] {
     const regs = INITIAL_REGISTRATIONS.filter((r) => {
       if (r.registration_status !== "CONFIRMED") return false;
       if (r.students?.[0]?.category_code === cat.category_code) return true;
+      if (r.category_code === cat.category_code || r.category_name === cat.category_name) return true;
       if (r.team?.members?.some((m) => m.category_name === cat.category_name)) return true;
       return false;
     });
@@ -622,7 +634,7 @@ export function getTeacherAnalyticsReport(params: ReportFilterParams = {}): {
     );
   }
 
-  const tchAtt = getTeacherAttendance({ limit: 500 }).records;
+  const tchAtt = getTeacherAttendance({ limit: 5000 }).records;
 
   const items: TeacherReportItem[] = list.map((tch) => {
     const att = tchAtt.find((a) => a.teacher_id === tch.id);
@@ -660,7 +672,7 @@ export function getTeamAnalyticsReport(params: ReportFilterParams = {}): {
   partiallyPresentTeams: number;
   absentTeams: number;
 } {
-  const teamAtt = getTeamAttendance({ limit: 500 }).records;
+  const teamAtt = getTeamAttendance({ limit: 5000 }).records;
   let list = [...teamAtt];
 
   if (params.competition_id && params.competition_id !== "ALL") {
@@ -732,7 +744,7 @@ export function getVenueScheduleAnalyticsReport(): {
 } {
   const currentVenues = getVenues({ limit: 100 }).venues;
   const allSchedules = getSchedules({ limit: 100 }).schedules;
-  const stuAtt = getStudentAttendance({ limit: 500 }).records;
+  const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   const items: VenueScheduleReportItem[] = currentVenues.map((venue) => {
     const venueSlots = allSchedules.filter((s) => s.venue_id === venue.id || s.venue_name === venue.venue_name);
@@ -1018,7 +1030,7 @@ export function generateExportData(
     }
 
     case "ATTENDANCE_REPORTS": {
-      const report = getStudentAttendance({ limit: 500 }).records;
+      const report = getStudentAttendance({ limit: 5000 }).records;
       return {
         filename: `BSU2026_Official_Attendance_${dateStr}`,
         sheetName: "Attendance",

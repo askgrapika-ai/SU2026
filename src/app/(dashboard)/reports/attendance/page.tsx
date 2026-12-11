@@ -2,6 +2,8 @@ import React from "react";
 import { AttendanceAnalyticsView } from "@/components/reports/attendance-analytics-view";
 import { getAnalyticsOverviewStatsAction, getCompetitionAnalyticsReportAction, getInstitutionAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Attendance Analytics | Bharatiya Samskruti Utsav 2026",
   description: "Cross-sectional attendance verification, marked turn-out percentages, and absentees reporting.",

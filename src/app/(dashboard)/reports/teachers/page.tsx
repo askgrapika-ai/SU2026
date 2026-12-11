@@ -2,6 +2,8 @@ import React from "react";
 import { TeacherReportsView } from "@/components/reports/teacher-reports-view";
 import { getTeacherAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Faculty & Teacher Reports | Bharatiya Samskruti Utsav 2026",
   description: "Teacher escorts, duty rosters, stage management assignments, and attendance status.",

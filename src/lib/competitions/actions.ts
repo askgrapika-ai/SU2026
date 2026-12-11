@@ -32,6 +32,7 @@ import {
   toggleVenueStatus,
   getCompetitionReportsData,
 } from "./store";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 // Mock/Default fallback actor for administrative actions when unauthenticated in test environment
 const DEFAULT_ACTOR = {
@@ -45,6 +46,7 @@ const DEFAULT_ACTOR = {
 
 export async function getCompetitionsAction(params: CompetitionFilterParams = {}) {
   try {
+    await ensureAppStateHydrated();
     const result = getCompetitions(params);
     return { success: true, ...result };
   } catch (error) {
@@ -63,6 +65,7 @@ export async function getCompetitionsAction(params: CompetitionFilterParams = {}
 
 export async function getCompetitionByIdAction(idOrCode: string) {
   try {
+    await ensureAppStateHydrated();
     const data = getCompetitionById(idOrCode);
     if (!data.competition) {
       return { success: false, error: "Competition profile not found." };
@@ -256,6 +259,7 @@ export async function toggleVenueStatusAction(id: string, newStatus: VenueStatus
 
 export async function getCompetitionReportsAction() {
   try {
+    await ensureAppStateHydrated();
     const data = getCompetitionReportsData();
     return { success: true, data };
   } catch (error) {

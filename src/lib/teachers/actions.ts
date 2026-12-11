@@ -26,6 +26,7 @@ import {
   removeCompetitionAssignment,
   getTeacherReportsData,
 } from "./store";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 // Mock/Default fallback actor for administrative actions when unauthenticated in test environment
 const DEFAULT_ACTOR = {
@@ -35,6 +36,7 @@ const DEFAULT_ACTOR = {
 
 export async function getTeachersAction(params: TeacherFilterParams = {}) {
   try {
+    await ensureAppStateHydrated();
     const result = getTeachers(params);
     return { success: true, ...result };
   } catch (error) {
@@ -210,6 +212,7 @@ export async function removeCompetitionAssignmentAction(
 
 export async function getTeacherReportsAction() {
   try {
+    await ensureAppStateHydrated();
     const data = getTeacherReportsData();
     return { success: true, data };
   } catch (error) {

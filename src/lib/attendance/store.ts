@@ -27,6 +27,7 @@ let teamAttendance: TeamAttendanceRecord[] = [];
 let teacherAttendance: TeacherAttendanceRecord[] = [];
 let auditHistory: AttendanceAuditRecord[] = [];
 let isInitialized = false;
+let lastSyncSignature = "";
 
 /**
  * Duty roles distribution for teachers
@@ -78,22 +79,37 @@ export function computeTeamSummaryStatus(
   };
 }
 
+function mapRegStatusToAttendance(regStatus?: string | null): AttendanceStatus {
+  if (regStatus === "PRESENT") return "PRESENT";
+  if (regStatus === "ABSENT") return "ABSENT";
+  return "NOT_MARKED";
+}
+
+function computeSyncSignature(): string {
+  const regSig = INITIAL_REGISTRATIONS.map(
+    (r) => `${r.id}:${r.attendance_status || "NOT_ARRIVED"}:${r.registration_status}`
+  ).join("|");
+  return `${INITIAL_REGISTRATIONS.length}#${INITIAL_TEACHERS.length}#${regSig}`;
+}
+
 /**
  * Initialize Attendance Records from Registrations, Schedules, and Teachers
  */
-export function initializeAttendanceStore() {
-  if (isInitialized) return;
+export function initializeAttendanceStore(force = false) {
+  const currentSig = computeSyncSignature();
+  if (isInitialized && !force && lastSyncSignature === currentSig) return;
 
-  const schedulesResult = getSchedules({ limit: 100 });
+  const schedulesResult = getSchedules({ limit: 500 });
   const allSchedules = schedulesResult.schedules || [];
 
   studentAttendance = [];
   teamAttendance = [];
   teacherAttendance = [];
-  auditHistory = [];
 
-  // 1. Seed Individual Student Attendance
-  const individualRegs = INITIAL_REGISTRATIONS.filter((r) => r.participation_type === "INDIVIDUAL");
+  // 1. Seed Individual Student Attendance directly from live Registrations
+  const individualRegs = INITIAL_REGISTRATIONS.filter(
+    (r) => r.participation_type === "INDIVIDUAL" && r.registration_status === "CONFIRMED"
+  );
   let studentCounter = 1;
 
   for (const reg of individualRegs) {
@@ -105,23 +121,12 @@ export function initializeAttendanceStore() {
       allSchedules.find((s) => s.competition_code === reg.competition_code) ||
       allSchedules[0];
 
-    // Seed realistic status based on index
-    let initialStatus: AttendanceStatus = "NOT_MARKED";
-    let checkIn: string | null = null;
-    let markedBy: string | null = null;
-
-    if (studentCounter % 4 === 1 || studentCounter % 4 === 2) {
-      initialStatus = "PRESENT";
-      checkIn = `2026-12-17T08:${String(15 + (studentCounter % 30)).padStart(2, "0")}:00.000Z`;
-      markedBy = "Simhachalam Akondi (Super Admin)";
-    } else if (studentCounter % 4 === 3) {
-      initialStatus = "ABSENT";
-      checkIn = null;
-      markedBy = "Venkat Rao (Coordinator)";
-    }
+    const initialStatus = mapRegStatusToAttendance(reg.attendance_status);
+    const checkIn: string | null = reg.verified_at || null;
+    const markedBy: string | null = reg.verified_by_name || null;
 
     const rec: StudentAttendanceRecord = {
-      id: `att-stu-${student.student_id}-${studentCounter}`,
+      id: `att-stu-${reg.id}`,
       registration_id: reg.id,
       registration_code: reg.registration_code,
       student_id: student.student_id,
@@ -140,23 +145,25 @@ export function initializeAttendanceStore() {
       schedule_id: matchedSchedule ? matchedSchedule.id : "sch-seed-01",
       schedule_code: matchedSchedule ? matchedSchedule.schedule_code : "SCH-2026-00001",
       venue_id: matchedSchedule ? matchedSchedule.venue_id : "ven-001",
-      venue_name: matchedSchedule ? matchedSchedule.venue_name : "Sri Krishna Auditorium",
-      event_day: matchedSchedule ? matchedSchedule.event_day : 1,
+      venue_name: reg.venue_name || (matchedSchedule ? matchedSchedule.venue_name : "AGK Premises"),
+      event_day: (reg.event_day || (matchedSchedule ? matchedSchedule.event_day : 1)) as 1 | 2 | 3,
       session: matchedSchedule ? matchedSchedule.session : "MORNING",
-      start_time: matchedSchedule ? matchedSchedule.start_time : "09:00",
+      start_time: matchedSchedule ? matchedSchedule.start_time : "10:00",
       status: initialStatus,
       check_in_time: checkIn,
-      notes: initialStatus === "PRESENT" ? "Biometric badge verified at entry desk" : initialStatus === "ABSENT" ? "Participant did not report by cutoff" : null,
+      notes: reg.attendance_notes || null,
       marked_by_name: markedBy,
-      updated_at: new Date().toISOString(),
+      updated_at: reg.updated_at || new Date().toISOString(),
     };
 
     studentAttendance.push(rec);
     studentCounter++;
   }
 
-  // 2. Seed Team Attendance
-  const groupRegs = INITIAL_REGISTRATIONS.filter((r) => r.participation_type === "GROUP" && r.team);
+  // 2. Seed Team Attendance from live Group Registrations
+  const groupRegs = INITIAL_REGISTRATIONS.filter(
+    (r) => r.participation_type === "GROUP" && r.team && r.registration_status === "CONFIRMED"
+  );
   let teamCounter = 1;
 
   for (const reg of groupRegs) {
@@ -166,40 +173,22 @@ export function initializeAttendanceStore() {
       allSchedules[1] ||
       allSchedules[0];
 
-    const teamAttId = `att-team-${team.id}-${teamCounter}`;
-    const membersList: TeamMemberAttendanceRecord[] = (team.members || []).map((m, mIdx) => {
-      let memberStatus: AttendanceStatus = "NOT_MARKED";
-      let memberCheckIn: string | null = null;
-
-      // Realistic mix for team testing
-      if (teamCounter % 3 === 1) {
-        // All present
-        memberStatus = "PRESENT";
-        memberCheckIn = `2026-12-17T08:45:00.000Z`;
-      } else if (teamCounter % 3 === 2) {
-        // Partial: leader and first member present, rest absent
-        memberStatus = mIdx < 2 ? "PRESENT" : "ABSENT";
-        memberCheckIn = mIdx < 2 ? `2026-12-17T08:50:00.000Z` : null;
-      } else {
-        // Not marked
-        memberStatus = "NOT_MARKED";
-      }
-
-      return {
-        id: `att-tm-${team.id}-${m.student_id}`,
-        team_attendance_id: teamAttId,
-        student_id: m.student_id,
-        student_code: m.student_code,
-        student_name: m.student_name,
-        class_name: m.class_name,
-        category_name: m.category_name,
-        parent_phone: m.parent_phone,
-        member_role: m.member_role,
-        status: memberStatus,
-        check_in_time: memberCheckIn,
-        updated_at: new Date().toISOString(),
-      };
-    });
+    const teamAttId = `att-team-${reg.id}`;
+    const regMemberStatus = mapRegStatusToAttendance(reg.attendance_status);
+    const membersList: TeamMemberAttendanceRecord[] = (team.members || []).map((m) => ({
+      id: `att-tm-${team.id}-${m.student_id}`,
+      team_attendance_id: teamAttId,
+      student_id: m.student_id,
+      student_code: m.student_code,
+      student_name: m.student_name,
+      class_name: m.class_name,
+      category_name: m.category_name,
+      parent_phone: m.parent_phone,
+      member_role: m.member_role,
+      status: regMemberStatus,
+      check_in_time: reg.verified_at || null,
+      updated_at: reg.updated_at || new Date().toISOString(),
+    }));
 
     const summary = computeTeamSummaryStatus(membersList);
 
@@ -220,43 +209,29 @@ export function initializeAttendanceStore() {
       schedule_id: matchedSchedule ? matchedSchedule.id : "sch-seed-02",
       schedule_code: matchedSchedule ? matchedSchedule.schedule_code : "SCH-2026-00002",
       venue_id: matchedSchedule ? matchedSchedule.venue_id : "ven-002",
-      venue_name: matchedSchedule ? matchedSchedule.venue_name : "Sharada Devi Seminar Hall",
-      event_day: matchedSchedule ? matchedSchedule.event_day : 1,
+      venue_name: reg.venue_name || (matchedSchedule ? matchedSchedule.venue_name : "Sponsored Area"),
+      event_day: (reg.event_day || (matchedSchedule ? matchedSchedule.event_day : 1)) as 1 | 2 | 3,
       session: matchedSchedule ? matchedSchedule.session : "MORNING",
-      start_time: matchedSchedule ? matchedSchedule.start_time : "09:30",
+      start_time: matchedSchedule ? matchedSchedule.start_time : "10:00",
       summary_status: summary.summary_status,
       total_members: membersList.length,
       present_members: summary.present_members,
       absent_members: summary.absent_members,
       members: membersList,
-      notes: summary.summary_status === "PRESENT" ? "Full troupe reported on time" : summary.summary_status === "PARTIALLY_PRESENT" ? "2 members pending costume change" : null,
-      marked_by_name: summary.summary_status !== "NOT_MARKED" ? "K. Lakshmi (Stage Incharge)" : null,
-      updated_at: new Date().toISOString(),
+      notes: reg.attendance_notes || null,
+      marked_by_name: reg.verified_by_name || null,
+      updated_at: reg.updated_at || new Date().toISOString(),
     };
 
     teamAttendance.push(teamRec);
     teamCounter++;
   }
 
-  // 3. Seed Teacher Attendance
+  // 3. Seed Teacher Attendance (from real registered teachers)
   let tchCounter = 1;
   for (const teacher of INITIAL_TEACHERS) {
     const assignedSchedule = allSchedules[(tchCounter - 1) % allSchedules.length] || allSchedules[0];
     const dutyRole = DUTY_ROLES[(tchCounter - 1) % DUTY_ROLES.length];
-
-    let tStatus: AttendanceStatus = "NOT_MARKED";
-    let tCheckIn: string | null = null;
-    let markedBy: string | null = null;
-
-    if (tchCounter % 3 === 1 || tchCounter % 3 === 2) {
-      tStatus = "PRESENT";
-      tCheckIn = `2026-12-17T07:${String(45 + (tchCounter % 15)).padStart(2, "0")}:00.000Z`;
-      markedBy = "Simhachalam Akondi (Super Admin)";
-    } else if (tchCounter === 6 || tchCounter === 12) {
-      tStatus = "ABSENT";
-      tCheckIn = null;
-      markedBy = "Venkat Rao (Coordinator)";
-    }
 
     const tRec: TeacherAttendanceRecord = {
       id: `att-tch-${teacher.id}`,
@@ -269,19 +244,19 @@ export function initializeAttendanceStore() {
       designation: teacher.designation,
       competition_id: assignedSchedule ? assignedSchedule.competition_id : "comp-01",
       competition_code: assignedSchedule ? assignedSchedule.competition_code : "COMP-01",
-      competition_name_english: assignedSchedule ? assignedSchedule.competition_name_english : "Bhagavad Gita Sloka Recitation",
+      competition_name_english: assignedSchedule ? assignedSchedule.competition_name_english : "Bhagavad Gita",
       schedule_id: assignedSchedule ? assignedSchedule.id : "sch-seed-01",
       schedule_code: assignedSchedule ? assignedSchedule.schedule_code : "SCH-2026-00001",
       venue_id: assignedSchedule ? assignedSchedule.venue_id : "ven-001",
-      venue_name: assignedSchedule ? assignedSchedule.venue_name : "Sri Krishna Auditorium",
+      venue_name: assignedSchedule ? assignedSchedule.venue_name : "AGK Premises",
       event_day: assignedSchedule ? assignedSchedule.event_day : 1,
       session: assignedSchedule ? assignedSchedule.session : "MORNING",
-      start_time: assignedSchedule ? assignedSchedule.start_time : "09:00",
+      start_time: assignedSchedule ? assignedSchedule.start_time : "10:00",
       duty_role: dutyRole,
-      status: tStatus,
-      check_in_time: tCheckIn,
-      notes: tStatus === "PRESENT" ? "Signed faculty duty register at main office" : tStatus === "ABSENT" ? "Official leave sanctioned" : null,
-      marked_by_name: markedBy,
+      status: "NOT_MARKED",
+      check_in_time: null,
+      notes: null,
+      marked_by_name: null,
       updated_at: new Date().toISOString(),
     };
 
@@ -289,65 +264,15 @@ export function initializeAttendanceStore() {
     tchCounter++;
   }
 
-  // 4. Seed Audit History
-  auditHistory = [
-    {
-      id: "aud-001",
-      attendance_type: "STUDENT",
-      record_id: studentAttendance[0]?.id || "att-stu-01",
-      participant_id: studentAttendance[0]?.student_id || "stu-01",
-      participant_code: studentAttendance[0]?.student_code || "STU-2026-00001",
-      participant_name: studentAttendance[0]?.student_name || "M. Sai Charan",
-      competition_name: "Bhagavad Gita Sloka Recitation",
-      schedule_code: "SCH-2026-00001",
-      previous_status: "NOT_MARKED",
-      new_status: "PRESENT",
-      reason: "Initial roll-call check-in at entrance desk",
-      corrected_by_name: "Simhachalam Akondi (Super Admin)",
-      created_at: "2026-12-17T08:20:00.000Z",
-    },
-    {
-      id: "aud-002",
-      attendance_type: "STUDENT",
-      record_id: studentAttendance[2]?.id || "att-stu-03",
-      participant_id: studentAttendance[2]?.student_id || "stu-03",
-      participant_code: studentAttendance[2]?.student_code || "STU-2026-00003",
-      participant_name: studentAttendance[2]?.student_name || "K. Venkata Raman",
-      competition_name: "Classical Solo Vocal",
-      schedule_code: "SCH-2026-00004",
-      previous_status: "PRESENT",
-      new_status: "ABSENT",
-      reason: "Accidentally tagged present during early batch call; student did not arrive",
-      corrected_by_name: "Venkat Rao (Coordinator)",
-      created_at: "2026-12-17T09:10:00.000Z",
-    },
-    {
-      id: "aud-003",
-      attendance_type: "TEACHER",
-      record_id: teacherAttendance[1]?.id || "att-tch-02",
-      participant_id: teacherAttendance[1]?.teacher_id || "tch-02",
-      participant_code: teacherAttendance[1]?.teacher_code || "TCH-2026-00002",
-      participant_name: teacherAttendance[1]?.teacher_name || "K. Rama Devi",
-      competition_name: "Kuchipudi Solo Dance",
-      schedule_code: "SCH-2026-00006",
-      previous_status: "NOT_MARKED",
-      new_status: "PRESENT",
-      reason: "Assigned as stage coordinator at Sri Krishna Auditorium",
-      corrected_by_name: "Simhachalam Akondi (Super Admin)",
-      created_at: "2026-12-17T08:00:00.000Z",
-    },
-  ];
-
+  lastSyncSignature = currentSig;
   isInitialized = true;
 }
 
 /**
- * Helper to ensure store is ready
+ * Helper to ensure store is synced with latest registrations
  */
 function ensureReady() {
-  if (!isInitialized) {
-    initializeAttendanceStore();
-  }
+  initializeAttendanceStore();
 }
 
 /**
@@ -530,6 +455,16 @@ export function markStudentAttendance(
     record.check_in_time = new Date().toISOString();
   } else if (newStatus === "ABSENT" || newStatus === "NOT_MARKED") {
     record.check_in_time = null;
+  }
+
+  // Keep master registration record in sync so reports/dashboard/desk reflect the change
+  const masterReg = INITIAL_REGISTRATIONS.find((r) => r.id === record.registration_id);
+  if (masterReg) {
+    masterReg.attendance_status = newStatus === "NOT_MARKED" ? "NOT_ARRIVED" : newStatus;
+    masterReg.verified_at = record.check_in_time;
+    masterReg.verified_by_name = newStatus === "NOT_MARKED" ? null : actor.name;
+    masterReg.updated_at = record.updated_at;
+    lastSyncSignature = computeSyncSignature();
   }
 
   // Audit history
@@ -878,7 +813,7 @@ export function markTeacherAttendance(
     record.check_in_time = null;
   }
 
-  // Audit history
+  // Keep master registration record in sync? No: only for Teacher audit history
   auditHistory.unshift({
     id: `aud-${Date.now()}-${Math.random().toString(36).substr(2, 4)}`,
     attendance_type: "TEACHER",
@@ -1297,4 +1232,5 @@ export function resetAttendanceStore() {
   teacherAttendance = [];
   auditHistory = [];
   isInitialized = false;
+  lastSyncSignature = "";
 }

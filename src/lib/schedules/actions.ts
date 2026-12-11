@@ -31,6 +31,7 @@ import {
   getScheduleReportsData,
 } from "./store";
 import { recalculateCutoffOnScheduleChange } from "@/lib/cutoffs/store";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 const DEFAULT_ACTOR = {
   id: "user-super-admin-01",
@@ -39,6 +40,7 @@ const DEFAULT_ACTOR = {
 
 export async function getEventDaysAction() {
   try {
+    await ensureAppStateHydrated();
     return { success: true, days: EVENT_DAYS_LIST };
   } catch (error) {
     console.error("getEventDaysAction error:", error);
@@ -48,6 +50,7 @@ export async function getEventDaysAction() {
 
 export async function getSchedulesAction(params: ScheduleFilterParams = {}) {
   try {
+    await ensureAppStateHydrated();
     const result = getSchedules(params);
     return { success: true, ...result };
   } catch (error) {
@@ -274,6 +277,7 @@ export async function removeTeacherFromScheduleAction(assignmentId: string, sche
 
 export async function getScheduleReportsAction() {
   try {
+    await ensureAppStateHydrated();
     const reports = getScheduleReportsData();
     return { success: true, reports };
   } catch (error) {

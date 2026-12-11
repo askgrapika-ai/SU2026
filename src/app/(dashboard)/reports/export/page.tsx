@@ -1,6 +1,8 @@
 import React from "react";
 import { ExportCenterView } from "@/components/reports/export-center-view";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Export Center | Bharatiya Samskruti Utsav 2026",
   description: "Download production-grade Excel (.xlsx) workbooks, CSV files, and print reports across 12 event datasets.",

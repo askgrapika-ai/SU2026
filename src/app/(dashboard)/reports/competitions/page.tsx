@@ -2,6 +2,8 @@ import React from "react";
 import { CompetitionReportsView } from "@/components/reports/competition-reports-view";
 import { getCompetitionAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Competition Reports & Analytics | Bharatiya Samskruti Utsav 2026",
   description: "Participation, unique student counts, institution breakdowns, and schedules for all 14 competitions.",

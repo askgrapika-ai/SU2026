@@ -26,6 +26,7 @@ import {
   getAttendanceReports,
 } from "@/lib/attendance/store";
 import { getCurrentUser } from "@/lib/auth/server";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 /**
  * Server Action: Get attendance dashboard statistics
@@ -35,6 +36,7 @@ export async function getAttendanceStatsAction(filters?: {
   competition_id?: string;
   venue_id?: string;
 }): Promise<AttendanceDashboardStats> {
+  await ensureAppStateHydrated();
   return getAttendanceStats(filters);
 }
 
@@ -42,6 +44,7 @@ export async function getAttendanceStatsAction(filters?: {
  * Server Action: Get student attendance list
  */
 export async function getStudentAttendanceAction(params: AttendanceFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getStudentAttendance(params);
 }
 
@@ -54,6 +57,7 @@ export async function markStudentAttendanceAction(
   reason?: string,
   notes?: string
 ): Promise<{ success: boolean; record?: StudentAttendanceRecord; error?: string }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   const actor = user
     ? { id: user.id, name: user.full_name || "Staff Member" }
@@ -62,10 +66,14 @@ export async function markStudentAttendanceAction(
   const result = markStudentAttendance(recordId, newStatus, actor, reason, notes);
 
   if (result.success) {
+    await persistAppState(["registrations"]);
     revalidatePath("/attendance");
     revalidatePath("/attendance/students");
     revalidatePath("/attendance/history");
     revalidatePath("/attendance/reports");
+    revalidatePath("/reports");
+    revalidatePath("/reports/attendance");
+    revalidatePath("/dashboard");
   }
 
   return result;
@@ -79,6 +87,7 @@ export async function bulkMarkStudentAttendanceAction(
   newStatus: AttendanceStatus,
   notes?: string
 ): Promise<{ success: boolean; count: number; error?: string }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   const actor = user
     ? { id: user.id, name: user.full_name || "Staff Member" }
@@ -87,10 +96,14 @@ export async function bulkMarkStudentAttendanceAction(
   const result = bulkMarkStudentAttendance(recordIds, newStatus, actor, notes);
 
   if (result.success) {
+    await persistAppState(["registrations"]);
     revalidatePath("/attendance");
     revalidatePath("/attendance/students");
     revalidatePath("/attendance/history");
     revalidatePath("/attendance/reports");
+    revalidatePath("/reports");
+    revalidatePath("/reports/attendance");
+    revalidatePath("/dashboard");
   }
 
   return result;
@@ -100,6 +113,7 @@ export async function bulkMarkStudentAttendanceAction(
  * Server Action: Get team attendance list
  */
 export async function getTeamAttendanceAction(params: AttendanceFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getTeamAttendance(params);
 }
 
@@ -112,6 +126,7 @@ export async function markTeamMemberAttendanceAction(
   newStatus: AttendanceStatus,
   reason?: string
 ): Promise<{ success: boolean; teamRecord?: TeamAttendanceRecord; error?: string }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   const actor = user
     ? { id: user.id, name: user.full_name || "Staff Member" }
@@ -137,6 +152,7 @@ export async function bulkMarkTeamAttendanceAction(
   newStatus: AttendanceStatus,
   reason?: string
 ): Promise<{ success: boolean; teamRecord?: TeamAttendanceRecord; error?: string }> {
+  await ensureAppStateHydrated();
   const user = await getCurrentUser();
   const actor = user
     ? { id: user.id, name: user.full_name || "Staff Member" }
@@ -158,6 +174,7 @@ export async function bulkMarkTeamAttendanceAction(
  * Server Action: Get teacher attendance list
  */
 export async function getTeacherAttendanceAction(params: AttendanceFilterParams = {}) {
+  await ensureAppStateHydrated();
   return getTeacherAttendance(params);
 }
 
@@ -219,6 +236,7 @@ export async function getAttendanceHistoryAction(params?: {
   search?: string;
   limit?: number;
 }): Promise<AttendanceAuditRecord[]> {
+  await ensureAppStateHydrated();
   return getAttendanceHistory(params);
 }
 
@@ -229,5 +247,6 @@ export async function getAttendanceReportsAction(
   dimension: AttendanceReportDimension,
   filters: AttendanceFilterParams = {}
 ) {
+  await ensureAppStateHydrated();
   return getAttendanceReports(dimension, filters);
 }

@@ -2,6 +2,8 @@ import React from "react";
 import { TeamReportsView } from "@/components/reports/team-reports-view";
 import { getTeamAnalyticsReportAction } from "@/lib/reports/actions";
 
+export const dynamic = "force-dynamic";
+
 export const metadata = {
   title: "Group & Team Reports | Bharatiya Samskruti Utsav 2026",
   description: "Analytics on cultural troupes, choral squads, team leaders, and troupe member presence.",
