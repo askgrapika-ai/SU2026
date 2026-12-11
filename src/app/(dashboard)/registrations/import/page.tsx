@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import * as XLSX from "xlsx";
 import {
@@ -17,15 +17,23 @@ import {
   RefreshCw,
   FileText,
   HelpCircle,
+  Database,
+  Eye,
+  EyeOff,
+  Search,
 } from "lucide-react";
 import {
   ExcelImportRow,
   ExcelImportValidationResult,
+  Registration,
+  RegistrationStats,
 } from "@/types/registration";
 import {
   validateExcelImportAction,
   processExcelImportAction,
+  getStoredImportSummaryAction,
 } from "@/lib/registrations/actions";
+import type { PersistenceStatus } from "@/lib/persistence/cloud-store";
 import { DatabaseResetPanel } from "@/components/settings/database-reset-panel";
 
 export default function ExcelImportPage() {
@@ -41,7 +49,47 @@ export default function ExcelImportPage() {
     failedCount: number;
     createdRegistrationCodes: string[];
     error?: string;
+    persistenceWarning?: string;
   } | null>(null);
+
+  // Stored / Imported Database Viewer (survives page refresh when Supabase is online)
+  const [showStoredData, setShowStoredData] = useState(true);
+  const [storedLoading, setStoredLoading] = useState(true);
+  const [storedRows, setStoredRows] = useState<Registration[]>([]);
+  const [storedTotal, setStoredTotal] = useState(0);
+  const [storedPage, setStoredPage] = useState(1);
+  const [storedTotalPages, setStoredTotalPages] = useState(1);
+  const [storedQuery, setStoredQuery] = useState("");
+  const [storedStats, setStoredStats] = useState<RegistrationStats | null>(null);
+  const [persistence, setPersistence] = useState<PersistenceStatus | null>(null);
+
+  const loadStoredData = useCallback(async (pageNum: number, searchQ: string) => {
+    setStoredLoading(true);
+    try {
+      const res = await getStoredImportSummaryAction({
+        query: searchQ.trim() || undefined,
+        page: pageNum,
+        pageSize: 10,
+      });
+      setStoredRows(res.registrations);
+      setStoredTotal(res.total);
+      setStoredPage(res.page);
+      setStoredTotalPages(res.totalPages);
+      setStoredStats(res.stats);
+      setPersistence(res.persistence);
+    } catch (err) {
+      console.error("Failed to load stored registrations:", err);
+    } finally {
+      setStoredLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadStoredData(storedPage, storedQuery);
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [storedPage, storedQuery, loadStoredData]);
 
   // 1. GENERATE & DOWNLOAD EXCEL TEMPLATE
   const handleDownloadTemplate = () => {
@@ -171,6 +219,8 @@ export default function ExcelImportPage() {
     try {
       const res = await processExcelImportAction(validationResult.rows);
       setExecutionResult(res);
+      setStoredPage(1);
+      await loadStoredData(1, storedQuery);
     } catch (err) {
       console.error(err);
     } finally {
@@ -259,6 +309,14 @@ export default function ExcelImportPage() {
 
         <div className="flex items-center gap-2 flex-wrap">
           <button
+            type="button"
+            onClick={() => setShowStoredData((v) => !v)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border border-teal-300 bg-teal-50 hover:bg-teal-100 text-teal-800 shadow-2xs transition-all"
+          >
+            {showStoredData ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            {showStoredData ? "Hide" : "View"} Imported Data ({storedStats?.totalRegistrations ?? storedTotal})
+          </button>
+          <button
             onClick={handleDownloadTemplate}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs transition-all"
           >
@@ -268,6 +326,55 @@ export default function ExcelImportPage() {
           <DatabaseResetPanel compact={true} />
         </div>
       </div>
+
+      {/* LIVE DATABASE & PERSISTENCE STATUS BANNER */}
+      {persistence && (
+        <div
+          className={`rounded-xl border p-3.5 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+            persistence.lastError
+              ? "bg-rose-50 border-rose-300 text-rose-900"
+              : persistence.mode === "EPHEMERAL_MEMORY"
+              ? "bg-amber-50 border-amber-300 text-amber-900"
+              : "bg-emerald-50/70 border-emerald-200 text-emerald-900"
+          }`}
+        >
+          <div className="flex items-start gap-2.5">
+            <Database className="h-4 w-4 shrink-0 mt-0.5" />
+            <div>
+              {persistence.lastError ? (
+                <span>
+                  <strong>Supabase Sync Failed ({persistence.lastError}):</strong> Data will NOT survive a page refresh until your Supabase project is unpaused / reachable.{" "}
+                  <Link href="/settings/database" className="underline font-bold">Check Database Settings</Link>
+                </span>
+              ) : persistence.mode === "SUPABASE_CLOUD" ? (
+                <span>
+                  <strong>Supabase Cloud Connected:</strong> Currently holding{" "}
+                  <strong>{storedStats?.totalRegistrations ?? 0}</strong> registrations across{" "}
+                  <strong>{storedStats?.byInstitution.length ?? 0}</strong> institutions.
+                </span>
+              ) : persistence.mode === "LOCAL_DISK" ? (
+                <span>
+                  <strong>Local Disk Storage:</strong> Currently holding{" "}
+                  <strong>{storedStats?.totalRegistrations ?? 0}</strong> registrations.
+                </span>
+              ) : (
+                <span>
+                  <strong>Temporary Memory Mode:</strong> Connect Supabase credentials so imported rows survive refresh.
+                </span>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => loadStoredData(storedPage, storedQuery)}
+            disabled={storedLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 font-semibold hover:bg-slate-50 shrink-0"
+          >
+            <RefreshCw className={`h-3.5 w-3.5 ${storedLoading ? "animate-spin" : ""}`} />
+            Refresh DB
+          </button>
+        </div>
+      )}
 
       {/* STEP 1 & 2: TEMPLATE & UPLOAD BOX */}
       {!validationResult && (
@@ -399,6 +506,11 @@ export default function ExcelImportPage() {
                       {executionResult.importedCount} pre-registrations created with sequential chest tokens.{" "}
                       {executionResult.failedCount} rows skipped.
                     </p>
+                    {executionResult.persistenceWarning && (
+                      <p className="mt-1.5 text-xs font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                        Warning — Not Saved to Cloud DB: {executionResult.persistenceWarning}
+                      </p>
+                    )}
                   </div>
                 </div>
 
@@ -754,6 +866,174 @@ export default function ExcelImportPage() {
               </div>
             )}
           </div>
+        </div>
+      )}
+
+      {/* ALREADY IMPORTED / STORED REGISTRATIONS PANEL (VISIBLE AFTER REFRESH) */}
+      {showStoredData && (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+          <div className="p-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                <Database className="h-4 w-4 text-teal-700" />
+                Imported Data Currently Stored ({storedTotal})
+              </h2>
+              <p className="text-xs text-slate-500">
+                Persisted registrations loaded from the database (remains visible across refreshes).
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  value={storedQuery}
+                  onChange={(e) => {
+                    setStoredQuery(e.target.value);
+                    setStoredPage(1);
+                  }}
+                  placeholder="Search name, school, token..."
+                  className="pl-8 pr-3 py-1.5 text-xs border border-slate-200 rounded-lg w-52 focus:outline-none focus:ring-2 focus:ring-teal-600"
+                />
+              </div>
+              <Link
+                href="/registrations/pre"
+                className="px-3 py-1.5 text-xs font-bold rounded-lg bg-slate-900 text-white hover:bg-slate-800 shrink-0"
+              >
+                Pre-Reg Desk
+              </Link>
+            </div>
+          </div>
+
+          {storedLoading && storedRows.length === 0 ? (
+            <div className="py-10 text-center text-xs text-slate-400">
+              Loading stored registrations...
+            </div>
+          ) : storedRows.length === 0 ? (
+            <div className="py-10 px-4 text-center text-xs text-slate-500">
+              {storedQuery
+                ? "No imported registrations match your search."
+                : "No imported registrations are currently stored in the database."}
+            </div>
+          ) : (
+            <>
+              {/* Mobile Cards */}
+              <div className="lg:hidden divide-y divide-slate-100">
+                {storedRows.map((reg) => {
+                  const primaryStudent = reg.students?.[0];
+                  const studentDisplayName =
+                    primaryStudent?.student_name || reg.team?.team_name || "Participant";
+                  const classDisplay = primaryStudent?.class_name || reg.category_name;
+                  return (
+                    <div key={reg.id} className="p-3.5 space-y-1 text-xs">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-[#800000] bg-amber-100/70 px-2 py-0.5 rounded">
+                          {reg.token_number || reg.registration_code}
+                        </span>
+                        <span className="font-semibold text-slate-500">
+                          Day {reg.event_day} • {reg.registration_type === "PRE_REGISTRATION" ? "Pre-Reg" : "Spot"}
+                        </span>
+                      </div>
+                      <div className="font-bold text-slate-900 break-words">
+                        {studentDisplayName}{" "}
+                        <span className="font-normal text-slate-500">({classDisplay})</span>
+                      </div>
+                      <div className="text-slate-600 break-words">{reg.institution_name}</div>
+                      <div className="font-medium text-teal-800 break-words">
+                        {reg.competition_name_english}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Fixed-Width Table */}
+              <div className="hidden lg:block">
+                <table className="w-full table-fixed text-left text-xs">
+                  <thead className="bg-slate-50 text-[11px] font-semibold text-slate-600 uppercase border-b">
+                    <tr>
+                      <th className="py-2.5 px-3 w-[16%]">Token / Reg ID</th>
+                      <th className="py-2.5 px-3 w-[25%]">Student &amp; Class</th>
+                      <th className="py-2.5 px-3 w-[25%]">Institution</th>
+                      <th className="py-2.5 px-3 w-[22%]">Competition &amp; Day</th>
+                      <th className="py-2.5 px-3 w-[12%]">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {storedRows.map((reg) => {
+                      const primaryStudent = reg.students?.[0];
+                      const studentDisplayName =
+                        primaryStudent?.student_name || reg.team?.team_name || "Participant";
+                      const classDisplay = primaryStudent?.class_name || reg.category_name;
+                      return (
+                        <tr key={reg.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-3 font-mono">
+                            <div className="font-bold text-[#800000]">
+                              {reg.token_number || "—"}
+                            </div>
+                            <div className="text-[11px] text-slate-400">
+                              {reg.registration_code}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-semibold text-slate-900 break-words">
+                              {studentDisplayName}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {classDisplay} • {reg.category_name}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 text-slate-700 break-words">
+                            {reg.institution_name}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <div className="font-medium text-slate-800 break-words">
+                              {reg.competition_name_english}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              Day {reg.event_day} • {reg.venue_name || "Assigned Venue"}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span className="inline-block px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800">
+                              {reg.attendance_status || reg.registration_status}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {storedTotalPages > 1 && (
+                <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 border-t border-slate-100 bg-slate-50/70 text-xs text-slate-600">
+                  <span>
+                    Page <strong className="text-slate-900">{storedPage}</strong> of{" "}
+                    <strong className="text-slate-900">{storedTotalPages}</strong> ({storedTotal} total)
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={storedPage <= 1 || storedLoading}
+                      onClick={() => setStoredPage((p) => Math.max(1, p - 1))}
+                      className="px-2.5 py-1 rounded border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      Prev
+                    </button>
+                    <button
+                      type="button"
+                      disabled={storedPage >= storedTotalPages || storedLoading}
+                      onClick={() => setStoredPage((p) => Math.min(storedTotalPages, p + 1))}
+                      className="px-2.5 py-1 rounded border border-slate-200 bg-white font-semibold hover:bg-slate-50 disabled:opacity-40"
+                    >
+                      Next
+                    </button>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
     </div>

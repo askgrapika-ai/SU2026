@@ -91,7 +91,9 @@ export default async function DashboardPage() {
         {/* Live System Status Notice */}
         <div
           className={`mt-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border p-3 text-xs ${
-            persistence.mode === "EPHEMERAL_MEMORY"
+            persistence.lastError
+              ? "bg-rose-50 border-rose-200 text-rose-900"
+              : persistence.mode === "EPHEMERAL_MEMORY"
               ? "bg-amber-50 border-amber-200 text-amber-900"
               : "bg-soft-green/60 border-[#D5E3DA] text-[#315B49]"
           }`}
@@ -99,7 +101,12 @@ export default async function DashboardPage() {
           <div className="flex items-center gap-2.5">
             <Info className="h-4 w-4 shrink-0" />
             <span>
-              {persistence.mode === "SUPABASE_CLOUD" ? (
+              {persistence.lastError ? (
+                <>
+                  <strong>Cloud Database Unreachable ({persistence.lastError}):</strong> Your Supabase project may be paused or unreachable. Restore/unpause it in Supabase Dashboard or update URL/keys in{" "}
+                  <Link href="/settings/database" className="underline font-semibold">Database Settings</Link> so Excel uploads persist across refreshes.
+                </>
+              ) : persistence.mode === "SUPABASE_CLOUD" ? (
                 <>
                   <strong>Cloud Database Connected (Supabase):</strong> All Excel uploads, desk check-ins, live stages, and declared winners are permanently synced.
                 </>

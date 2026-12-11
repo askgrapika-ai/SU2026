@@ -32,6 +32,7 @@ import {
   getPresentRegistrationsForCompetition,
 } from "@/lib/registrations/store";
 import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
+import { getPersistenceStatus, PersistenceStatus } from "@/lib/persistence/cloud-store";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
@@ -283,6 +284,7 @@ export async function processExcelImportAction(
   failedCount: number;
   createdRegistrationCodes: string[];
   error?: string;
+  persistenceWarning?: string;
 }> {
   await ensureAppStateHydrated();
   const currentUser = await getCurrentUser();
@@ -309,8 +311,15 @@ export async function processExcelImportAction(
 
   const importSummary = importValidatedExcelRows(validRows, currentUser.full_name);
 
+  let persistenceWarning: string | undefined;
   if (importSummary.importedCount > 0) {
     await persistAppState(["institutions", "students", "registrations"]);
+    const pStatus = getPersistenceStatus();
+    if (pStatus.lastError) {
+      persistenceWarning = pStatus.lastError;
+    } else if (pStatus.mode === "EPHEMERAL_MEMORY") {
+      persistenceWarning = "Supabase is not configured — data is stored only in temporary server memory.";
+    }
   }
 
   // Log batch import activity
@@ -327,6 +336,7 @@ export async function processExcelImportAction(
 
   revalidatePath("/registrations");
   revalidatePath("/registrations/pre");
+  revalidatePath("/registrations/import");
   revalidatePath("/registrations/reports");
   revalidatePath("/attendance");
   revalidatePath("/students");
@@ -339,6 +349,42 @@ export async function processExcelImportAction(
     failedCount: importSummary.failedCount,
     createdRegistrationCodes: importSummary.createdRegistrationCodes,
     error: importSummary.errors.length > 0 ? importSummary.errors.slice(0, 3).join("; ") : undefined,
+    persistenceWarning,
+  };
+}
+
+/**
+ * Server Action: Query live stored registrations & persistence health for Import page viewer
+ */
+export async function getStoredImportSummaryAction(params: {
+  query?: string;
+  page?: number;
+  pageSize?: number;
+} = {}): Promise<{
+  registrations: Registration[];
+  total: number;
+  page: number;
+  pageSize: number;
+  totalPages: number;
+  stats: RegistrationStats;
+  persistence: PersistenceStatus;
+}> {
+  await ensureAppStateHydrated();
+  const res = getRegistrations({
+    query: params.query,
+    page: params.page || 1,
+    pageSize: params.pageSize || 10,
+    sortBy: "registered_at",
+    sortOrder: "desc",
+  });
+  return {
+    registrations: res.data,
+    total: res.total,
+    page: res.page,
+    pageSize: res.pageSize,
+    totalPages: res.totalPages,
+    stats: getRegistrationStats(),
+    persistence: getPersistenceStatus(),
   };
 }
 
