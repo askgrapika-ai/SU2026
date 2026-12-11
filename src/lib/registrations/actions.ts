@@ -408,11 +408,65 @@ function formatTime24To12(t: string): string {
 }
 
 /**
+ * Interleave confirmed registrations in school-rotated rounds (e.g. 2 per school per round)
+ * while preserving each contestant's original assigned token number.
+ */
+function interleaveRegistrationsBySchool(
+  sortedByToken: Registration[],
+  batchSize: number = 2
+): Registration[] {
+  if (sortedByToken.length <= batchSize) return [...sortedByToken];
+
+  const buckets = new Map<string, Registration[]>();
+  const schoolKeys: string[] = [];
+
+  for (const reg of sortedByToken) {
+    const key = (
+      reg.institution_id ||
+      reg.institution_name ||
+      reg.id
+    )
+      .trim()
+      .toLowerCase();
+    let list = buckets.get(key);
+    if (!list) {
+      list = [];
+      buckets.set(key, list);
+      schoolKeys.push(key);
+    }
+    list.push(reg);
+  }
+
+  const rotated: Registration[] = [];
+  let hasMore = true;
+
+  while (hasMore) {
+    hasMore = false;
+    for (const key of schoolKeys) {
+      const queue = buckets.get(key);
+      if (!queue || queue.length === 0) continue;
+      const chunk = queue.splice(0, batchSize);
+      rotated.push(...chunk);
+      if (queue.length > 0) {
+        hasMore = true;
+      }
+    }
+  }
+
+  return rotated;
+}
+
+/**
  * Server Action: Get Judge Calling Sheet Data for a Competition
  */
 export async function getJudgeCallingSheetAction(
   competitionIdOrCode: string,
-  options?: { presentOnly?: boolean; eventDay?: number; categoryName?: string }
+  options?: {
+    presentOnly?: boolean;
+    eventDay?: number;
+    categoryName?: string;
+    sortMode?: "SCHOOL_ROTATED" | "TOKEN";
+  }
 ): Promise<{
   success: boolean;
   competition?: Competition;
@@ -482,12 +536,18 @@ export async function getJudgeCallingSheetAction(
     matching = matching.filter((r) => r.attendance_status === "PRESENT");
   }
 
-  // Sort by token number
+  // Sort deterministically by assigned token number first
   matching.sort((a, b) => {
     const tokenA = a.token_number || a.registration_code;
     const tokenB = b.token_number || b.registration_code;
     return tokenA.localeCompare(tokenB, undefined, { numeric: true });
   });
+
+  // Apply School-Rotated (2 per school per round) calling order unless TOKEN order is explicitly chosen
+  const sortMode = options?.sortMode || "SCHOOL_ROTATED";
+  if (sortMode === "SCHOOL_ROTATED") {
+    matching = interleaveRegistrationsBySchool(matching, 2);
+  }
 
   // Resolve actual schedule slot timing & venue
   const schedulesList = getSchedules({ limit: 100 }).schedules;

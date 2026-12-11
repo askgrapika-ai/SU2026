@@ -22,6 +22,7 @@ export default function JudgeCallingSheetsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>("");
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [sortMode, setSortMode] = useState<"SCHOOL_ROTATED" | "TOKEN">("SCHOOL_ROTATED");
   const [loading, setLoading] = useState(true);
   const [loadingSheet, setLoadingSheet] = useState(false);
 
@@ -55,11 +56,18 @@ export default function JudgeCallingSheetsPage() {
   }, []);
 
   // 2. Load Calling Sheet for selected competition & category
-  const loadCallingSheet = async (compId: string, categoryName: string = selectedCategory) => {
+  const loadCallingSheet = async (
+    compId: string,
+    categoryName: string = selectedCategory,
+    orderMode: "SCHOOL_ROTATED" | "TOKEN" = sortMode
+  ) => {
     if (!compId) return;
     setLoadingSheet(true);
     try {
-      const res = await getJudgeCallingSheetAction(compId, { categoryName });
+      const res = await getJudgeCallingSheetAction(compId, {
+        categoryName,
+        sortMode: orderMode,
+      });
       if (res.success) {
         setSheetData(res);
       }
@@ -72,9 +80,9 @@ export default function JudgeCallingSheetsPage() {
 
   useEffect(() => {
     if (selectedCompId) {
-      loadCallingSheet(selectedCompId, selectedCategory);
+      loadCallingSheet(selectedCompId, selectedCategory, sortMode);
     }
-  }, [selectedCompId, selectedCategory]);
+  }, [selectedCompId, selectedCategory, sortMode]);
 
   const handlePrint = () => {
     window.print();
@@ -131,8 +139,8 @@ export default function JudgeCallingSheetsPage() {
           </div>
         </div>
 
-        {/* Competition & Category Selectors */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
+        {/* Competition, Category & Order Selectors */}
+        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-center">
           <div className="md:col-span-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
               Select Competition
@@ -171,7 +179,21 @@ export default function JudgeCallingSheetsPage() {
             </select>
           </div>
 
-          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
+              Calling Sequence
+            </label>
+            <select
+              value={sortMode}
+              onChange={(e) => setSortMode(e.target.value as "SCHOOL_ROTATED" | "TOKEN")}
+              className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+            >
+              <option value="SCHOOL_ROTATED">School-Rotated (2 / School)</option>
+              <option value="TOKEN">Token # Sequence</option>
+            </select>
+          </div>
+
+          <div className="md:col-span-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
             <div>
               <span className="text-slate-500 font-semibold block">Total Enrolled</span>
               <strong className="text-lg font-black text-slate-900">
@@ -202,8 +224,13 @@ export default function JudgeCallingSheetsPage() {
             Website: akonditrust.com • Contact: 98854 50524 • Dates: 17–19 December 2026
           </div>
           <div className="inline-block mt-2 px-4 py-1 bg-slate-900 text-white rounded-md text-xs font-extrabold uppercase tracking-widest">
-            OFFICIAL STAGE CALLING & JUDGE EVALUATION SHEET
+            OFFICIAL STAGE CALLING &amp; JUDGE EVALUATION SHEET
           </div>
+          <p className="text-[11px] font-semibold text-slate-700 pt-1">
+            Category: {selectedCategory === "ALL" ? "All Categories" : selectedCategory} • Sequence:{" "}
+            {sortMode === "SCHOOL_ROTATED" ? "School-Rotated (2 per School / Round)" : "Token # Sequence"} • Total:{" "}
+            {sheetData?.totalParticipants || 0}
+          </p>
         </div>
 
         {/* Metadata Grid */}
@@ -252,6 +279,7 @@ export default function JudgeCallingSheetsPage() {
             <table className="w-full border-collapse border border-slate-400 text-xs">
               <thead>
                 <tr className="bg-slate-100 text-slate-900 font-extrabold">
+                  <th className="border border-slate-400 px-2 py-2 text-center w-12">Call #</th>
                   <th className="border border-slate-400 px-3 py-2 text-center w-20">Token #</th>
                   <th className="border border-slate-400 px-3 py-2 text-left">Participant / Troupe Name</th>
                   <th className="border border-slate-400 px-3 py-2 text-center w-28">Class</th>
@@ -272,6 +300,9 @@ export default function JudgeCallingSheetsPage() {
 
                   return (
                     <tr key={reg.id} className="hover:bg-slate-50/50">
+                      <td className="border border-slate-400 px-2 py-2.5 text-center font-bold text-slate-600">
+                        {idx + 1}
+                      </td>
                       <td className="border border-slate-400 px-3 py-2.5 text-center font-black text-sm text-slate-900 bg-slate-50">
                         {token}
                       </td>
