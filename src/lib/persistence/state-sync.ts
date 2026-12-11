@@ -30,13 +30,18 @@ import {
   hydrateWinnersSnapshot,
   resetWinnersStore,
 } from "@/lib/winners/store";
-import { getLiveSnapshot, hydrateLiveSnapshot } from "@/lib/live/store";
+import {
+  getLiveSnapshot,
+  hydrateLiveSnapshot,
+  syncUntouchedLiveTimingsFromSchedules,
+} from "@/lib/live/store";
 import { getDisplaySnapshot, hydrateDisplaySnapshot } from "@/lib/display/store";
 import {
   getCompetitionsSnapshot,
   hydrateCompetitionsSnapshot,
 } from "@/lib/competitions/store";
 import {
+  getSchedules,
   getSchedulesSnapshot,
   hydrateSchedulesSnapshot,
 } from "@/lib/schedules/store";
@@ -85,7 +90,11 @@ export async function ensureAppStateHydrated(force = false): Promise<void> {
         if (allSlices.live) hydrateLiveSnapshot(allSlices.live);
         if (allSlices.display) hydrateDisplaySnapshot(allSlices.display);
         if (allSlices.competitions) hydrateCompetitionsSnapshot(allSlices.competitions);
-        if (allSlices.schedules) hydrateSchedulesSnapshot(allSlices.schedules);
+        if (allSlices.schedules) {
+          hydrateSchedulesSnapshot(allSlices.schedules);
+        } else {
+          syncUntouchedLiveTimingsFromSchedules(getSchedules({ limit: 100 }).schedules);
+        }
       }
       runtime.hydratedAtMs = Date.now();
       runtime.lastHydratedAt = new Date().toISOString();

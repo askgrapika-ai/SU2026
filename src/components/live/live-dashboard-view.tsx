@@ -6,10 +6,8 @@ import {
   SessionExecution,
   LiveDashboardSummary,
   CompetitionExecutionStatus,
-  VenueLiveStatus,
 } from "@/types/live";
 import { LiveStatusBadge } from "./live-status-badge";
-import { VenueLocationMap } from "./venue-location-map";
 import {
   startCompetitionAction,
   pauseCompetitionAction,
@@ -54,20 +52,12 @@ interface LiveDashboardViewProps {
   initialSessions: SessionExecution[];
   initialSummary: LiveDashboardSummary;
   venues: Array<{ id: string; venue_name: string }>;
-  venuesByDay?: Record<1 | 2 | 3, VenueLiveStatus[]>;
-  campusMapsUrl?: string;
-  venueMapsUrls?: Record<string, string>;
-  venueDirections?: Record<string, string>;
 }
 
 export function LiveDashboardView({
   initialSessions,
   initialSummary,
   venues,
-  venuesByDay,
-  campusMapsUrl,
-  venueMapsUrls,
-  venueDirections,
 }: LiveDashboardViewProps) {
   const [sessions, setSessions] = useState<SessionExecution[]>(initialSessions);
   const [summary, setSummary] = useState<LiveDashboardSummary>(initialSummary);
@@ -919,22 +909,6 @@ export function LiveDashboardView({
           </Card>
         </TabsContent>
       </Tabs>
-
-      {/* ==============================================================================
-          INTERACTIVE CAMPUS STAGE MAP & WAYFINDING (PARTICIPANTS & TEACHERS)
-      ============================================================================== */}
-      {venuesByDay && (() => {
-        const mapDay: 1 | 2 | 3 = selectedDay === "2" ? 2 : selectedDay === "3" ? 3 : 1;
-        return (
-          <VenueLocationMap
-            venues={venuesByDay[mapDay] || []}
-            selectedDay={mapDay}
-            campusMapsUrl={campusMapsUrl}
-            venueMapsUrls={venueMapsUrls}
-            venueDirections={venueDirections}
-          />
-        );
-      })()}
 
       {/* ==============================================================================
           ACTION CONFIRMATION MODALS (STRICT ADMINISTRATIVE CONTROLS)

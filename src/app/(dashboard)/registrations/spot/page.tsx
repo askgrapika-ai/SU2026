@@ -40,7 +40,12 @@ import {
   createStudentAction,
 } from "@/lib/students/actions";
 import { getInstitutionsAction } from "@/lib/institutions/actions";
-import { DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME, EVENT_INFO } from "@/lib/constants";
+import {
+  DEFAULT_FESTIVAL_VENUE,
+  DEFAULT_FESTIVAL_TIME,
+  EVENT_INFO,
+  COMPETITION_DEFAULT_TIMINGS,
+} from "@/lib/constants";
 
 interface RegisteredSlipItem {
   tokenNumber: string;
@@ -393,7 +398,10 @@ export default function SpotRegistrationDeskPage() {
           competitionNameTelugu: reg.competition_name_telugu || (matchedComp ? matchedComp.name_telugu : reg.competition_name_english),
           competitionCode: reg.competition_code,
           venueName,
-          scheduledTime: reg.scheduled_time || DEFAULT_FESTIVAL_TIME,
+          scheduledTime:
+            reg.scheduled_time ||
+            COMPETITION_DEFAULT_TIMINGS[reg.competition_code]?.label ||
+            DEFAULT_FESTIVAL_TIME,
           eventDay: reg.event_day || 1,
           studentName: studentName.trim(),
           className: activeClass?.class_name || "",
@@ -1157,7 +1165,11 @@ export default function SpotRegistrationDeskPage() {
 
                         <span className="inline-flex items-center gap-1 font-semibold text-slate-700 bg-white border border-slate-200 px-2 py-0.5 rounded-md shadow-2xs">
                           <Clock className="h-3 w-3 text-blue-600" />
-                          <span>Day {comp.event_day} &bull; 10:00 AM</span>
+                          <span>
+                            Day {comp.event_day} &bull;{" "}
+                            {COMPETITION_DEFAULT_TIMINGS[comp.competition_code]?.label ||
+                              DEFAULT_FESTIVAL_TIME}
+                          </span>
                         </span>
 
                         <span className="font-bold text-[#426C5B] bg-[#E8F0EB] px-2 py-0.5 rounded-md">

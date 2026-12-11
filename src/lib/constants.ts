@@ -46,6 +46,26 @@ export const COMPETITION_TOKEN_PREFIXES: Record<string, string> = {
   "COMP-14": "PR", // Inspirational Song Dances (Prerana)
 };
 
+export const COMPETITION_DEFAULT_TIMINGS: Record<
+  string,
+  { start: string; end: string; session: "MORNING" | "AFTERNOON" | "EVENING"; label: string }
+> = {
+  "COMP-01": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM" },
+  "COMP-02": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
+  "COMP-03": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
+  "COMP-04": { start: "14:00", end: "16:00", session: "AFTERNOON", label: "2:00 PM" },
+  "COMP-05": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM" },
+  "COMP-06": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM" },
+  "COMP-07": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
+  "COMP-08": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM" },
+  "COMP-09": { start: "17:00", end: "19:30", session: "EVENING", label: "5:00 PM" },
+  "COMP-10": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
+  "COMP-11": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM" },
+  "COMP-12": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
+  "COMP-13": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM" },
+  "COMP-14": { start: "17:00", end: "19:30", session: "EVENING", label: "5:00 PM" },
+};
+
 export const INITIAL_COMPETITIONS = [
   // Day 1
   {

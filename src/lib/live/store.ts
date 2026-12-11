@@ -33,6 +33,7 @@ import {
 } from "@/types/live";
 import { getSchedules, getScheduleById, updateSchedule, rescheduleSchedule } from "@/lib/schedules/store";
 import { getVenues, INITIAL_COMPETITIONS_CATALOG } from "@/lib/competitions/store";
+import { COMPETITION_DEFAULT_TIMINGS } from "@/lib/constants";
 import { getRegistrationCutoffs } from "@/lib/cutoffs/store";
 import { getStudentAttendance } from "@/lib/attendance/store";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
@@ -108,34 +109,41 @@ export function initializeSessionExecutions() {
   // Fallback to initial competitions catalog if schedules are not pre-seeded in build environment
   const allSchedules = rawSchedules.length > 0
     ? rawSchedules
-    : INITIAL_COMPETITIONS_CATALOG.map((c, i) => ({
-        id: `sch-seed-${c.id}`,
-        schedule_code: `SCH-2026-${String(i + 1).padStart(5, "0")}`,
-        slot_code: `SCH-2026-${String(i + 1).padStart(5, "0")}`,
-        competition_id: c.id,
-        competition_code: c.competition_code,
-        competition_name_english: c.name_english,
-        competition_name_telugu: c.name_telugu,
-        participation_format: c.participation_format,
-        venue_id: c.venue_id || "ven-agk",
-        venue_code: c.venue_id === "ven-sa" ? "VEN-2026-00002" : c.venue_id === "ven-od" ? "VEN-2026-00003" : c.venue_id === "ven-all" ? "VEN-2026-00004" : "VEN-2026-00001",
-        venue_name: c.venue_id === "ven-sa" ? "Sponsored Area" : c.venue_id === "ven-od" ? "Open Dias" : c.venue_id === "ven-all" ? "All Areas" : "AGK Premises",
-        venue_type: "Festival Venue",
-        event_day: c.event_day,
-        event_date: `2026-12-${16 + c.event_day}`,
-        session: "MORNING" as any,
-        start_time: "10:00",
-        end_time: "12:30",
-        expected_duration_minutes: 150,
-        buffer_minutes: 15,
-        reporting_time: "09:30",
-        registration_cutoff_time: "09:50",
-        status: "SCHEDULED" as any,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-        allocated_participants_count: 14,
-        registered_students_count: 14,
-      }));
+    : INITIAL_COMPETITIONS_CATALOG.map((c, i) => {
+        const timing = COMPETITION_DEFAULT_TIMINGS[c.competition_code] || {
+          start: "10:00",
+          end: "12:30",
+          session: "MORNING" as const,
+        };
+        return {
+          id: `sch-seed-${c.id}`,
+          schedule_code: `SCH-2026-${String(i + 1).padStart(5, "0")}`,
+          slot_code: `SCH-2026-${String(i + 1).padStart(5, "0")}`,
+          competition_id: c.id,
+          competition_code: c.competition_code,
+          competition_name_english: c.name_english,
+          competition_name_telugu: c.name_telugu,
+          participation_format: c.participation_format,
+          venue_id: c.venue_id || "ven-agk",
+          venue_code: c.venue_id === "ven-sa" ? "VEN-2026-00002" : c.venue_id === "ven-od" ? "VEN-2026-00003" : c.venue_id === "ven-all" ? "VEN-2026-00004" : "VEN-2026-00001",
+          venue_name: c.venue_id === "ven-sa" ? "Sponsored Area" : c.venue_id === "ven-od" ? "Open Dias" : c.venue_id === "ven-all" ? "All Areas" : "AGK Premises",
+          venue_type: "Festival Venue",
+          event_day: c.event_day,
+          event_date: `2026-12-${16 + c.event_day}`,
+          session: timing.session as any,
+          start_time: timing.start,
+          end_time: timing.end,
+          expected_duration_minutes: 150,
+          buffer_minutes: 15,
+          reporting_time: timing.start,
+          registration_cutoff_time: timing.start,
+          status: "SCHEDULED" as any,
+          created_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+          allocated_participants_count: 14,
+          registered_students_count: 14,
+        };
+      });
 
   const cutoffs = getRegistrationCutoffs();
   const allAtt = getStudentAttendance({ limit: 500 }).records;
@@ -1227,5 +1235,39 @@ export function syncSessionExecutionFromSchedule(schedule: {
       scheduled_end_time: schedule.end_time,
       updated_at: new Date().toISOString(),
     };
+  }
+}
+
+/**
+ * Keep default scheduled timings synchronized across Live sessions when no custom schedule slice was persisted yet
+ */
+export function syncUntouchedLiveTimingsFromSchedules(
+  schedulesList: Array<{
+    id: string;
+    competition_id: string;
+    venue_id: string;
+    venue_code: string;
+    venue_name: string;
+    event_day: 1 | 2 | 3;
+    start_time: string;
+    end_time: string;
+  }>
+) {
+  initializeSessionExecutions();
+  for (const sched of schedulesList) {
+    const idx = liveStore.sessionExecutions.findIndex(
+      (s) => s.schedule_id === sched.id || s.competition_id === sched.competition_id
+    );
+    if (idx !== -1 && liveStore.sessionExecutions[idx].status === "SCHEDULED") {
+      liveStore.sessionExecutions[idx] = {
+        ...liveStore.sessionExecutions[idx],
+        venue_id: sched.venue_id,
+        venue_code: sched.venue_code,
+        venue_name: sched.venue_name,
+        event_day: sched.event_day,
+        scheduled_start_time: sched.start_time,
+        scheduled_end_time: sched.end_time,
+      };
+    }
   }
 }
