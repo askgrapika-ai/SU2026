@@ -19,29 +19,39 @@ import {
   getCompetitionsAction,
 } from "@/lib/registrations/actions";
 import { Competition, DuplicateCheckResult } from "@/types/registration";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
+import { getInstitutionsAction } from "@/lib/institutions/actions";
+import { InstitutionWithBranches } from "@/types/institution";
 import { getClassesAction } from "@/lib/students/actions";
 import { ClassGrade } from "@/types/student";
 
 export default function DuplicateRegistrationAuditPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [institutions, setInstitutions] = useState<InstitutionWithBranches[]>([]);
   const [classes, setClasses] = useState<ClassGrade[]>([]);
 
   // Interactive Test State
-  const [testStudentName, setTestStudentName] = useState("Aarav Sharma");
-  const [testInstitutionId, setTestInstitutionId] = useState("ins-001");
-  const [testClassName, setTestClassName] = useState("10th Grade");
-  const [testCompetitionId, setTestCompetitionId] = useState("comp-001");
+  const [testStudentName, setTestStudentName] = useState("");
+  const [testInstitutionId, setTestInstitutionId] = useState("");
+  const [testClassName, setTestClassName] = useState("");
+  const [testCompetitionId, setTestCompetitionId] = useState("");
 
   const [testResult, setTestResult] = useState<DuplicateCheckResult | null>(null);
   const [isTesting, setIsTesting] = useState(false);
 
   useEffect(() => {
     async function loadData() {
-      const comps = await getCompetitionsAction();
+      const [comps, cls, instRes] = await Promise.all([
+        getCompetitionsAction(),
+        getClassesAction(),
+        getInstitutionsAction({ limit: 500 }),
+      ]);
       setCompetitions(comps);
-      const cls = await getClassesAction();
       setClasses(cls);
+      const loadedInsts = instRes.institutions || [];
+      setInstitutions(loadedInsts);
+      if (loadedInsts.length > 0) setTestInstitutionId(loadedInsts[0].id);
+      if (cls.length > 0) setTestClassName(cls[0].class_name);
+      if (comps.length > 0) setTestCompetitionId(comps[0].id);
     }
     loadData();
   }, []);
@@ -213,7 +223,7 @@ export default function DuplicateRegistrationAuditPage() {
               onChange={(e) => setTestInstitutionId(e.target.value)}
               className="w-full p-2.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-900"
             >
-              {INITIAL_INSTITUTIONS.map((i) => (
+              {institutions.map((i) => (
                 <option key={i.id} value={i.id}>
                   {i.institution_name}
                 </option>

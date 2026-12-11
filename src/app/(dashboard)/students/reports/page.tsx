@@ -31,11 +31,11 @@ import {
 import { StatusBadge } from "@/components/shared/status-badge";
 import { LoadingState } from "@/components/shared/loading-state";
 import { StudentStats, Student } from "@/types/student";
-import { getStudentReportsDataAction } from "@/lib/students/actions";
-import { INITIAL_STUDENTS } from "@/lib/students/store";
+import { getStudentReportsDataAction, getStudentsAction } from "@/lib/students/actions";
 
 export default function StudentReportsPage() {
   const [stats, setStats] = useState<StudentStats | null>(null);
+  const [allStudents, setAllStudents] = useState<Student[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Active Report Tab
@@ -49,8 +49,12 @@ export default function StudentReportsPage() {
     async function loadStats() {
       setLoading(true);
       try {
-        const data = await getStudentReportsDataAction();
+        const [data, stuRes] = await Promise.all([
+          getStudentReportsDataAction(),
+          getStudentsAction({ limit: 5000 }),
+        ]);
         setStats(data);
+        setAllStudents(stuRes.students || []);
       } catch (err) {
         console.error("Failed to load student reports", err);
       } finally {
@@ -89,7 +93,7 @@ export default function StudentReportsPage() {
         "Status",
         "Enrolled Date",
       ];
-      rows = INITIAL_STUDENTS.map((s) => [
+      rows = allStudents.map((s) => [
         s.student_code,
         `"${s.student_name.replace(/"/g, '""')}"`,
         `"${s.institution_name.replace(/"/g, '""')}"`,
@@ -459,7 +463,7 @@ export default function StudentReportsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {INITIAL_STUDENTS.map((s) => (
+                {allStudents.map((s) => (
                   <TableRow key={s.id} className="hover:bg-[#FAFBF9] text-xs">
                     <TableCell className="font-mono text-primary font-semibold">
                       <Link href={`/students/${s.id}`} className="hover:underline">

@@ -34,9 +34,12 @@ import {
 import {
   getRegistrationsAction,
   getCompetitionsAction,
+  getRegistrationReportsAction,
   cancelRegistrationAction,
 } from "@/lib/registrations/actions";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
+import { getInstitutionsAction } from "@/lib/institutions/actions";
+import { InstitutionWithBranches } from "@/types/institution";
+import { RegistrationStats } from "@/types/registration";
 import { STUDENT_CATEGORIES } from "@/lib/constants";
 
 interface RegistrationDirectoryProps {
@@ -67,7 +70,9 @@ export function RegistrationDirectory({
   );
   const [selectedCompetition, setSelectedCompetition] = useState<string>("ALL");
   const [selectedInstitution, setSelectedInstitution] = useState<string>("ALL");
-  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
+  const [selectedCategory, setSelectedCategory] = useState<string>(
+    searchParams.get("category") || "ALL"
+  );
   const [selectedDay, setSelectedDay] = useState<number | "ALL">("ALL");
   const [selectedStatus, setSelectedStatus] = useState<RegistrationStatus | "ALL">(
     (searchParams.get("status") as RegistrationStatus) || initialStatus
@@ -83,6 +88,8 @@ export function RegistrationDirectory({
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [institutions, setInstitutions] = useState<InstitutionWithBranches[]>([]);
+  const [regStats, setRegStats] = useState<RegistrationStats | null>(null);
 
   // Cancel Modal state
   const [cancellingRegistration, setCancellingRegistration] = useState<Registration | null>(null);
@@ -90,13 +97,19 @@ export function RegistrationDirectory({
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
 
-  // Load competitions once
+  // Load competitions, institutions, and live category stats once
   useEffect(() => {
-    async function loadComps() {
-      const comps = await getCompetitionsAction();
+    async function loadMeta() {
+      const [comps, instRes, statsRes] = await Promise.all([
+        getCompetitionsAction(),
+        getInstitutionsAction({ limit: 500 }),
+        getRegistrationReportsAction(),
+      ]);
       setCompetitions(comps);
+      setInstitutions(instRes.institutions || []);
+      setRegStats(statsRes);
     }
-    loadComps();
+    loadMeta();
   }, []);
 
   // Fetch registrations with filters
@@ -369,6 +382,46 @@ export function RegistrationDirectory({
         </button>
       </div>
 
+      {/* Live Category Breakdown Bar (Exact Counts & Quick Click Filter) */}
+      {regStats && (
+        <div className="flex flex-wrap items-center gap-2 bg-[#F8FAF9] border border-slate-200 rounded-xl px-3.5 py-2.5">
+          <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 mr-1">
+            Category Counts:
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCategory("ALL");
+              setCurrentPage(1);
+            }}
+            className={`px-2.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+              selectedCategory === "ALL"
+                ? "bg-[#426C5B] text-white border-[#426C5B]"
+                : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+            }`}
+          >
+            All ({regStats.confirmedRegistrations})
+          </button>
+          {regStats.byCategory.map((cat) => (
+            <button
+              key={cat.categoryName}
+              type="button"
+              onClick={() => {
+                setSelectedCategory(cat.categoryName);
+                setCurrentPage(1);
+              }}
+              className={`px-2.5 py-1 rounded-full text-xs font-bold border transition-all cursor-pointer ${
+                selectedCategory === cat.categoryName
+                  ? "bg-[#426C5B] text-white border-[#426C5B]"
+                  : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
+              }`}
+            >
+              {cat.categoryName}: {cat.count}
+            </button>
+          ))}
+        </div>
+      )}
+
       {/* Search & Multi-Filters Toolbar */}
       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs space-y-3">
         <div className="flex flex-col md:flex-row gap-3">
@@ -460,8 +513,8 @@ export function RegistrationDirectory({
               }}
               className="w-full text-xs py-1.5 px-2 bg-slate-50 border border-slate-200 rounded-md text-slate-700 focus:outline-hidden focus:border-[#829B91]"
             >
-              <option value="ALL">All Institutions</option>
-              {INITIAL_INSTITUTIONS.map((inst) => (
+              <option value="ALL">All Institutions ({institutions.length})</option>
+              {institutions.map((inst) => (
                 <option key={inst.id} value={inst.id}>
                   {inst.institution_name}
                 </option>

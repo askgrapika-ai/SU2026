@@ -31,6 +31,7 @@ import {
 } from "@/lib/cutoffs/store";
 import { getCurrentUser } from "@/lib/auth/server";
 import { hasPermission } from "@/lib/auth/permissions";
+import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
 
 /**
  * Server Action: Query registration cutoffs with filters and search
@@ -38,6 +39,7 @@ import { hasPermission } from "@/lib/auth/permissions";
 export async function getRegistrationCutoffsAction(
   params: CutoffFilterParams = {}
 ): Promise<RegistrationCutoff[]> {
+  await ensureAppStateHydrated();
   return getRegistrationCutoffs(params);
 }
 
@@ -47,6 +49,7 @@ export async function getRegistrationCutoffsAction(
 export async function getRegistrationCutoffByIdAction(
   id: string
 ): Promise<{ success: boolean; cutoff?: RegistrationCutoff; error?: string }> {
+  await ensureAppStateHydrated();
   const c = getRegistrationCutoffById(id);
   if (!c) {
     return { success: false, error: "Registration cutoff record not found." };
@@ -58,6 +61,7 @@ export async function getRegistrationCutoffByIdAction(
  * Server Action: Get summary KPI statistics
  */
 export async function getCutoffSummaryStatsAction(): Promise<CutoffSummaryStats> {
+  await ensureAppStateHydrated();
   return getCutoffSummaryStats();
 }
 
@@ -67,6 +71,7 @@ export async function getCutoffSummaryStatsAction(): Promise<CutoffSummaryStats>
 export async function getCutoffHistoryAction(
   competitionId?: string
 ): Promise<RegistrationCutoffHistory[]> {
+  await ensureAppStateHydrated();
   return getCutoffHistory(competitionId);
 }
 
@@ -77,6 +82,7 @@ export async function checkRegistrationAllowedAction(
   competitionIdOrCode: string,
   scheduleId?: string | null
 ): Promise<CutoffCheckResult> {
+  await ensureAppStateHydrated();
   return checkRegistrationAllowed(competitionIdOrCode, scheduleId);
 }
 

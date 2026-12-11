@@ -388,15 +388,31 @@ export async function getStoredImportSummaryAction(params: {
   };
 }
 
-import { DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
+import {
+  DEFAULT_FESTIVAL_VENUE,
+  DEFAULT_FESTIVAL_TIME,
+  COMPETITION_DEFAULT_TIMINGS,
+  STUDENT_CATEGORIES,
+} from "@/lib/constants";
 import { getVenues } from "@/lib/competitions/store";
+import { getSchedules } from "@/lib/schedules/store";
+
+function formatTime24To12(t: string): string {
+  if (!t || !t.includes(":")) return t;
+  const [hStr, mStr] = t.split(":");
+  const h = Number(hStr);
+  if (Number.isNaN(h)) return t;
+  const suffix = h >= 12 ? "PM" : "AM";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${mStr} ${suffix}`;
+}
 
 /**
  * Server Action: Get Judge Calling Sheet Data for a Competition
  */
 export async function getJudgeCallingSheetAction(
   competitionIdOrCode: string,
-  options?: { presentOnly?: boolean; eventDay?: number }
+  options?: { presentOnly?: boolean; eventDay?: number; categoryName?: string }
 ): Promise<{
   success: boolean;
   competition?: Competition;
@@ -407,6 +423,7 @@ export async function getJudgeCallingSheetAction(
   presentCount: number;
   absentCount: number;
   unmarkedCount: number;
+  categoryCounts?: Record<string, number>;
 }> {
   await ensureAppStateHydrated();
   const comp = getCompetitionById(competitionIdOrCode);
@@ -420,6 +437,7 @@ export async function getJudgeCallingSheetAction(
       presentCount: 0,
       absentCount: 0,
       unmarkedCount: 0,
+      categoryCounts: {},
     };
   }
 
@@ -427,7 +445,7 @@ export async function getJudgeCallingSheetAction(
   const allRegs = getRegistrations({
     competitionId: comp.id,
     status: "CONFIRMED",
-    pageSize: 500,
+    pageSize: 5000,
   }).data;
 
   let matching = allRegs.filter(
@@ -436,6 +454,24 @@ export async function getJudgeCallingSheetAction(
 
   if (options?.eventDay) {
     matching = matching.filter((r) => r.event_day === options.eventDay);
+  }
+
+  const categoryCounts: Record<string, number> = {};
+  for (const cat of STUDENT_CATEGORIES) {
+    categoryCounts[cat.name] = matching.filter(
+      (r) =>
+        r.category_name.toLowerCase() === cat.name.toLowerCase() ||
+        r.students?.[0]?.category_name?.toLowerCase() === cat.name.toLowerCase()
+    ).length;
+  }
+
+  if (options?.categoryName && options.categoryName !== "ALL") {
+    const targetCat = options.categoryName.trim().toLowerCase();
+    matching = matching.filter(
+      (r) =>
+        r.category_name.toLowerCase() === targetCat ||
+        r.students?.[0]?.category_name?.toLowerCase() === targetCat
+    );
   }
 
   const presentCount = matching.filter((r) => r.attendance_status === "PRESENT").length;
@@ -453,20 +489,37 @@ export async function getJudgeCallingSheetAction(
     return tokenA.localeCompare(tokenB, undefined, { numeric: true });
   });
 
+  // Resolve actual schedule slot timing & venue
+  const schedulesList = getSchedules({ limit: 100 }).schedules;
+  const matchedSched = schedulesList.find(
+    (s) =>
+      s.status !== "CANCELLED" &&
+      (s.competition_id === comp.id || s.competition_code === comp.competition_code)
+  );
+  const compMeta = COMPETITION_DEFAULT_TIMINGS[comp.competition_code];
+
   const venues = getVenues({ limit: 100 }).venues;
   const assignedVenue = venues.find((v) => v.id === (comp as any).venue_id);
-  const venueName = assignedVenue ? assignedVenue.venue_name : (matching[0]?.venue_name || DEFAULT_FESTIVAL_VENUE);
+  const venueName =
+    matchedSched?.venue_name ||
+    assignedVenue?.venue_name ||
+    compMeta?.venueName ||
+    DEFAULT_FESTIVAL_VENUE;
+  const scheduledTime = matchedSched
+    ? `${formatTime24To12(matchedSched.start_time)} – ${formatTime24To12(matchedSched.end_time)}`
+    : compMeta?.label || DEFAULT_FESTIVAL_TIME;
 
   return {
     success: true,
     competition: comp,
     registrations: matching,
     venueName,
-    scheduledTime: DEFAULT_FESTIVAL_TIME,
+    scheduledTime,
     totalParticipants: matching.length,
     presentCount,
     absentCount,
     unmarkedCount,
+    categoryCounts,
   };
 }
 

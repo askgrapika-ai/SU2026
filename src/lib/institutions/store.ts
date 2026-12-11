@@ -11,25 +11,41 @@ import {
   BranchFormData,
 } from "@/types/institution";
 
-// Atomic counters for ID generation
-let nextInsNumber = 1;
-let nextBrnNumber = 1;
+// Atomic counters & Global Backing across Next.js route/action chunks
+interface GlobalInstitutionStore {
+  institutions: Institution[];
+  branches: InstitutionBranch[];
+  nextInsNumber: number;
+  nextBrnNumber: number;
+}
 
-export const INITIAL_INSTITUTIONS: Institution[] = [];
+const gInst = globalThis as unknown as { __BSU_INST_STORE__?: GlobalInstitutionStore };
+if (!gInst.__BSU_INST_STORE__) {
+  gInst.__BSU_INST_STORE__ = {
+    institutions: [],
+    branches: [],
+    nextInsNumber: 1,
+    nextBrnNumber: 1,
+  };
+}
 
-export const INITIAL_BRANCHES: InstitutionBranch[] = [];
+const instStore = gInst.__BSU_INST_STORE__!;
+
+export const INITIAL_INSTITUTIONS: Institution[] = instStore.institutions;
+
+export const INITIAL_BRANCHES: InstitutionBranch[] = instStore.branches;
 
 // Helper: generate next Institution ID
 export function generateNextInstitutionCode(): string {
-  const code = `INS-2026-${String(nextInsNumber).padStart(5, "0")}`;
-  nextInsNumber += 1;
+  const code = `INS-2026-${String(instStore.nextInsNumber).padStart(5, "0")}`;
+  instStore.nextInsNumber += 1;
   return code;
 }
 
 // Helper: generate next Branch ID
 export function generateNextBranchCode(): string {
-  const code = `BRN-2026-${String(nextBrnNumber).padStart(5, "0")}`;
-  nextBrnNumber += 1;
+  const code = `BRN-2026-${String(instStore.nextBrnNumber).padStart(5, "0")}`;
+  instStore.nextBrnNumber += 1;
   return code;
 }
 
@@ -199,10 +215,10 @@ export function queryBranches(params: BranchFilterParams): {
 
 export function getInstitutionsSnapshot() {
   return {
-    institutions: [...INITIAL_INSTITUTIONS],
-    branches: [...INITIAL_BRANCHES],
-    nextInsNumber,
-    nextBrnNumber,
+    institutions: [...instStore.institutions],
+    branches: [...instStore.branches],
+    nextInsNumber: instStore.nextInsNumber,
+    nextBrnNumber: instStore.nextBrnNumber,
   };
 }
 
@@ -213,24 +229,24 @@ export function hydrateInstitutionsSnapshot(snap: {
   nextBrnNumber?: number;
 }) {
   if (Array.isArray(snap.institutions)) {
-    INITIAL_INSTITUTIONS.splice(0, INITIAL_INSTITUTIONS.length, ...snap.institutions);
+    instStore.institutions.splice(0, instStore.institutions.length, ...snap.institutions);
   }
   if (Array.isArray(snap.branches)) {
-    INITIAL_BRANCHES.splice(0, INITIAL_BRANCHES.length, ...snap.branches);
+    instStore.branches.splice(0, instStore.branches.length, ...snap.branches);
   }
   if (typeof snap.nextInsNumber === "number") {
-    nextInsNumber = snap.nextInsNumber;
+    instStore.nextInsNumber = snap.nextInsNumber;
   }
   if (typeof snap.nextBrnNumber === "number") {
-    nextBrnNumber = snap.nextBrnNumber;
+    instStore.nextBrnNumber = snap.nextBrnNumber;
   }
 }
 
 export function resetInstitutionsStore() {
-  INITIAL_INSTITUTIONS.splice(0, INITIAL_INSTITUTIONS.length);
-  INITIAL_BRANCHES.splice(0, INITIAL_BRANCHES.length);
-  nextInsNumber = 1;
-  nextBrnNumber = 1;
+  instStore.institutions.splice(0, instStore.institutions.length);
+  instStore.branches.splice(0, instStore.branches.length);
+  instStore.nextInsNumber = 1;
+  instStore.nextBrnNumber = 1;
 }
 
 export function findOrCreateInstitutionRecord(params: {

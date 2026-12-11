@@ -28,7 +28,6 @@ import {
 import { checkRegistrationAllowedAction } from "@/lib/cutoffs/actions";
 import { CutoffCheckResult } from "@/types/cutoff";
 import { getStudentsAction } from "@/lib/students/actions";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
 
 export default function IndividualRegistrationPage() {
   const router = useRouter();

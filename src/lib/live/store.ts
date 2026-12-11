@@ -36,6 +36,7 @@ import { getVenues, INITIAL_COMPETITIONS_CATALOG } from "@/lib/competitions/stor
 import { COMPETITION_DEFAULT_TIMINGS } from "@/lib/constants";
 import { getRegistrationCutoffs } from "@/lib/cutoffs/store";
 import { getStudentAttendance } from "@/lib/attendance/store";
+import { INITIAL_REGISTRATIONS } from "@/lib/registrations/store";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 
 // ==============================================================================
@@ -140,13 +141,13 @@ export function initializeSessionExecutions() {
           status: "SCHEDULED" as any,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
-          allocated_participants_count: 14,
-          registered_students_count: 14,
+          allocated_participants_count: 0,
+          registered_students_count: 0,
         };
       });
 
   const cutoffs = getRegistrationCutoffs();
-  const allAtt = getStudentAttendance({ limit: 500 }).records;
+  const allAtt = getStudentAttendance({ limit: 5000 }).records;
 
   const now = new Date();
   const baseTime = now.getTime();
@@ -157,7 +158,7 @@ export function initializeSessionExecutions() {
     const pres = attRecords.filter((a) => a.status === "PRESENT").length;
     const abs = attRecords.filter((a) => a.status === "ABSENT").length;
     const unmarked = attRecords.filter((a) => a.status === "NOT_MARKED").length;
-    const totalReg = sch.allocated_participants_count || sch.registered_students_count || 12;
+    const totalReg = sch.allocated_participants_count || sch.registered_students_count || 0;
 
     // Seed realistic status distribution across sessions for complete operational coverage:
     // Session 0 (COMP-01): LIVE (started 45 mins ago)
@@ -262,6 +263,25 @@ initializeSessionExecutions();
  * Re-evaluates elapsed time, net duration, and overrun for a session
  */
 function refreshSessionMetrics(session: SessionExecution, nowMs = Date.now()): SessionExecution {
+  // Always reconcile live registration & attendance headcounts from live registrations store
+  const confirmedRegs = INITIAL_REGISTRATIONS.filter(
+    (r) =>
+      r.registration_status === "CONFIRMED" &&
+      (r.competition_id === session.competition_id || r.competition_code === session.competition_code)
+  );
+  const liveTotalHeadcount = confirmedRegs.reduce((sum, r) => sum + (r.team?.members?.length || 1), 0);
+  const livePresent = confirmedRegs
+    .filter((r) => r.attendance_status === "PRESENT")
+    .reduce((sum, r) => sum + (r.team?.members?.length || 1), 0);
+  const liveAbsent = confirmedRegs
+    .filter((r) => r.attendance_status === "ABSENT")
+    .reduce((sum, r) => sum + (r.team?.members?.length || 1), 0);
+
+  session.total_registered = liveTotalHeadcount;
+  session.present_count = livePresent;
+  session.absent_count = liveAbsent;
+  session.unmarked_count = Math.max(0, liveTotalHeadcount - livePresent - liveAbsent);
+
   if (session.status === "LIVE" && session.actual_start_at) {
     const startMs = new Date(session.actual_start_at).getTime();
     const elapsed = Math.max(0, Math.floor((nowMs - startMs) / 1000));

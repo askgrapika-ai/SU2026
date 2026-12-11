@@ -94,12 +94,28 @@ export const EVENT_DAYS_LIST: EventDayConfig[] = [
   },
 ];
 
-// Sequence counter for SCH-2026-XXXXX
-let scheduleCounter = 14;
+interface GlobalScheduleStore {
+  schedules: CompetitionSchedule[];
+  participantAllocations: ParticipantAllocation[];
+  scheduleTeacherAssignments: ScheduleTeacherAssignment[];
+  scheduleCounter: number;
+}
+
+const gSched = globalThis as unknown as { __BSU_SCHED_STORE__?: GlobalScheduleStore };
+if (!gSched.__BSU_SCHED_STORE__) {
+  gSched.__BSU_SCHED_STORE__ = {
+    schedules: [],
+    participantAllocations: [],
+    scheduleTeacherAssignments: [],
+    scheduleCounter: 14,
+  };
+}
+
+const schedStore = gSched.__BSU_SCHED_STORE__!;
 
 export function generateScheduleCode(): string {
-  scheduleCounter += 1;
-  return `SCH-2026-${String(scheduleCounter).padStart(5, "0")}`;
+  schedStore.scheduleCounter += 1;
+  return `SCH-2026-${String(schedStore.scheduleCounter).padStart(5, "0")}`;
 }
 
 export function generateSlotCode(): string {
@@ -139,10 +155,10 @@ export function deriveSession(startTimeStr: string): ScheduleSession {
   return "EVENING";
 }
 
-// In-Memory store for schedules, participant allocations, and teacher assignments
-let schedules: CompetitionSchedule[] = [];
-let participantAllocations: ParticipantAllocation[] = [];
-let scheduleTeacherAssignments: ScheduleTeacherAssignment[] = [];
+// Global-backed store for schedules, participant allocations, and teacher assignments
+const schedules: CompetitionSchedule[] = schedStore.schedules;
+const participantAllocations: ParticipantAllocation[] = schedStore.participantAllocations;
+const scheduleTeacherAssignments: ScheduleTeacherAssignment[] = schedStore.scheduleTeacherAssignments;
 
 /**
  * Initialize default realistic schedule slots
@@ -324,9 +340,9 @@ export function initializeSchedules() {
     },
   ];
 
-  schedules = [];
-  participantAllocations = [];
-  scheduleTeacherAssignments = [];
+  schedules.splice(0, schedules.length);
+  participantAllocations.splice(0, participantAllocations.length);
+  scheduleTeacherAssignments.splice(0, scheduleTeacherAssignments.length);
 
   for (const item of initialSeedData) {
     const comp = INITIAL_COMPETITIONS_CATALOG.find((c) => c.competition_code === item.comp_code);
@@ -625,15 +641,24 @@ export function getSchedules(params: ScheduleFilterParams = {}): {
     return timeToMinutes(a.start_time) - timeToMinutes(b.start_time);
   });
 
-  // Attach computed counts
+  // Attach live computed counts from confirmed registrations & manual allocations
   const enriched = filtered.map((s) => {
-    const allocCount = participantAllocations.filter((a) => a.schedule_id === s.id).length;
+    const manualAllocCount = participantAllocations.filter((a) => a.schedule_id === s.id).length;
+    const compRegs = INITIAL_REGISTRATIONS.filter(
+      (r) =>
+        r.registration_status === "CONFIRMED" &&
+        (r.competition_id === s.competition_id || r.competition_code === s.competition_code)
+    );
+    const liveHeadcount = compRegs.reduce((sum, r) => sum + (r.team?.members?.length || 1), 0);
+    const liveIndCount = compRegs.filter((r) => r.participation_type === "INDIVIDUAL").length;
+    const liveTeamCount = compRegs.filter((r) => r.participation_type === "GROUP").length;
+    const effectiveTotal = Math.max(liveHeadcount, manualAllocCount);
     const teacherCount = scheduleTeacherAssignments.filter((sta) => sta.schedule_id === s.id).length;
     return {
       ...s,
-      allocated_participants_count: allocCount,
-      registered_students_count: allocCount,
-      registered_teams_count: allocCount,
+      allocated_participants_count: effectiveTotal,
+      registered_students_count: Math.max(liveIndCount, manualAllocCount),
+      registered_teams_count: liveTeamCount,
       assigned_teachers_count: teacherCount,
       coordinators_count: teacherCount,
     };
@@ -669,7 +694,42 @@ export function getScheduleById(idOrCode: string): {
     return { allocations: [], teachers: [], conflicts: [] };
   }
 
-  const allocations = participantAllocations.filter((a) => a.schedule_id === schedule.id);
+  let allocations = participantAllocations.filter((a) => a.schedule_id === schedule.id);
+  const compRegs = INITIAL_REGISTRATIONS.filter(
+    (r) =>
+      r.registration_status === "CONFIRMED" &&
+      (r.competition_id === schedule.competition_id || r.competition_code === schedule.competition_code)
+  );
+  if (allocations.length === 0 && compRegs.length > 0) {
+    allocations = [...compRegs]
+      .sort((a, b) =>
+        (a.token_number || a.registration_code).localeCompare(
+          b.token_number || b.registration_code,
+          undefined,
+          { numeric: true }
+        )
+      )
+      .map((r, idx) => ({
+        id: `alloc-live-${r.id}`,
+        schedule_id: schedule.id,
+        slot_code: schedule.slot_code,
+        schedule_code: schedule.schedule_code,
+        competition_code: schedule.competition_code,
+        competition_name: schedule.competition_name_english,
+        participant_type: (r.participation_type === "GROUP" ? "TEAM" : "INDIVIDUAL") as "INDIVIDUAL" | "TEAM",
+        registration_id: r.id,
+        registration_code: r.registration_code,
+        student_id: r.students?.[0]?.student_id || null,
+        student_name: r.team ? `${r.team.team_name} (${r.team.team_leader_name || "Lead"})` : r.students?.[0]?.student_name || "Participant",
+        student_code: r.students?.[0]?.student_code,
+        team_id: r.team?.id || null,
+        team_name: r.team?.team_name,
+        institution_name: r.institution_name,
+        slot_number: idx + 1,
+        allocation_status: "ALLOCATED" as const,
+        allocated_at: r.registered_at,
+      }));
+  }
   allocations.sort((a, b) => a.slot_number - b.slot_number);
 
   const teachers = scheduleTeacherAssignments.filter((sta) => sta.schedule_id === schedule.id);
@@ -683,11 +743,14 @@ export function getScheduleById(idOrCode: string): {
     exclude_slot_id: schedule.id,
   });
 
+  const liveIndCount = compRegs.filter((r) => r.participation_type === "INDIVIDUAL").length;
+  const liveTeamCount = compRegs.filter((r) => r.participation_type === "GROUP").length;
+
   const enrichedSchedule: CompetitionSchedule = {
     ...schedule,
     allocated_participants_count: allocations.length,
-    registered_students_count: allocations.filter((a) => a.participant_type === "INDIVIDUAL").length,
-    registered_teams_count: allocations.filter((a) => a.participant_type === "TEAM").length,
+    registered_students_count: compRegs.length > 0 ? liveIndCount : allocations.filter((a) => a.participant_type === "INDIVIDUAL").length,
+    registered_teams_count: compRegs.length > 0 ? liveTeamCount : allocations.filter((a) => a.participant_type === "TEAM").length,
     assigned_teachers_count: teachers.length,
     coordinators_count: teachers.length,
   };
@@ -1042,14 +1105,13 @@ export function rescheduleSchedule(
 
   // IMPORTANT: Rescheduling preserves all existing participant registrations and IDs!
   // Re-adjust estimated start times
-  participantAllocations = participantAllocations.map((a) => {
+  participantAllocations.forEach((a, idx) => {
     if (a.schedule_id === rescheduled.id) {
-      return {
+      participantAllocations[idx] = {
         ...a,
         allocated_start_time: minutesToTime(startMins + (a.slot_number - 1) * 15),
       };
     }
-    return a;
   });
 
   INITIAL_ACTIVITY_LOGS.unshift({
@@ -1115,10 +1177,19 @@ export function getTimelineMatrixData(eventDay: 1 | 2 | 3 = 1): TimelineMatrixDa
     );
     venueSlots.sort((a, b) => timeToMinutes(a.start_time) - timeToMinutes(b.start_time));
 
-    const enrichedSlots = venueSlots.map((s) => ({
-      ...s,
-      allocated_participants_count: participantAllocations.filter((a) => a.schedule_id === s.id).length,
-    }));
+    const enrichedSlots = venueSlots.map((s) => {
+      const manualCount = participantAllocations.filter((a) => a.schedule_id === s.id).length;
+      const compRegs = INITIAL_REGISTRATIONS.filter(
+        (r) =>
+          r.registration_status === "CONFIRMED" &&
+          (r.competition_id === s.competition_id || r.competition_code === s.competition_code)
+      );
+      const liveCount = compRegs.reduce((sum, r) => sum + (r.team?.members?.length || 1), 0);
+      return {
+        ...s,
+        allocated_participants_count: Math.max(liveCount, manualCount),
+      };
+    });
 
     return {
       venue: {
@@ -1346,6 +1417,10 @@ export function getScheduleReportsData(): ScheduleReportsSummary {
     };
   });
 
+  const liveAllocatedTotal = INITIAL_REGISTRATIONS.filter(
+    (r) => r.registration_status === "CONFIRMED"
+  ).reduce((sum, r) => sum + (r.team?.members?.length || 1), 0);
+
   return {
     total_scheduled_sessions: activeSchedules.length,
     day1_sessions_count: day1,
@@ -1358,17 +1433,17 @@ export function getScheduleReportsData(): ScheduleReportsSummary {
     rescheduled_schedules_count: schedules.filter((s) => s.status === "RESCHEDULED").length,
     individual_schedules_count: activeSchedules.filter((s) => s.participation_format === "INDIVIDUAL").length,
     group_schedules_count: activeSchedules.filter((s) => s.participation_format === "GROUP").length,
-    total_participants_allocated: participantAllocations.length,
+    total_participants_allocated: Math.max(liveAllocatedTotal, participantAllocations.length),
   };
 }
 
 export function getSchedulesSnapshot() {
   ensureInitialized();
   return {
-    schedules: [...schedules],
-    participantAllocations: [...participantAllocations],
-    scheduleTeacherAssignments: [...scheduleTeacherAssignments],
-    scheduleCounter,
+    schedules: [...schedStore.schedules],
+    participantAllocations: [...schedStore.participantAllocations],
+    scheduleTeacherAssignments: [...schedStore.scheduleTeacherAssignments],
+    scheduleCounter: schedStore.scheduleCounter,
   };
 }
 
@@ -1379,15 +1454,15 @@ export function hydrateSchedulesSnapshot(snap: {
   scheduleCounter?: number;
 }) {
   if (Array.isArray(snap.schedules) && snap.schedules.length > 0) {
-    schedules = [...snap.schedules];
+    schedStore.schedules.splice(0, schedStore.schedules.length, ...snap.schedules);
   }
   if (Array.isArray(snap.participantAllocations)) {
-    participantAllocations = [...snap.participantAllocations];
+    schedStore.participantAllocations.splice(0, schedStore.participantAllocations.length, ...snap.participantAllocations);
   }
   if (Array.isArray(snap.scheduleTeacherAssignments)) {
-    scheduleTeacherAssignments = [...snap.scheduleTeacherAssignments];
+    schedStore.scheduleTeacherAssignments.splice(0, schedStore.scheduleTeacherAssignments.length, ...snap.scheduleTeacherAssignments);
   }
-  if (typeof snap.scheduleCounter === "number" && snap.scheduleCounter > scheduleCounter) {
-    scheduleCounter = snap.scheduleCounter;
+  if (typeof snap.scheduleCounter === "number" && snap.scheduleCounter > schedStore.scheduleCounter) {
+    schedStore.scheduleCounter = snap.scheduleCounter;
   }
 }

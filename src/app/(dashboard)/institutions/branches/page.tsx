@@ -62,24 +62,31 @@ import { EmptyState } from "@/components/shared/empty-state";
 import {
   InstitutionBranch,
   InstitutionStatus,
-  Institution,
+  InstitutionWithBranches,
 } from "@/types/institution";
 import {
+  getInstitutionsAction,
   getBranchesAction,
   createBranchAction,
   updateBranchAction,
   toggleBranchStatusAction,
 } from "@/lib/institutions/actions";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
 
 export default function BranchManagementPage() {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
 
   const [branches, setBranches] = useState<InstitutionBranch[]>([]);
+  const [institutions, setInstitutions] = useState<InstitutionWithBranches[]>([]);
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    getInstitutionsAction({ limit: 500 })
+      .then((res) => setInstitutions(res.institutions || []))
+      .catch(() => {});
+  }, []);
 
   // Filters
   const [query, setQuery] = useState("");
@@ -314,8 +321,8 @@ export default function BranchManagementPage() {
             <Button
               size="sm"
               onClick={() => {
-                if (INITIAL_INSTITUTIONS.length > 0) {
-                  setSelectedParentId(INITIAL_INSTITUTIONS[0].id);
+                if (institutions.length > 0) {
+                  setSelectedParentId(institutions[0].id);
                 }
                 setAddModalOpen(true);
               }}
@@ -375,7 +382,7 @@ export default function BranchManagementPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="ALL">All Parent Institutions</SelectItem>
-                  {INITIAL_INSTITUTIONS.filter((i) => i.has_multiple_branches).map((i) => (
+                  {institutions.map((i) => (
                     <SelectItem key={i.id} value={i.id}>
                       {i.institution_name}
                     </SelectItem>
@@ -640,7 +647,7 @@ export default function BranchManagementPage() {
                   <SelectValue placeholder="Select Parent Institution" />
                 </SelectTrigger>
                 <SelectContent>
-                  {INITIAL_INSTITUTIONS.map((i) => (
+                  {institutions.map((i) => (
                     <SelectItem key={i.id} value={i.id}>
                       {i.institution_name} ({i.institution_code})
                     </SelectItem>

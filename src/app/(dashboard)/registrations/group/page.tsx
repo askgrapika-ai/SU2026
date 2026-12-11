@@ -27,7 +27,8 @@ import {
   checkDuplicateRegistrationAction,
 } from "@/lib/registrations/actions";
 import { getStudentsAction } from "@/lib/students/actions";
-import { INITIAL_INSTITUTIONS, INITIAL_BRANCHES } from "@/lib/institutions/store";
+import { getInstitutionsAction } from "@/lib/institutions/actions";
+import { InstitutionWithBranches } from "@/types/institution";
 
 export default function GroupRegistrationPage() {
   const router = useRouter();
@@ -40,6 +41,7 @@ export default function GroupRegistrationPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
 
   // Section B: Institution Selection
+  const [institutions, setInstitutions] = useState<InstitutionWithBranches[]>([]);
   const [selectedInstitutionId, setSelectedInstitutionId] = useState<string>("");
   const [selectedBranchId, setSelectedBranchId] = useState<string>("");
 
@@ -59,10 +61,12 @@ export default function GroupRegistrationPage() {
 
   // Load competitions & institutions
   useEffect(() => {
-    async function loadComps() {
-      const comps = await getCompetitionsAction();
+    async function loadMeta() {
+      const [comps, instRes] = await Promise.all([
+        getCompetitionsAction(),
+        getInstitutionsAction({ limit: 500 }),
+      ]);
       setCompetitions(comps);
-      // Filter competitions that allow group format
       const groupComps = comps.filter(
         (c) => c.participation_format === "GROUP" || c.participation_format === "BOTH"
       );
@@ -70,12 +74,13 @@ export default function GroupRegistrationPage() {
         setSelectedCompetitionId(groupComps[0].id);
         setEventDay(groupComps[0].event_day);
       }
+      const loadedInsts = instRes.institutions || [];
+      setInstitutions(loadedInsts);
+      if (loadedInsts.length > 0) {
+        setSelectedInstitutionId(loadedInsts[0].id);
+      }
     }
-    loadComps();
-
-    if (INITIAL_INSTITUTIONS.length > 0) {
-      setSelectedInstitutionId(INITIAL_INSTITUTIONS[0].id);
-    }
+    loadMeta();
   }, []);
 
   const activeCompetition = useMemo(() => {
@@ -83,12 +88,12 @@ export default function GroupRegistrationPage() {
   }, [competitions, selectedCompetitionId]);
 
   const activeInstitution = useMemo(() => {
-    return INITIAL_INSTITUTIONS.find((i) => i.id === selectedInstitutionId);
-  }, [selectedInstitutionId]);
+    return institutions.find((i) => i.id === selectedInstitutionId);
+  }, [institutions, selectedInstitutionId]);
 
   const availableBranches = useMemo(() => {
-    return INITIAL_BRANCHES.filter((b) => b.institution_id === selectedInstitutionId);
-  }, [selectedInstitutionId]);
+    return activeInstitution?.branches || [];
+  }, [activeInstitution]);
 
   // When competition changes, update event day
   useEffect(() => {
@@ -416,7 +421,7 @@ export default function GroupRegistrationPage() {
                 onChange={(e) => handleInstitutionChange(e.target.value)}
                 className="w-full p-2.5 text-xs bg-slate-50 border border-slate-300 rounded-lg text-slate-800 focus:outline-hidden focus:border-indigo-600"
               >
-                {INITIAL_INSTITUTIONS.map((inst) => (
+                {institutions.map((inst) => (
                   <option key={inst.id} value={inst.id}>
                     {inst.institution_name} ({inst.institution_type})
                   </option>

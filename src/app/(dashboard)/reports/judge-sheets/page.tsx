@@ -21,6 +21,7 @@ import { getJudgeCallingSheetAction } from "@/lib/registrations/actions";
 export default function JudgeCallingSheetsPage() {
   const [competitions, setCompetitions] = useState<Competition[]>([]);
   const [selectedCompId, setSelectedCompId] = useState<string>("");
+  const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [loadingSheet, setLoadingSheet] = useState(false);
 
@@ -31,6 +32,7 @@ export default function JudgeCallingSheetsPage() {
     venueName: string;
     scheduledTime: string;
     totalParticipants: number;
+    categoryCounts?: Record<string, number>;
   } | null>(null);
 
   // 1. Load Competitions list
@@ -52,12 +54,12 @@ export default function JudgeCallingSheetsPage() {
     loadComps();
   }, []);
 
-  // 2. Load Calling Sheet for selected competition
-  const loadCallingSheet = async (compId: string) => {
+  // 2. Load Calling Sheet for selected competition & category
+  const loadCallingSheet = async (compId: string, categoryName: string = selectedCategory) => {
     if (!compId) return;
     setLoadingSheet(true);
     try {
-      const res = await getJudgeCallingSheetAction(compId);
+      const res = await getJudgeCallingSheetAction(compId, { categoryName });
       if (res.success) {
         setSheetData(res);
       }
@@ -70,9 +72,9 @@ export default function JudgeCallingSheetsPage() {
 
   useEffect(() => {
     if (selectedCompId) {
-      loadCallingSheet(selectedCompId);
+      loadCallingSheet(selectedCompId, selectedCategory);
     }
-  }, [selectedCompId]);
+  }, [selectedCompId, selectedCategory]);
 
   const handlePrint = () => {
     window.print();
@@ -129,20 +131,41 @@ export default function JudgeCallingSheetsPage() {
           </div>
         </div>
 
-        {/* Competition Selector */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 items-center">
+        {/* Competition & Category Selectors */}
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 items-center">
           <div className="md:col-span-2">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
               Select Competition
             </label>
             <select
               value={selectedCompId}
-              onChange={(e) => setSelectedCompId(e.target.value)}
+              onChange={(e) => {
+                setSelectedCompId(e.target.value);
+                setSelectedCategory("ALL");
+              }}
               className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
             >
               {competitions.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name_telugu} ({c.name_english}) — Day {c.event_day} [{c.participation_format}]
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
+              Category Filter
+            </label>
+            <select
+              value={selectedCategory}
+              onChange={(e) => setSelectedCategory(e.target.value)}
+              className="w-full px-3 py-2.5 bg-white border-2 border-slate-400 rounded-xl text-sm font-bold text-slate-900 focus:ring-2 focus:ring-orange-600"
+            >
+              <option value="ALL">All Categories</option>
+              {["Sub Juniors", "Juniors - 1", "Juniors - 2", "Seniors", "Super Seniors"].map((cat) => (
+                <option key={cat} value={cat}>
+                  {cat} ({sheetData?.categoryCounts?.[cat] ?? 0})
                 </option>
               ))}
             </select>
@@ -156,9 +179,9 @@ export default function JudgeCallingSheetsPage() {
               </strong>
             </div>
             <div className="text-right">
-              <span className="text-slate-500 font-semibold block">Venue & Time</span>
+              <span className="text-slate-500 font-semibold block">Venue &amp; Time</span>
               <strong className="text-xs font-bold text-orange-900">
-                {sheetData?.venueName || "Joyru"} • {sheetData?.scheduledTime || "10:00 AM"}
+                {sheetData?.venueName || "AGK Premises"} • {sheetData?.scheduledTime || "9:00 AM"}
               </strong>
             </div>
           </div>
@@ -200,13 +223,13 @@ export default function JudgeCallingSheetsPage() {
           <div>
             <span className="text-slate-500 font-semibold block">Venue / Stage:</span>
             <strong className="text-slate-900 font-bold block">
-              {sheetData?.venueName || "Joyru"}
+              {sheetData?.venueName || "AGK Premises"}
             </strong>
           </div>
           <div>
-            <span className="text-slate-500 font-semibold block">Scheduled Start:</span>
+            <span className="text-slate-500 font-semibold block">Scheduled Time:</span>
             <strong className="text-slate-900 font-bold block">
-              {sheetData?.scheduledTime || "10:00 AM"}
+              {sheetData?.scheduledTime || "9:00 AM"}
             </strong>
           </div>
         </div>

@@ -40,12 +40,12 @@ import {
 } from "@/components/ui/select";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { LoadingState } from "@/components/shared/loading-state";
-import { InstitutionStats, Institution, InstitutionBranch } from "@/types/institution";
-import { getInstitutionReportsDataAction } from "@/lib/institutions/actions";
-import { INITIAL_INSTITUTIONS, INITIAL_BRANCHES } from "@/lib/institutions/store";
+import { InstitutionStats, Institution, InstitutionBranch, InstitutionWithBranches } from "@/types/institution";
+import { getInstitutionReportsDataAction, getInstitutionsAction } from "@/lib/institutions/actions";
 
 export default function InstitutionReportsPage() {
   const [stats, setStats] = useState<InstitutionStats | null>(null);
+  const [allInstitutions, setAllInstitutions] = useState<InstitutionWithBranches[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Active Report Tab
@@ -61,8 +61,12 @@ export default function InstitutionReportsPage() {
     async function fetchStats() {
       setLoading(true);
       try {
-        const data = await getInstitutionReportsDataAction();
+        const [data, instRes] = await Promise.all([
+          getInstitutionReportsDataAction(),
+          getInstitutionsAction({ limit: 500 }),
+        ]);
         setStats(data);
+        setAllInstitutions(instRes.institutions || []);
       } catch (err) {
         console.error("Failed to load reports data", err);
       } finally {
@@ -71,6 +75,8 @@ export default function InstitutionReportsPage() {
     }
     fetchStats();
   }, []);
+
+  const allBranches = allInstitutions.flatMap((ins) => ins.branches || []);
 
   const showExportNotice = (msg: string) => {
     setExportNotice(msg);
@@ -101,7 +107,7 @@ export default function InstitutionReportsPage() {
         "Registered Date",
       ];
 
-      let subset = INITIAL_INSTITUTIONS;
+      let subset = allInstitutions;
       if (activeTab === "SCHOOLS") subset = subset.filter((i) => i.institution_type === "SCHOOL");
       if (activeTab === "COLLEGES") subset = subset.filter((i) => i.institution_type === "COLLEGE");
 
@@ -133,7 +139,7 @@ export default function InstitutionReportsPage() {
         "Branch Head",
         "Status",
       ];
-      rows = INITIAL_BRANCHES.map((b) => [
+      rows = allBranches.map((b) => [
         b.branch_code,
         `"${b.branch_name.replace(/"/g, '""')}"`,
         `"${(b.institution_name || "").replace(/"/g, '""')}"`,
@@ -146,7 +152,7 @@ export default function InstitutionReportsPage() {
       ]);
     } else if (activeTab === "CITY_DIST") {
       headers = ["City", "Registered Institutions Count", "Percentage of Total"];
-      const total = INITIAL_INSTITUTIONS.length;
+      const total = allInstitutions.length || 1;
       rows = (stats?.cityDistribution || []).map((c) => [
         `"${c.city}"`,
         c.count,
@@ -154,7 +160,7 @@ export default function InstitutionReportsPage() {
       ]);
     } else if (activeTab === "DISTRICT_DIST") {
       headers = ["District", "Registered Institutions Count", "Percentage of Total"];
-      const total = INITIAL_INSTITUTIONS.length;
+      const total = allInstitutions.length || 1;
       rows = (stats?.districtDistribution || []).map((d) => [
         `"${d.district}"`,
         d.count,
@@ -344,7 +350,7 @@ export default function InstitutionReportsPage() {
               {stats.institutionsWithBranches}
             </div>
             <span className="text-[10px] text-ink-muted block">
-              {INITIAL_BRANCHES.length} total branches
+              {allBranches.length} total branches
             </span>
           </CardContent>
         </Card>
@@ -500,7 +506,7 @@ export default function InstitutionReportsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {INITIAL_INSTITUTIONS.filter((i) => {
+                {allInstitutions.filter((i) => {
                   if (activeTab === "SCHOOLS") return i.institution_type === "SCHOOL";
                   if (activeTab === "COLLEGES") return i.institution_type === "COLLEGE";
                   return true;
@@ -563,7 +569,7 @@ export default function InstitutionReportsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {INITIAL_BRANCHES.map((b) => (
+                {allBranches.map((b) => (
                   <TableRow key={b.id} className="hover:bg-[#FAFBF9] text-xs">
                     <TableCell className="font-mono text-primary font-medium">
                       {b.branch_code}

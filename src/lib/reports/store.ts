@@ -22,7 +22,7 @@ import { INITIAL_INSTITUTIONS, INITIAL_BRANCHES } from "@/lib/institutions/store
 import { INITIAL_STUDENTS, INITIAL_CATEGORIES } from "@/lib/students/store";
 import { INITIAL_REGISTRATIONS, INITIAL_TEAMS } from "@/lib/registrations/store";
 import { INITIAL_TEACHERS } from "@/lib/teachers/store";
-import { INITIAL_COMPETITIONS_CATALOG, getVenues } from "@/lib/competitions/store";
+import { INITIAL_COMPETITIONS_CATALOG, getCompetitions, getVenues } from "@/lib/competitions/store";
 import { getSchedules, EVENT_DAYS_LIST } from "@/lib/schedules/store";
 import { getRegistrationCutoffs, getCutoffHistory } from "@/lib/cutoffs/store";
 import { getStudentAttendance, getTeamAttendance, getTeacherAttendance } from "@/lib/attendance/store";
@@ -37,7 +37,7 @@ export function getAnalyticsOverviewStats(): AnalyticsOverviewStats {
 
   const totalStudents = INITIAL_STUDENTS.length;
   const totalTeachers = INITIAL_TEACHERS.length;
-  const totalCompetitions = INITIAL_COMPETITIONS_CATALOG.length;
+  const totalCompetitions = getCompetitions({ limit: 500 }).total || INITIAL_COMPETITIONS_CATALOG.length;
 
   const confirmedRegs = INITIAL_REGISTRATIONS.filter((r) => r.registration_status === "CONFIRMED");
   const totalRegistrations = confirmedRegs.length;
@@ -403,7 +403,7 @@ export function getCompetitionAnalyticsReport(params: ReportFilterParams = {}): 
   totalCompetitions: number;
   totalParticipants: number;
 } {
-  let list = [...INITIAL_COMPETITIONS_CATALOG];
+  let list = [...getCompetitions({ limit: 500 }).competitions];
 
   if (params.event_day && params.event_day !== "ALL") {
     list = list.filter((c) => c.event_day === Number(params.event_day));
@@ -506,8 +506,9 @@ export function getDayWiseAnalyticsReport(): DayWiseReportItem[] {
   const allSchedules = getSchedules({ limit: 500 }).schedules;
   const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
+  const allComps = getCompetitions({ limit: 500 }).competitions;
   return days.map((d) => {
-    const comps = INITIAL_COMPETITIONS_CATALOG.filter((c) => c.event_day === d.day);
+    const comps = allComps.filter((c) => c.event_day === d.day);
     const compIds = comps.map((c) => c.id);
     const compCodes = comps.map((c) => c.competition_code);
 
@@ -570,14 +571,19 @@ export function getCategoryWiseAnalyticsReport(): CategoryWiseReportItem[] {
   const stuAtt = getStudentAttendance({ limit: 5000 }).records;
 
   return INITIAL_CATEGORIES.map((cat) => {
-    const students = INITIAL_STUDENTS.filter((s) => s.category_code === cat.category_code);
+    const targetName = cat.category_name.toLowerCase();
+    const students = INITIAL_STUDENTS.filter(
+      (s) =>
+        s.category_code === cat.category_code ||
+        s.category_name.toLowerCase() === targetName
+    );
     
     // Registrations for this category
     const regs = INITIAL_REGISTRATIONS.filter((r) => {
       if (r.registration_status !== "CONFIRMED") return false;
-      if (r.students?.[0]?.category_code === cat.category_code) return true;
-      if (r.category_code === cat.category_code || r.category_name === cat.category_name) return true;
-      if (r.team?.members?.some((m) => m.category_name === cat.category_name)) return true;
+      if (r.category_code === cat.category_code || r.category_name.toLowerCase() === targetName) return true;
+      if (r.students?.[0]?.category_code === cat.category_code || r.students?.[0]?.category_name?.toLowerCase() === targetName) return true;
+      if (r.team?.members?.some((m) => m.category_name.toLowerCase() === targetName)) return true;
       return false;
     });
 

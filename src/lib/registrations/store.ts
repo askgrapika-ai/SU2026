@@ -89,7 +89,12 @@ export function getCompetitionById(idOrCode: string): Competition | undefined {
   );
 }
 
-import { COMPETITION_TOKEN_PREFIXES, DEFAULT_FESTIVAL_VENUE, DEFAULT_FESTIVAL_TIME } from "@/lib/constants";
+import {
+  COMPETITION_TOKEN_PREFIXES,
+  DEFAULT_FESTIVAL_VENUE,
+  DEFAULT_FESTIVAL_TIME,
+  COMPETITION_DEFAULT_TIMINGS,
+} from "@/lib/constants";
 import { SEED_PRE_REGISTRATIONS } from "./seed-pre-registrations";
 
 // =====================================================================
@@ -175,7 +180,25 @@ export function resetRegistrationsStore() {
   regStore.competitionTokenCounters = {};
 }
 
-export { initialRegistrations as INITIAL_REGISTRATIONS };
+export { registrations as INITIAL_REGISTRATIONS };
+
+export function getTeamsFromRegistrations() {
+  return regStore.registrations
+    .filter((r) => r.team && r.registration_status === "CONFIRMED")
+    .map((r) => ({
+      id: r.team!.id,
+      team_code: r.team!.team_code,
+      team_name: r.team!.team_name,
+      competition_id: r.competition_id,
+      competition_code: r.competition_code,
+      institution_id: r.institution_id,
+      institution_name: r.institution_name,
+      category_name: r.category_name,
+      member_count: r.team!.member_count || (r.team!.members ? r.team!.members.length : 1),
+      members: r.team!.members || [],
+      created_at: r.registered_at,
+    }));
+}
 
 export const INITIAL_TEAMS = initialRegistrations
   .filter((r) => r.team)
@@ -317,10 +340,16 @@ export function getRegistrations(params: RegistrationFilterParams = {}): {
     filtered = filtered.filter((r) => r.branch_id === params.branchId);
   }
 
-  // 7. Category Filter
+  // 7. Category Filter (matches category_id, category_code, category_name, or team member category)
   if (params.categoryId && params.categoryId !== "ALL") {
+    const targetCat = params.categoryId.trim().toLowerCase();
     filtered = filtered.filter(
-      (r) => r.category_id === params.categoryId || r.category_code === params.categoryId
+      (r) =>
+        r.category_id.toLowerCase() === targetCat ||
+        r.category_code.toLowerCase() === targetCat ||
+        r.category_name.toLowerCase() === targetCat ||
+        r.students?.some((s) => s.category_name.toLowerCase() === targetCat || s.category_code.toLowerCase() === targetCat) ||
+        r.team?.members?.some((m) => m.category_name.toLowerCase() === targetCat)
     );
   }
 
@@ -448,11 +477,14 @@ export function createIndividualRegistration(
   const tokenNumber = getNextCompetitionToken(competition.competition_code);
 
   const compAny = competition as any;
+  const compMeta = COMPETITION_DEFAULT_TIMINGS[competition.competition_code];
   const effectiveVenue =
     compAny.venue_name ||
+    compMeta?.venueName ||
     (compAny.venue_id === "ven-sa" ? "Sponsored Area" :
      compAny.venue_id === "ven-od" ? "Open Dias" :
      compAny.venue_id === "ven-all" ? "All Areas" : "AGK Premises");
+  const effectiveTime = compMeta?.label || DEFAULT_FESTIVAL_TIME;
 
   const newReg: Registration = {
     id: `reg-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
@@ -476,7 +508,7 @@ export function createIndividualRegistration(
     attendance_status: input.registrationType === "PRE_REGISTRATION" ? "NOT_ARRIVED" : "PRESENT",
     token_number: tokenNumber,
     venue_name: effectiveVenue,
-    scheduled_time: DEFAULT_FESTIVAL_TIME,
+    scheduled_time: effectiveTime,
     place_name: (input as any).placeName || null,
     attendance_notes: (input as any).notes || null,
     registered_at: new Date().toISOString(),
@@ -630,11 +662,14 @@ export function createGroupRegistration(
   const newRegId = `reg-${Date.now()}`;
 
   const compGroupAny = competition as any;
+  const compGroupMeta = COMPETITION_DEFAULT_TIMINGS[competition.competition_code];
   const effectiveGroupVenue =
     compGroupAny.venue_name ||
+    compGroupMeta?.venueName ||
     (compGroupAny.venue_id === "ven-sa" ? "Sponsored Area" :
      compGroupAny.venue_id === "ven-od" ? "Open Dias" :
      compGroupAny.venue_id === "ven-all" ? "All Areas" : "AGK Premises");
+  const effectiveGroupTime = compGroupMeta?.label || DEFAULT_FESTIVAL_TIME;
 
   const newReg: Registration = {
     id: newRegId,
@@ -657,7 +692,7 @@ export function createGroupRegistration(
     registration_status: "CONFIRMED",
     token_number: tokenNumber,
     venue_name: effectiveGroupVenue,
-    scheduled_time: DEFAULT_FESTIVAL_TIME,
+    scheduled_time: effectiveGroupTime,
     registered_at: new Date().toISOString(),
     registered_by: "usr-admin",
     registered_by_name: actorName,
@@ -955,8 +990,10 @@ export function createExternalPreRegistration(
   };
 
   const compAny = comp as any;
+  const extCompMeta = COMPETITION_DEFAULT_TIMINGS[comp.competition_code];
   const effectiveVenue =
     compAny.venue_name ||
+    extCompMeta?.venueName ||
     (compAny.venue_id === "ven-sa"
       ? "Sponsored Area"
       : compAny.venue_id === "ven-od"
@@ -964,6 +1001,7 @@ export function createExternalPreRegistration(
       : compAny.venue_id === "ven-all"
       ? "All Areas"
       : "AGK Premises");
+  const effectiveExtTime = extCompMeta?.label || DEFAULT_FESTIVAL_TIME;
 
   const notesParts: string[] = [];
   if (payload.external_reference_id) {
@@ -1011,7 +1049,7 @@ export function createExternalPreRegistration(
     updated_at: new Date().toISOString(),
     token_number: tokenNumber,
     venue_name: effectiveVenue,
-    scheduled_time: DEFAULT_FESTIVAL_TIME,
+    scheduled_time: effectiveExtTime,
     place_name: payload.city?.trim() || "Amalapuram",
     attendance_notes: notesParts.join(" | "),
     students: [studentObj],
@@ -1058,7 +1096,9 @@ export function getRegistrationStats(): RegistrationStats {
   // Breakdown by competition
   const byCompetition = COMPETITIONS_CATALOG.map((c) => {
     const count = registrations.filter(
-      (r) => r.competition_id === c.id && r.registration_status === "CONFIRMED"
+      (r) =>
+        (r.competition_id === c.id || r.competition_code === c.competition_code) &&
+        r.registration_status === "CONFIRMED"
     ).length;
     return {
       competitionCode: c.competition_code,
@@ -1082,8 +1122,13 @@ export function getRegistrationStats(): RegistrationStats {
 
   // Breakdown by category
   const byCategory = STUDENT_CATEGORIES.map((cat) => {
+    const targetName = cat.name.toLowerCase();
     const count = registrations.filter(
-      (r) => r.category_name === cat.name && r.registration_status === "CONFIRMED"
+      (r) =>
+        r.registration_status === "CONFIRMED" &&
+        (r.category_name.toLowerCase() === targetName ||
+          r.students?.[0]?.category_name.toLowerCase() === targetName ||
+          r.team?.members?.some((m) => m.category_name.toLowerCase() === targetName))
     ).length;
     return {
       categoryName: cat.name as any,

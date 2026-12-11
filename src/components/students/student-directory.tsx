@@ -66,7 +66,8 @@ import {
   getStudentsAction,
   toggleStudentStatusAction,
 } from "@/lib/students/actions";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
+import { getInstitutionsAction } from "@/lib/institutions/actions";
+import { InstitutionWithBranches } from "@/types/institution";
 import { INITIAL_CLASSES, INITIAL_CATEGORIES } from "@/lib/students/store";
 
 interface StudentDirectoryProps {
@@ -87,6 +88,13 @@ export function StudentDirectory({
   const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [institutions, setInstitutions] = useState<InstitutionWithBranches[]>([]);
+
+  useEffect(() => {
+    getInstitutionsAction({ limit: 500 })
+      .then((res) => setInstitutions(res.institutions || []))
+      .catch(() => {});
+  }, []);
 
   // Filters
   const [query, setQuery] = useState("");
@@ -422,8 +430,8 @@ export function StudentDirectory({
                 <SelectValue placeholder="Institution" />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="ALL">All Institutions</SelectItem>
-                {INITIAL_INSTITUTIONS.map((i) => (
+                <SelectItem value="ALL">All Institutions ({institutions.length})</SelectItem>
+                {institutions.map((i) => (
                   <SelectItem key={i.id} value={i.id}>
                     {i.institution_name}
                   </SelectItem>

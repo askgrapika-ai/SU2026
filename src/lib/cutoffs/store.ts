@@ -160,7 +160,7 @@ export function ensureCutoffsInitialized() {
         allow_unscheduled_registration: true,
         status: "OPEN",
         remaining_ms: Infinity,
-        remaining_formatted: "OPEN (Default: Joyru • 10:00 AM)",
+        remaining_formatted: "OPEN (Spot Desk Registration)",
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       });
@@ -250,7 +250,7 @@ export function evaluateCutoffRecord(cutoff: RegistrationCutoff): RegistrationCu
       status: "OPEN",
       is_accepting_registrations: true,
       remaining_ms: Infinity,
-      remaining_formatted: "OPEN (Default: Joyru • 10:00 AM)",
+      remaining_formatted: "OPEN (Spot Desk Registration)",
     };
   }
 
@@ -495,7 +495,7 @@ export function checkRegistrationAllowed(
     }
     return {
       is_allowed: true,
-      reason: "Registration is open (Default: Joyru • 10:00 AM).",
+      reason: "Registration is open at Spot Registration Desk.",
       status: "OPEN",
       effective_cutoff_formatted: "EVENT DAY REGISTRATION",
       is_accepting_registrations: true,

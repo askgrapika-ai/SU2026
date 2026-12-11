@@ -48,22 +48,29 @@ export const COMPETITION_TOKEN_PREFIXES: Record<string, string> = {
 
 export const COMPETITION_DEFAULT_TIMINGS: Record<
   string,
-  { start: string; end: string; session: "MORNING" | "AFTERNOON" | "EVENING"; label: string }
+  {
+    start: string;
+    end: string;
+    session: "MORNING" | "AFTERNOON" | "EVENING";
+    label: string;
+    venueId: string;
+    venueName: string;
+  }
 > = {
-  "COMP-01": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM" },
-  "COMP-02": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
-  "COMP-03": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
-  "COMP-04": { start: "14:00", end: "16:00", session: "AFTERNOON", label: "2:00 PM" },
-  "COMP-05": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM" },
-  "COMP-06": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM" },
-  "COMP-07": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
-  "COMP-08": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM" },
-  "COMP-09": { start: "17:00", end: "19:30", session: "EVENING", label: "5:00 PM" },
-  "COMP-10": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
-  "COMP-11": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM" },
-  "COMP-12": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM" },
-  "COMP-13": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM" },
-  "COMP-14": { start: "17:00", end: "19:30", session: "EVENING", label: "5:00 PM" },
+  "COMP-01": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM", venueId: "ven-agk", venueName: "AGK Premises" },
+  "COMP-02": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM", venueId: "ven-sa", venueName: "Sponsored Area" },
+  "COMP-03": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM", venueId: "ven-od", venueName: "Open Dias" },
+  "COMP-04": { start: "14:00", end: "16:00", session: "AFTERNOON", label: "2:00 PM", venueId: "ven-all", venueName: "All Areas" },
+  "COMP-05": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM", venueId: "ven-all", venueName: "All Areas" },
+  "COMP-06": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM", venueId: "ven-sa", venueName: "Sponsored Area" },
+  "COMP-07": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM", venueId: "ven-agk", venueName: "AGK Premises" },
+  "COMP-08": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM", venueId: "ven-sa", venueName: "Sponsored Area" },
+  "COMP-09": { start: "17:00", end: "19:30", session: "EVENING", label: "5:00 PM", venueId: "ven-od", venueName: "Open Dias" },
+  "COMP-10": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM", venueId: "ven-sa", venueName: "Sponsored Area" },
+  "COMP-11": { start: "09:00", end: "11:30", session: "MORNING", label: "9:00 AM", venueId: "ven-agk", venueName: "AGK Premises" },
+  "COMP-12": { start: "10:00", end: "12:30", session: "MORNING", label: "10:00 AM", venueId: "ven-od", venueName: "Open Dias" },
+  "COMP-13": { start: "14:00", end: "16:30", session: "AFTERNOON", label: "2:00 PM", venueId: "ven-sa", venueName: "Sponsored Area" },
+  "COMP-14": { start: "17:00", end: "19:30", session: "EVENING", label: "5:00 PM", venueId: "ven-od", venueName: "Open Dias" },
 };
 
 export const INITIAL_COMPETITIONS = [

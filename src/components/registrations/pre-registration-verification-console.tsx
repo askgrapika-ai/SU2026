@@ -37,7 +37,8 @@ import {
   batchMarkSchoolAttendanceAction,
   getJudgeCallingSheetAction,
 } from "@/lib/registrations/actions";
-import { INITIAL_INSTITUTIONS } from "@/lib/institutions/store";
+import { getInstitutionsAction } from "@/lib/institutions/actions";
+import { InstitutionWithBranches } from "@/types/institution";
 
 export function PreRegistrationVerificationConsole() {
   const [isPending, startTransition] = useTransition();
@@ -48,6 +49,7 @@ export function PreRegistrationVerificationConsole() {
   // Data states
   const [registrations, setRegistrations] = useState<Registration[]>([]);
   const [competitions, setCompetitions] = useState<Competition[]>([]);
+  const [masterInstitutions, setMasterInstitutions] = useState<InstitutionWithBranches[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionSuccessMessage, setActionSuccessMessage] = useState<string | null>(null);
 
@@ -64,7 +66,7 @@ export function PreRegistrationVerificationConsole() {
   const DESK_PAGE_SIZE = 8;
 
   // Batch Teacher Check state
-  const [batchSchoolId, setBatchSchoolId] = useState<string>(INITIAL_INSTITUTIONS[0]?.id || "");
+  const [batchSchoolId, setBatchSchoolId] = useState<string>("");
   const [batchStudentMap, setBatchStudentMap] = useState<Record<string, AttendanceStatus>>({});
   const [batchSaving, setBatchSaving] = useState(false);
 
@@ -88,16 +90,18 @@ export function PreRegistrationVerificationConsole() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [regsRes, compsRes] = await Promise.all([
+      const [regsRes, compsRes, instRes] = await Promise.all([
         getRegistrationsAction({
           registrationType: "PRE_REGISTRATION",
           pageSize: 5000,
         }),
         getCompetitionsAction(),
+        getInstitutionsAction({ limit: 500 }),
       ]);
 
       setRegistrations(regsRes.data);
       setCompetitions(compsRes);
+      setMasterInstitutions(instRes.institutions || []);
       if (compsRes.length > 0 && !judgeCompId) {
         setJudgeCompId(compsRes[0].id);
       }
@@ -112,10 +116,10 @@ export function PreRegistrationVerificationConsole() {
     loadData();
   }, []);
 
-  // Dynamic list of all participating institutions (seed + Excel imported)
+  // Dynamic list of all participating institutions (Supabase master + registrations)
   const allInstitutions = useMemo(() => {
     const map = new Map<string, { id: string; institution_name: string }>();
-    for (const inst of INITIAL_INSTITUTIONS) {
+    for (const inst of masterInstitutions) {
       map.set(inst.id, { id: inst.id, institution_name: inst.institution_name });
     }
     for (const reg of registrations) {
@@ -129,7 +133,7 @@ export function PreRegistrationVerificationConsole() {
     return Array.from(map.values()).sort((a, b) =>
       a.institution_name.localeCompare(b.institution_name)
     );
-  }, [registrations]);
+  }, [masterInstitutions, registrations]);
 
   // Update batch student map when school changes or registrations refresh
   useEffect(() => {

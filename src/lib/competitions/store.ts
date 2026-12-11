@@ -17,25 +17,9 @@ import {
   VenueStatus,
 } from "@/types/competition";
 import { StudentCategoryName } from "@/types/student";
-import { INITIAL_REGISTRATIONS, INITIAL_TEAMS } from "@/lib/registrations/store";
+import { INITIAL_REGISTRATIONS, getTeamsFromRegistrations } from "@/lib/registrations/store";
 import { INITIAL_TEACHER_COMPETITION_ASSIGNMENTS, INITIAL_TEACHERS } from "@/lib/teachers/store";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
-
-// Sequence counters
-let nextVenueNumber = 1;
-let nextCompetitionNumber = 15;
-
-export function generateVenueCode(): string {
-  const code = `VEN-2026-${String(nextVenueNumber).padStart(5, "0")}`;
-  nextVenueNumber += 1;
-  return code;
-}
-
-export function generateCompetitionCode(): string {
-  const code = `COMP-${String(nextCompetitionNumber).padStart(2, "0")}`;
-  nextCompetitionNumber += 1;
-  return code;
-}
 
 export const EVENT_DAY_DATES: Record<1 | 2 | 3, string> = {
   1: "17 December 2026",
@@ -57,7 +41,7 @@ export const CATEGORY_CLASSES_MAP: Record<StudentCategoryName, string[]> = {
 // NO HARDCODED VENUE OPTIONS. NO AUTOMATIC VENUE CREATION.
 // Starts completely EMPTY!
 // =====================================================================
-let venues: Venue[] = [
+const DEFAULT_VENUES: Venue[] = [
   {
     id: "ven-agk",
     venue_code: "VEN-2026-00001",
@@ -351,8 +335,38 @@ export const INITIAL_COMPETITIONS_CATALOG: Competition[] = [
   },
 ];
 
-// In-Memory Competitions Collection
-let competitions: Competition[] = [...INITIAL_COMPETITIONS_CATALOG];
+interface GlobalCompetitionStore {
+  venues: Venue[];
+  competitions: Competition[];
+  nextVenueNumber: number;
+  nextCompetitionNumber: number;
+}
+
+const gComp = globalThis as unknown as { __BSU_COMP_STORE__?: GlobalCompetitionStore };
+if (!gComp.__BSU_COMP_STORE__) {
+  gComp.__BSU_COMP_STORE__ = {
+    venues: [...DEFAULT_VENUES],
+    competitions: [...INITIAL_COMPETITIONS_CATALOG],
+    nextVenueNumber: 1,
+    nextCompetitionNumber: 15,
+  };
+}
+
+const compStore = gComp.__BSU_COMP_STORE__!;
+const venues: Venue[] = compStore.venues;
+const competitions: Competition[] = compStore.competitions;
+
+export function generateVenueCode(): string {
+  const code = `VEN-2026-${String(compStore.nextVenueNumber).padStart(5, "0")}`;
+  compStore.nextVenueNumber += 1;
+  return code;
+}
+
+export function generateCompetitionCode(): string {
+  const code = `COMP-${String(compStore.nextCompetitionNumber).padStart(2, "0")}`;
+  compStore.nextCompetitionNumber += 1;
+  return code;
+}
 
 /**
  * Enriches a competition record with live counts from Phase 5 registrations, teams, and Phase 6 coordinators
@@ -363,7 +377,7 @@ function enrichCompetition(comp: Competition): Competition {
     (r: any) => (r.competition_id === comp.id || r.competition_code === comp.competition_code) && r.registration_status === "CONFIRMED"
   );
 
-  const teamRegs = INITIAL_TEAMS.filter(
+  const teamRegs = getTeamsFromRegistrations().filter(
     (t: any) => t.competition_id === comp.id
   );
 
@@ -386,13 +400,18 @@ function enrichCompetition(comp: Competition): Competition {
     }
   }
 
+  const studentHeadcount = confirmedRegs.reduce(
+    (sum: number, r: any) => sum + (r.team?.members?.length || 1),
+    0
+  );
+
   return {
     ...comp,
     venue_name: venueName,
     venue_code: venueCode,
     eligible_classes: Array.from(new Set(allClasses)),
     registrations_count: confirmedRegs.length,
-    students_count: confirmedRegs.length,
+    students_count: studentHeadcount,
     teams_count: teamRegs.length,
     coordinators_count: coordinators.length,
   };
@@ -531,7 +550,7 @@ export function getCompetitionById(idOrCode: string): {
     (r: any) => r.competition_id === competition.id || r.competition_code === competition.competition_code
   );
 
-  const teams = INITIAL_TEAMS.filter(
+  const teams = getTeamsFromRegistrations().filter(
     (t: any) => t.competition_id === competition.id
   );
 
@@ -1136,10 +1155,10 @@ export function getCompetitionReportsData(): CompetitionReportsData {
 
 export function getCompetitionsSnapshot() {
   return {
-    venues: [...venues],
-    competitions: [...competitions],
-    nextVenueNumber,
-    nextCompetitionNumber,
+    venues: [...compStore.venues],
+    competitions: [...compStore.competitions],
+    nextVenueNumber: compStore.nextVenueNumber,
+    nextCompetitionNumber: compStore.nextCompetitionNumber,
   };
 }
 
@@ -1150,15 +1169,15 @@ export function hydrateCompetitionsSnapshot(snap: {
   nextCompetitionNumber?: number;
 }) {
   if (Array.isArray(snap.venues) && snap.venues.length > 0) {
-    venues = [...snap.venues];
+    compStore.venues.splice(0, compStore.venues.length, ...snap.venues);
   }
   if (Array.isArray(snap.competitions) && snap.competitions.length > 0) {
-    competitions = [...snap.competitions];
+    compStore.competitions.splice(0, compStore.competitions.length, ...snap.competitions);
   }
-  if (typeof snap.nextVenueNumber === "number" && snap.nextVenueNumber > nextVenueNumber) {
-    nextVenueNumber = snap.nextVenueNumber;
+  if (typeof snap.nextVenueNumber === "number" && snap.nextVenueNumber > compStore.nextVenueNumber) {
+    compStore.nextVenueNumber = snap.nextVenueNumber;
   }
-  if (typeof snap.nextCompetitionNumber === "number" && snap.nextCompetitionNumber > nextCompetitionNumber) {
-    nextCompetitionNumber = snap.nextCompetitionNumber;
+  if (typeof snap.nextCompetitionNumber === "number" && snap.nextCompetitionNumber > compStore.nextCompetitionNumber) {
+    compStore.nextCompetitionNumber = snap.nextCompetitionNumber;
   }
 }

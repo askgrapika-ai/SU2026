@@ -35,7 +35,7 @@ import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 // 1. IN-MEMORY STORES
 // ==============================================================================
 
-let displaySettings: DisplaySettings = {
+const DEFAULT_DISPLAY_SETTINGS: DisplaySettings = {
   id: "default",
   is_enabled: true,
   active_event_day: 1,
@@ -50,9 +50,7 @@ let displaySettings: DisplaySettings = {
   updated_by: "system",
 };
 
-let nextAnnouncementSeq = 4;
-
-let announcements: LiveAnnouncement[] = [
+const DEFAULT_ANNOUNCEMENTS: LiveAnnouncement[] = [
   {
     id: "ann-01",
     announcement_code: "ANN-2026-00001",
@@ -94,6 +92,24 @@ let announcements: LiveAnnouncement[] = [
   },
 ];
 
+interface GlobalDisplayStore {
+  displaySettings: DisplaySettings;
+  announcements: LiveAnnouncement[];
+  nextAnnouncementSeq: number;
+}
+
+const gDisplay = globalThis as unknown as { __BSU_DISPLAY_STORE__?: GlobalDisplayStore };
+if (!gDisplay.__BSU_DISPLAY_STORE__) {
+  gDisplay.__BSU_DISPLAY_STORE__ = {
+    displaySettings: { ...DEFAULT_DISPLAY_SETTINGS },
+    announcements: [...DEFAULT_ANNOUNCEMENTS],
+    nextAnnouncementSeq: 4,
+  };
+}
+
+const displayStore = gDisplay.__BSU_DISPLAY_STORE__!;
+const announcements: LiveAnnouncement[] = displayStore.announcements;
+
 // Helper: Sanitize text to prevent HTML injection
 function sanitizeText(str: string): string {
   if (!str) return "";
@@ -110,15 +126,15 @@ function sanitizeText(str: string): string {
 // ==============================================================================
 
 export function getDisplaySettings(): DisplaySettings {
-  return { ...displaySettings };
+  return { ...displayStore.displaySettings };
 }
 
 export function updateDisplaySettings(
   input: Partial<DisplaySettings>,
   actorName: string = "Trust Admin"
 ): DisplaySettings {
-  displaySettings = {
-    ...displaySettings,
+  displayStore.displaySettings = {
+    ...displayStore.displaySettings,
     ...input,
     updated_at: new Date().toISOString(),
     updated_by: actorName,
@@ -129,11 +145,11 @@ export function updateDisplaySettings(
     user_name: actorName,
     action: "UPDATE",
     module: "Live Management",
-    description: `Updated public display settings: active day Day ${displaySettings.active_event_day}, rotation ${displaySettings.schedule_rotation_seconds}s, enabled=${displaySettings.is_enabled}`,
+    description: `Updated public display settings: active day Day ${displayStore.displaySettings.active_event_day}, rotation ${displayStore.displaySettings.schedule_rotation_seconds}s, enabled=${displayStore.displaySettings.is_enabled}`,
     created_at: new Date().toISOString(),
   });
 
-  return { ...displaySettings };
+  return { ...displayStore.displaySettings };
 }
 
 // ==============================================================================
@@ -190,7 +206,7 @@ export function createAnnouncement(
     return { success: false, message: "Display end date/time is required." };
   }
 
-  const code = `ANN-2026-${String(nextAnnouncementSeq++).padStart(5, "0")}`;
+  const code = `ANN-2026-${String(displayStore.nextAnnouncementSeq++).padStart(5, "0")}`;
   const nowIso = new Date().toISOString();
 
   const newAnn: LiveAnnouncement = {
@@ -534,9 +550,9 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
 
 export function getDisplaySnapshot() {
   return {
-    displaySettings: { ...displaySettings },
-    announcements: [...announcements],
-    nextAnnouncementSeq,
+    displaySettings: { ...displayStore.displaySettings },
+    announcements: [...displayStore.announcements],
+    nextAnnouncementSeq: displayStore.nextAnnouncementSeq,
   };
 }
 
@@ -546,12 +562,12 @@ export function hydrateDisplaySnapshot(snap: {
   nextAnnouncementSeq?: number;
 }) {
   if (snap.displaySettings) {
-    displaySettings = { ...displaySettings, ...snap.displaySettings };
+    displayStore.displaySettings = { ...displayStore.displaySettings, ...snap.displaySettings };
   }
   if (Array.isArray(snap.announcements)) {
-    announcements = [...snap.announcements];
+    displayStore.announcements.splice(0, displayStore.announcements.length, ...snap.announcements);
   }
-  if (typeof snap.nextAnnouncementSeq === "number" && snap.nextAnnouncementSeq > nextAnnouncementSeq) {
-    nextAnnouncementSeq = snap.nextAnnouncementSeq;
+  if (typeof snap.nextAnnouncementSeq === "number" && snap.nextAnnouncementSeq > displayStore.nextAnnouncementSeq) {
+    displayStore.nextAnnouncementSeq = snap.nextAnnouncementSeq;
   }
 }

@@ -13,7 +13,20 @@ import { InstitutionType } from "@/types/institution";
 import { INITIAL_INSTITUTIONS, INITIAL_BRANCHES } from "@/lib/institutions/store";
 import { SEED_PRE_STUDENTS } from "@/lib/registrations/seed-pre-registrations";
 
-let nextStudentNumber = 1;
+interface GlobalStudentStore {
+  students: Student[];
+  nextStudentNumber: number;
+}
+
+const gStu = globalThis as unknown as { __BSU_STUDENT_STORE__?: GlobalStudentStore };
+if (!gStu.__BSU_STUDENT_STORE__) {
+  gStu.__BSU_STUDENT_STORE__ = {
+    students: [...SEED_PRE_STUDENTS],
+    nextStudentNumber: 1,
+  };
+}
+
+const stuStore = gStu.__BSU_STUDENT_STORE__!;
 
 export const INITIAL_CATEGORIES: StudentCategory[] = [
   {
@@ -250,11 +263,11 @@ export const INITIAL_CLASSES: ClassGrade[] = [
   },
 ];
 
-export const INITIAL_STUDENTS: Student[] = [...SEED_PRE_STUDENTS];
+export const INITIAL_STUDENTS: Student[] = stuStore.students;
 
 export function generateNextStudentCode(): string {
-  const code = `STU-2026-${String(nextStudentNumber).padStart(5, "0")}`;
-  nextStudentNumber += 1;
+  const code = `STU-2026-${String(stuStore.nextStudentNumber).padStart(5, "0")}`;
+  stuStore.nextStudentNumber += 1;
   return code;
 }
 
@@ -405,8 +418,8 @@ export function checkDuplicateStudent(
 
 export function getStudentsSnapshot() {
   return {
-    students: [...INITIAL_STUDENTS],
-    nextStudentNumber,
+    students: [...stuStore.students],
+    nextStudentNumber: stuStore.nextStudentNumber,
   };
 }
 
@@ -415,16 +428,16 @@ export function hydrateStudentsSnapshot(snap: {
   nextStudentNumber?: number;
 }) {
   if (Array.isArray(snap.students)) {
-    INITIAL_STUDENTS.splice(0, INITIAL_STUDENTS.length, ...snap.students);
+    stuStore.students.splice(0, stuStore.students.length, ...snap.students);
   }
   if (typeof snap.nextStudentNumber === "number") {
-    nextStudentNumber = snap.nextStudentNumber;
+    stuStore.nextStudentNumber = snap.nextStudentNumber;
   }
 }
 
 export function resetStudentsStore() {
-  INITIAL_STUDENTS.splice(0, INITIAL_STUDENTS.length);
-  nextStudentNumber = 1;
+  stuStore.students.splice(0, stuStore.students.length);
+  stuStore.nextStudentNumber = 1;
 }
 
 export function resolveClassGradeSmart(

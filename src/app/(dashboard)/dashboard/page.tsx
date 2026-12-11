@@ -29,6 +29,7 @@ import { getInstitutionStats } from "@/lib/institutions/store";
 import { getStudentStats } from "@/lib/students/store";
 import { getRegistrationStats, getRegistrations } from "@/lib/registrations/store";
 import { getWinnerStats } from "@/lib/winners/store";
+import { getCompetitions } from "@/lib/competitions/store";
 import { INITIAL_TEACHERS } from "@/lib/teachers/store";
 import { INITIAL_ACTIVITY_LOGS } from "@/lib/auth/store";
 
@@ -198,7 +199,7 @@ export default async function DashboardPage() {
           />
           <OverviewCard
             title="Total Competitions"
-            value={INITIAL_COMPETITIONS.length}
+            value={getCompetitions({ limit: 500 }).total}
             note="Across 3 festival days"
             icon={Trophy}
             badge="Master Catalog"
@@ -367,6 +368,27 @@ export default async function DashboardPage() {
               Multi-member cultural squads
             </p>
           </Card>
+        </div>
+
+        {/* Exact Category-Wise Registration Counts */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 pt-1">
+          {regStats.byCategory.map((cat) => (
+            <Link
+              key={cat.categoryName}
+              href={`/registrations?category=${encodeURIComponent(cat.categoryName)}&status=CONFIRMED`}
+              className="rounded-xl border border-border bg-white p-3.5 hover:border-[#829B91] transition-colors"
+            >
+              <span className="text-[11px] font-semibold text-ink-secondary block">
+                {cat.categoryName}
+              </span>
+              <span className="text-xl font-bold text-ink-primary mt-0.5 block">
+                {cat.count}
+              </span>
+              <span className="text-[10px] text-[#426C5B] font-medium">
+                Confirmed entries
+              </span>
+            </Link>
+          ))}
         </div>
       </DashboardSection>
 
