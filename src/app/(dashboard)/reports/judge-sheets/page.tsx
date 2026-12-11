@@ -140,8 +140,8 @@ export default function JudgeCallingSheetsPage() {
         </div>
 
         {/* Competition, Category & Order Selectors */}
-        <div className="grid grid-cols-1 md:grid-cols-6 gap-3 items-center">
-          <div className="md:col-span-2">
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+          <div className="md:col-span-5">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
               Select Competition
             </label>
@@ -161,7 +161,7 @@ export default function JudgeCallingSheetsPage() {
             </select>
           </div>
 
-          <div>
+          <div className="md:col-span-3">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
               Category Filter
             </label>
@@ -179,7 +179,7 @@ export default function JudgeCallingSheetsPage() {
             </select>
           </div>
 
-          <div>
+          <div className="md:col-span-4">
             <label className="text-xs font-bold uppercase tracking-wider text-slate-700 block mb-1">
               Calling Sequence
             </label>
@@ -192,20 +192,20 @@ export default function JudgeCallingSheetsPage() {
               <option value="TOKEN">Token # Sequence</option>
             </select>
           </div>
+        </div>
 
-          <div className="md:col-span-2 bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs flex justify-between items-center">
-            <div>
-              <span className="text-slate-500 font-semibold block">Total Enrolled</span>
-              <strong className="text-lg font-black text-slate-900">
-                {sheetData?.totalParticipants || 0} Contestants
-              </strong>
-            </div>
-            <div className="text-right">
-              <span className="text-slate-500 font-semibold block">Venue &amp; Time</span>
-              <strong className="text-xs font-bold text-orange-900">
-                {sheetData?.venueName || "AGK Premises"} • {sheetData?.scheduledTime || "9:00 AM"}
-              </strong>
-            </div>
+        <div className="bg-slate-50 px-4 py-2.5 rounded-xl border border-slate-200 text-xs flex flex-wrap justify-between items-center gap-2">
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-semibold">Total Enrolled:</span>
+            <strong className="text-sm font-black text-slate-900">
+              {sheetData?.totalParticipants || 0} Contestants
+            </strong>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-slate-500 font-semibold">Venue &amp; Time:</span>
+            <strong className="text-xs font-bold text-orange-900">
+              {sheetData?.venueName || "AGK Premises"} • {sheetData?.scheduledTime || "9:00 AM"}
+            </strong>
           </div>
         </div>
       </div>
