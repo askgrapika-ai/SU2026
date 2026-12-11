@@ -1198,3 +1198,34 @@ export function hydrateLiveSnapshot(snap: {
     liveStore.statusHistory = [...snap.statusHistory];
   }
 }
+
+/**
+ * Sync an edited schedule slot's venue, day, and timings into Live SessionExecution state
+ */
+export function syncSessionExecutionFromSchedule(schedule: {
+  id: string;
+  competition_id: string;
+  venue_id: string;
+  venue_code: string;
+  venue_name: string;
+  event_day: 1 | 2 | 3;
+  start_time: string;
+  end_time: string;
+}) {
+  initializeSessionExecutions();
+  const idx = liveStore.sessionExecutions.findIndex(
+    (s) => s.schedule_id === schedule.id || s.competition_id === schedule.competition_id
+  );
+  if (idx !== -1) {
+    liveStore.sessionExecutions[idx] = {
+      ...liveStore.sessionExecutions[idx],
+      venue_id: schedule.venue_id,
+      venue_code: schedule.venue_code,
+      venue_name: schedule.venue_name,
+      event_day: schedule.event_day,
+      scheduled_start_time: schedule.start_time,
+      scheduled_end_time: schedule.end_time,
+      updated_at: new Date().toISOString(),
+    };
+  }
+}

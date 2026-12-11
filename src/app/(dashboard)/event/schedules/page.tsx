@@ -15,6 +15,7 @@ import {
   LayoutGrid,
   List,
   Eye,
+  Edit,
   Trash2,
   RefreshCw,
   Users,
@@ -472,11 +473,15 @@ export default function CompetitionSchedulingPage() {
                             </div>
                           </div>
 
-                          {/* Quick Action Button */}
-                          <div className="mt-2.5 pt-2 border-t border-[#F0F4F2] flex items-center justify-between">
-                            <span className="text-[10px] font-mono text-gray-400">
-                              {slot.slot_code}
-                            </span>
+                          {/* Quick Action Buttons */}
+                          <div className="mt-2.5 pt-2 border-t border-[#F0F4F2] flex items-center justify-between gap-2">
+                            <Link
+                              href={`/event/schedules/${slot.id}/reschedule`}
+                              className="text-[11px] font-semibold text-amber-700 hover:text-amber-900 flex items-center gap-1"
+                            >
+                              <Edit className="w-3 h-3" />
+                              Edit Time / Venue
+                            </Link>
                             <Link
                               href={`/event/schedules/${slot.id}`}
                               className="text-[11px] font-medium text-[#426C5B] hover:text-[#35584A] flex items-center gap-0.5"
@@ -586,6 +591,13 @@ export default function CompetitionSchedulingPage() {
                       </td>
                       <td className="py-3 px-4 text-right">
                         <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            href={`/event/schedules/${s.id}/reschedule`}
+                            className="p-1.5 rounded-lg border border-amber-200 bg-amber-50 text-amber-700 hover:bg-amber-100"
+                            title="Edit Timing, Day, or Venue"
+                          >
+                            <Edit className="w-3.5 h-3.5" />
+                          </Link>
                           <Link
                             href={`/event/schedules/${s.id}`}
                             className="p-1.5 rounded-lg border border-[#E2E8E4] bg-white text-[#52635B] hover:text-[#426C5B] hover:bg-[#F0F4F2]"

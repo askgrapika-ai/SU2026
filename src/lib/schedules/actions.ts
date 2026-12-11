@@ -31,7 +31,8 @@ import {
   getScheduleReportsData,
 } from "./store";
 import { recalculateCutoffOnScheduleChange } from "@/lib/cutoffs/store";
-import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
+import { syncSessionExecutionFromSchedule } from "@/lib/live/store";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 const DEFAULT_ACTOR = {
   id: "user-super-admin-01",
@@ -69,6 +70,7 @@ export async function getSchedulesAction(params: ScheduleFilterParams = {}) {
 
 export async function getScheduleByIdAction(idOrCode: string) {
   try {
+    await ensureAppStateHydrated();
     const data = getScheduleById(idOrCode);
     if (!data.schedule) {
       return { success: false, error: "Schedule slot not found." };
@@ -99,8 +101,11 @@ export async function detectScheduleConflictsAction(params: {
 
 export async function createScheduleAction(input: CreateScheduleInput) {
   try {
+    await ensureAppStateHydrated();
     const result = createSchedule(input, DEFAULT_ACTOR);
-    if (result.success) {
+    if (result.success && result.schedule) {
+      syncSessionExecutionFromSchedule(result.schedule);
+      await persistAppState(["schedules", "live"]);
       revalidatePath("/event");
       revalidatePath("/event/schedules");
       revalidatePath("/event/timetable");
@@ -109,6 +114,9 @@ export async function createScheduleAction(input: CreateScheduleInput) {
       revalidatePath("/event/participants");
       revalidatePath("/event/days");
       revalidatePath("/competitions");
+      revalidatePath("/live");
+      revalidatePath("/m");
+      revalidatePath("/display/main");
     }
     return result;
   } catch (error) {
@@ -119,6 +127,7 @@ export async function createScheduleAction(input: CreateScheduleInput) {
 
 export async function updateScheduleAction(id: string, input: UpdateScheduleInput) {
   try {
+    await ensureAppStateHydrated();
     const result = updateSchedule(id, input, DEFAULT_ACTOR);
     if (result.success && result.schedule) {
       // Recalculate cutoff for Phase 9
@@ -128,6 +137,8 @@ export async function updateScheduleAction(id: string, input: UpdateScheduleInpu
         result.schedule.event_day,
         DEFAULT_ACTOR
       );
+      syncSessionExecutionFromSchedule(result.schedule);
+      await persistAppState(["schedules", "live"]);
       revalidatePath("/registrations/control");
       revalidatePath("/event");
       revalidatePath("/event/schedules");
@@ -138,6 +149,9 @@ export async function updateScheduleAction(id: string, input: UpdateScheduleInpu
       revalidatePath("/event/participants");
       revalidatePath("/event/days");
       revalidatePath("/competitions");
+      revalidatePath("/live");
+      revalidatePath("/m");
+      revalidatePath("/display/main");
     }
     return result;
   } catch (error) {
@@ -148,6 +162,7 @@ export async function updateScheduleAction(id: string, input: UpdateScheduleInpu
 
 export async function rescheduleScheduleAction(id: string, input: RescheduleInput) {
   try {
+    await ensureAppStateHydrated();
     const result = rescheduleSchedule(id, input, DEFAULT_ACTOR);
     if (result.success && result.schedule) {
       // Recalculate cutoff for Phase 9
@@ -157,6 +172,8 @@ export async function rescheduleScheduleAction(id: string, input: RescheduleInpu
         result.schedule.event_day,
         DEFAULT_ACTOR
       );
+      syncSessionExecutionFromSchedule(result.schedule);
+      await persistAppState(["schedules", "live"]);
       revalidatePath("/registrations/control");
       revalidatePath("/event");
       revalidatePath("/event/schedules");
@@ -166,6 +183,9 @@ export async function rescheduleScheduleAction(id: string, input: RescheduleInpu
       revalidatePath("/event/venue-schedule");
       revalidatePath("/event/timeline");
       revalidatePath("/event/participants");
+      revalidatePath("/live");
+      revalidatePath("/m");
+      revalidatePath("/display/main");
     }
     return result;
   } catch (error) {
@@ -176,12 +196,17 @@ export async function rescheduleScheduleAction(id: string, input: RescheduleInpu
 
 export async function deleteScheduleAction(id: string) {
   try {
+    await ensureAppStateHydrated();
     const result = deleteSchedule(id, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["schedules"]);
       revalidatePath("/event");
       revalidatePath("/event/schedules");
       revalidatePath("/event/participants");
       revalidatePath("/event/days");
+      revalidatePath("/live");
+      revalidatePath("/m");
+      revalidatePath("/display/main");
     }
     return result;
   } catch (error) {
@@ -192,6 +217,7 @@ export async function deleteScheduleAction(id: string) {
 
 export async function getTimelineMatrixAction(eventDay: 1 | 2 | 3 = 1) {
   try {
+    await ensureAppStateHydrated();
     const matrix = getTimelineMatrixData(eventDay);
     return { success: true, matrix };
   } catch (error) {

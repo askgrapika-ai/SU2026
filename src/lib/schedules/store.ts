@@ -1361,3 +1361,33 @@ export function getScheduleReportsData(): ScheduleReportsSummary {
     total_participants_allocated: participantAllocations.length,
   };
 }
+
+export function getSchedulesSnapshot() {
+  ensureInitialized();
+  return {
+    schedules: [...schedules],
+    participantAllocations: [...participantAllocations],
+    scheduleTeacherAssignments: [...scheduleTeacherAssignments],
+    scheduleCounter,
+  };
+}
+
+export function hydrateSchedulesSnapshot(snap: {
+  schedules?: CompetitionSchedule[];
+  participantAllocations?: ParticipantAllocation[];
+  scheduleTeacherAssignments?: ScheduleTeacherAssignment[];
+  scheduleCounter?: number;
+}) {
+  if (Array.isArray(snap.schedules) && snap.schedules.length > 0) {
+    schedules = [...snap.schedules];
+  }
+  if (Array.isArray(snap.participantAllocations)) {
+    participantAllocations = [...snap.participantAllocations];
+  }
+  if (Array.isArray(snap.scheduleTeacherAssignments)) {
+    scheduleTeacherAssignments = [...snap.scheduleTeacherAssignments];
+  }
+  if (typeof snap.scheduleCounter === "number" && snap.scheduleCounter > scheduleCounter) {
+    scheduleCounter = snap.scheduleCounter;
+  }
+}

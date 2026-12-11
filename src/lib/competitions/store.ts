@@ -1133,3 +1133,32 @@ export function getCompetitionReportsData(): CompetitionReportsData {
     competitions_registration_summary,
   };
 }
+
+export function getCompetitionsSnapshot() {
+  return {
+    venues: [...venues],
+    competitions: [...competitions],
+    nextVenueNumber,
+    nextCompetitionNumber,
+  };
+}
+
+export function hydrateCompetitionsSnapshot(snap: {
+  venues?: Venue[];
+  competitions?: Competition[];
+  nextVenueNumber?: number;
+  nextCompetitionNumber?: number;
+}) {
+  if (Array.isArray(snap.venues) && snap.venues.length > 0) {
+    venues = [...snap.venues];
+  }
+  if (Array.isArray(snap.competitions) && snap.competitions.length > 0) {
+    competitions = [...snap.competitions];
+  }
+  if (typeof snap.nextVenueNumber === "number" && snap.nextVenueNumber > nextVenueNumber) {
+    nextVenueNumber = snap.nextVenueNumber;
+  }
+  if (typeof snap.nextCompetitionNumber === "number" && snap.nextCompetitionNumber > nextCompetitionNumber) {
+    nextCompetitionNumber = snap.nextCompetitionNumber;
+  }
+}

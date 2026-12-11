@@ -32,7 +32,7 @@ import {
   toggleVenueStatus,
   getCompetitionReportsData,
 } from "./store";
-import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
+import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
 
 // Mock/Default fallback actor for administrative actions when unauthenticated in test environment
 const DEFAULT_ACTOR = {
@@ -79,8 +79,10 @@ export async function getCompetitionByIdAction(idOrCode: string) {
 
 export async function createCompetitionAction(input: CreateCompetitionInput) {
   try {
+    await ensureAppStateHydrated();
     const result = createCompetition(input, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions");
       revalidatePath("/competitions/day-1");
       revalidatePath("/competitions/day-2");
@@ -97,8 +99,10 @@ export async function createCompetitionAction(input: CreateCompetitionInput) {
 
 export async function updateCompetitionAction(id: string, input: UpdateCompetitionInput) {
   try {
+    await ensureAppStateHydrated();
     const result = updateCompetition(id, input, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions");
       revalidatePath(`/competitions/${id}`);
       revalidatePath("/competitions/day-1");
@@ -120,8 +124,10 @@ export async function toggleCompetitionStatusAction(
   isActive?: boolean
 ) {
   try {
+    await ensureAppStateHydrated();
     const result = toggleCompetitionStatus(id, newStatus, DEFAULT_ACTOR, isActive);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions");
       revalidatePath(`/competitions/${id}`);
       revalidatePath("/competitions/reports");
@@ -138,8 +144,10 @@ export async function updateCompetitionEligibilityAction(
   categories: StudentCategoryName[]
 ) {
   try {
+    await ensureAppStateHydrated();
     const result = updateCompetitionEligibility(id, categories, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions");
       revalidatePath(`/competitions/${id}`);
       revalidatePath("/competitions/eligibility");
@@ -157,8 +165,10 @@ export async function assignCompetitionVenueAction(
   venueId: string | null
 ) {
   try {
+    await ensureAppStateHydrated();
     const result = assignCompetitionVenue(competitionId, venueId, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions");
       revalidatePath(`/competitions/${competitionId}`);
       revalidatePath("/competitions/venues");
@@ -177,6 +187,7 @@ export async function assignCompetitionVenueAction(
 
 export async function getVenuesAction(params: VenueFilterParams = {}) {
   try {
+    await ensureAppStateHydrated();
     const result = getVenues(params);
     return { success: true, ...result };
   } catch (error) {
@@ -195,6 +206,7 @@ export async function getVenuesAction(params: VenueFilterParams = {}) {
 
 export async function getVenueByIdAction(id: string) {
   try {
+    await ensureAppStateHydrated();
     const data = getVenueById(id);
     if (!data.venue) {
       return { success: false, error: "Custom venue profile not found." };
@@ -208,11 +220,14 @@ export async function getVenueByIdAction(id: string) {
 
 export async function createVenueAction(input: CreateVenueInput) {
   try {
+    await ensureAppStateHydrated();
     const result = createVenue(input, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions/venues");
       revalidatePath("/competitions/new");
       revalidatePath("/competitions/reports");
+      revalidatePath("/settings/display");
     }
     return result;
   } catch (error) {
@@ -223,11 +238,14 @@ export async function createVenueAction(input: CreateVenueInput) {
 
 export async function updateVenueAction(id: string, input: UpdateVenueInput) {
   try {
+    await ensureAppStateHydrated();
     const result = updateVenue(id, input, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions/venues");
       revalidatePath(`/competitions/venues/${id}`);
       revalidatePath("/competitions/reports");
+      revalidatePath("/settings/display");
     }
     return result;
   } catch (error) {
@@ -238,10 +256,13 @@ export async function updateVenueAction(id: string, input: UpdateVenueInput) {
 
 export async function toggleVenueStatusAction(id: string, newStatus: VenueStatus) {
   try {
+    await ensureAppStateHydrated();
     const result = toggleVenueStatus(id, newStatus, DEFAULT_ACTOR);
     if (result.success) {
+      await persistAppState(["competitions"]);
       revalidatePath("/competitions/venues");
       revalidatePath("/competitions/reports");
+      revalidatePath("/settings/display");
     }
     return result;
   } catch (error) {

@@ -32,6 +32,14 @@ import {
 } from "@/lib/winners/store";
 import { getLiveSnapshot, hydrateLiveSnapshot } from "@/lib/live/store";
 import { getDisplaySnapshot, hydrateDisplaySnapshot } from "@/lib/display/store";
+import {
+  getCompetitionsSnapshot,
+  hydrateCompetitionsSnapshot,
+} from "@/lib/competitions/store";
+import {
+  getSchedulesSnapshot,
+  hydrateSchedulesSnapshot,
+} from "@/lib/schedules/store";
 import { resetAttendanceStore } from "@/lib/attendance/store";
 
 export type StateSliceKey =
@@ -40,7 +48,9 @@ export type StateSliceKey =
   | "registrations"
   | "winners"
   | "live"
-  | "display";
+  | "display"
+  | "competitions"
+  | "schedules";
 
 // Re-hydrate from Supabase every 3 seconds if idle in serverless so multi-user desks stay in sync
 const HYDRATION_TTL_MS = 3000;
@@ -74,6 +84,8 @@ export async function ensureAppStateHydrated(force = false): Promise<void> {
         if (allSlices.winners) hydrateWinnersSnapshot(allSlices.winners);
         if (allSlices.live) hydrateLiveSnapshot(allSlices.live);
         if (allSlices.display) hydrateDisplaySnapshot(allSlices.display);
+        if (allSlices.competitions) hydrateCompetitionsSnapshot(allSlices.competitions);
+        if (allSlices.schedules) hydrateSchedulesSnapshot(allSlices.schedules);
       }
       runtime.hydratedAtMs = Date.now();
       runtime.lastHydratedAt = new Date().toISOString();
@@ -108,6 +120,10 @@ export async function persistAppState(slices: StateSliceKey[]): Promise<void> {
       tasks.push(saveStateSlice("live", getLiveSnapshot()));
     } else if (key === "display") {
       tasks.push(saveStateSlice("display", getDisplaySnapshot()));
+    } else if (key === "competitions") {
+      tasks.push(saveStateSlice("competitions", getCompetitionsSnapshot()));
+    } else if (key === "schedules") {
+      tasks.push(saveStateSlice("schedules", getSchedulesSnapshot()));
     }
   }
 
