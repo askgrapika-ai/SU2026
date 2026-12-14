@@ -46,8 +46,8 @@ export function AppSidebar({
     if (!role || role === "admin" || role === "super_admin") return true;
 
     if (role === "printing_desk") {
-      // Strictly isolate to Judge Calling Sheets
-      return item.href === "/reports";
+      // Printing desk can access only print-oriented pages.
+      return item.href === "/reports" || item.href === "/tokens";
     }
 
     if (role === "live_manager") {
@@ -59,7 +59,7 @@ export function AppSidebar({
     if (role === "organization_member") {
       // Organization members (Lavanya & Tejaswi) manage Fast Spot & Pre-registration
       // Venues, Timings, LED Display, Admin Panel are managed by Admin Chanakya
-      const allowed = ["/dashboard", "/students", "/registrations", "/attendance", "/institutions", "/winners"];
+      const allowed = ["/dashboard", "/students", "/registrations", "/attendance", "/institutions", "/winners", "/tokens"];
       return allowed.includes(item.href);
     }
 
@@ -69,6 +69,12 @@ export function AppSidebar({
       return {
         ...item,
         subItems: item.subItems?.filter((sub) => sub.href === "/reports/judge-sheets"),
+      };
+    }
+    if (role === "printing_desk" && item.href === "/tokens") {
+      return {
+        ...item,
+        subItems: item.subItems?.filter((sub) => sub.href === "/tokens/print"),
       };
     }
     if (role === "live_manager" && item.href === "/event") {
@@ -92,6 +98,7 @@ export function AppSidebar({
     Institutions: false,
     "Student Management": false,
     "Registration Management": false,
+    "Token Management": false,
     "Teacher Management": false,
     "Competition Management": false,
     "Event Management": false,

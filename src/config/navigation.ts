@@ -12,6 +12,7 @@ import {
   ShieldCheck,
   Settings,
   Award,
+  Printer,
 } from "lucide-react";
 import { NavItem } from "@/types/common";
 
@@ -65,6 +66,14 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     title: "🏆 Winners & Awards",
     href: "/winners",
     icon: Award,
+  },
+  {
+    title: "Token Management",
+    href: "/tokens",
+    icon: Printer,
+    subItems: [
+      { title: "Print Tokens", href: "/tokens/print" },
+    ],
   },
   {
     title: "Teacher Management",
