@@ -87,6 +87,15 @@ export function getWinners(params: WinnerFilterParams = {}): {
     list = list.filter((w) => w.competition_id === params.competitionId);
   }
 
+  if (params.institutionId && params.institutionId !== "ALL") {
+    const targetInst = params.institutionId.trim().toLowerCase();
+    list = list.filter(
+      (w) =>
+        w.institution_id === params.institutionId ||
+        w.institution_name.trim().toLowerCase() === targetInst
+    );
+  }
+
   if (params.categoryName && params.categoryName !== "ALL") {
     list = list.filter((w) => w.category_name === params.categoryName);
   }
@@ -138,11 +147,15 @@ export function getEligibleParticipantsForWinner(
   categoryName: string
 ) {
   const allRegs = getRegistrations({ pageSize: 5000 }).data;
+  const targetCat = categoryName.trim().toLowerCase();
 
   return allRegs
     .filter((r) => {
-      const matchComp = r.competition_id === competitionId;
-      const matchCat = r.category_name === categoryName;
+      const matchComp = r.competition_id === competitionId || r.competition_code === competitionId;
+      const matchCat =
+        r.category_name.trim().toLowerCase() === targetCat ||
+        r.students?.[0]?.category_name?.trim().toLowerCase() === targetCat ||
+        Boolean(r.team?.members?.some((m) => m.category_name.trim().toLowerCase() === targetCat));
       const isConfirmed = r.registration_status === "CONFIRMED";
       return matchComp && matchCat && isConfirmed;
     })
@@ -150,7 +163,7 @@ export function getEligibleParticipantsForWinner(
       // Prioritize PRESENT contestants first
       if (a.attendance_status === "PRESENT" && b.attendance_status !== "PRESENT") return -1;
       if (a.attendance_status !== "PRESENT" && b.attendance_status === "PRESENT") return 1;
-      return (a.token_number || "").localeCompare(b.token_number || "");
+      return (a.token_number || "").localeCompare(b.token_number || "", undefined, { numeric: true });
     });
 }
 

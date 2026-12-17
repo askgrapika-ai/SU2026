@@ -55,6 +55,7 @@ export interface DeclareWinnerInput {
 export interface WinnerFilterParams {
   query?: string;
   competitionId?: string | "ALL";
+  institutionId?: string | "ALL";
   categoryName?: string | "ALL";
   prizeRank?: PrizeRank | "ALL";
   eventDay?: number | "ALL";

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useTransition } from "react";
+import React, { useState, useEffect, useMemo, useTransition } from "react";
 import {
   Trophy,
   Award,
@@ -24,6 +24,7 @@ import {
   Info,
   Calendar,
   Share2,
+  X,
 } from "lucide-react";
 import {
   Winner,
@@ -46,12 +47,14 @@ interface WinnersManagementConsoleProps {
   initialWinners: Winner[];
   initialStats: WinnerStats;
   competitions: Competition[];
+  institutions?: Array<{ id: string; institution_name: string }>;
 }
 
 export default function WinnersManagementConsole({
   initialWinners,
   initialStats,
   competitions,
+  institutions = [],
 }: WinnersManagementConsoleProps) {
   const [winners, setWinners] = useState<Winner[]>(initialWinners);
   const [stats, setStats] = useState<WinnerStats>(initialStats);
@@ -61,6 +64,7 @@ export default function WinnersManagementConsole({
   // Filters & Pagination
   const [searchQuery, setSearchQuery] = useState("");
   const [filterComp, setFilterComp] = useState<string>("ALL");
+  const [filterInstitution, setFilterInstitution] = useState<string>("ALL");
   const [filterPrize, setFilterPrize] = useState<string>("ALL");
   const [filterStatus, setFilterStatus] = useState<string>("ALL");
   const [winnerPage, setWinnerPage] = useState(1);
@@ -75,7 +79,7 @@ export default function WinnersManagementConsole({
 
   React.useEffect(() => {
     setWinnerPage(1);
-  }, [searchQuery, filterComp, filterPrize, filterStatus, winners.length]);
+  }, [searchQuery, filterComp, filterInstitution, filterPrize, filterStatus, winners.length]);
 
   // Assignment Form State
   const [selectedCompId, setSelectedCompId] = useState<string>(competitions[0]?.id || "");
@@ -86,10 +90,75 @@ export default function WinnersManagementConsole({
   const [eligibleContestants, setEligibleContestants] = useState<Registration[]>([]);
   const [loadingContestants, setLoadingContestants] = useState(false);
   const [selectedRegId, setSelectedRegId] = useState<string>("");
+  const [contestantSearchQuery, setContestantSearchQuery] = useState<string>("");
+  const [assignSchoolFilter, setAssignSchoolFilter] = useState<string>("ALL");
   const [selectedPrize, setSelectedPrize] = useState<PrizeRank>("1ST_PRIZE");
   const [scoreInput, setScoreInput] = useState<string>("");
   const [judgeRemarks, setJudgeRemarks] = useState<string>("");
   const [dispatchNow, setDispatchNow] = useState<boolean>(true);
+
+  const rosterSchoolOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string }>();
+    for (const inst of institutions) {
+      map.set(inst.id, { id: inst.id, name: inst.institution_name });
+    }
+    for (const w of initialWinners) {
+      if (w.institution_id && !map.has(w.institution_id)) {
+        map.set(w.institution_id, { id: w.institution_id, name: w.institution_name });
+      }
+    }
+    for (const w of winners) {
+      if (w.institution_id && !map.has(w.institution_id)) {
+        map.set(w.institution_id, { id: w.institution_id, name: w.institution_name });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [institutions, initialWinners, winners]);
+
+  const assignSchoolOptions = useMemo(() => {
+    const map = new Map<string, { key: string; name: string; count: number }>();
+    for (const r of eligibleContestants) {
+      const key = (r.institution_id || r.institution_name).trim();
+      const existing = map.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(key, { key, name: r.institution_name, count: 1 });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) => a.name.localeCompare(b.name));
+  }, [eligibleContestants]);
+
+  const filteredContestants = useMemo(() => {
+    const q = contestantSearchQuery.trim().toLowerCase();
+    return eligibleContestants.filter((r) => {
+      if (assignSchoolFilter !== "ALL") {
+        const key = (r.institution_id || r.institution_name).trim();
+        if (key !== assignSchoolFilter) return false;
+      }
+      if (!q) return true;
+      const st = r.students?.[0];
+      const name = (r.team ? `${r.team.team_name} ${r.team.team_leader_name || ""}` : st?.student_name || "").toLowerCase();
+      const token = (r.token_number || "").toLowerCase();
+      const regCode = (r.registration_code || "").toLowerCase();
+      const school = (r.institution_name || "").toLowerCase();
+      const phone = (st?.parent_phone || "").toLowerCase();
+      const memberNames = (r.team?.members?.map((m) => m.student_name).join(" ") || "").toLowerCase();
+      return (
+        name.includes(q) ||
+        token.includes(q) ||
+        regCode.includes(q) ||
+        school.includes(q) ||
+        phone.includes(q) ||
+        memberNames.includes(q)
+      );
+    });
+  }, [eligibleContestants, contestantSearchQuery, assignSchoolFilter]);
+
+  const selectedContestant = useMemo(
+    () => eligibleContestants.find((r) => r.id === selectedRegId) || null,
+    [eligibleContestants, selectedRegId]
+  );
 
   // Status Alerts & Modals
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
@@ -105,6 +174,7 @@ export default function WinnersManagementConsole({
       const res = await getWinnersAction({
         query: searchQuery,
         competitionId: filterComp,
+        institutionId: filterInstitution,
         prizeRank: filterPrize as any,
         whatsappStatus: filterStatus as any,
       });
@@ -117,7 +187,7 @@ export default function WinnersManagementConsole({
 
   useEffect(() => {
     refreshWinners();
-  }, [searchQuery, filterComp, filterPrize, filterStatus]);
+  }, [searchQuery, filterComp, filterInstitution, filterPrize, filterStatus]);
 
   // Load eligible contestants when competition or category changes in Assign tab
   useEffect(() => {
@@ -132,15 +202,13 @@ export default function WinnersManagementConsole({
   useEffect(() => {
     if (selectedCompId && selectedCategory) {
       setLoadingContestants(true);
+      setContestantSearchQuery("");
+      setAssignSchoolFilter("ALL");
+      setSelectedRegId("");
       getEligibleParticipantsAction(selectedCompId, selectedCategory).then((res) => {
         setLoadingContestants(false);
         if (res.success && res.data) {
           setEligibleContestants(res.data);
-          if (res.data.length > 0) {
-            setSelectedRegId(res.data[0].id);
-          } else {
-            setSelectedRegId("");
-          }
         }
       });
     }
@@ -470,6 +538,20 @@ export default function WinnersManagementConsole({
                 {competitions.map((c) => (
                   <option key={c.id} value={c.id}>
                     {c.competition_code}: {c.name_english}
+                  </option>
+                ))}
+              </select>
+
+              {/* School / Institution Filter */}
+              <select
+                value={filterInstitution}
+                onChange={(e) => setFilterInstitution(e.target.value)}
+                className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white font-medium max-w-[230px]"
+              >
+                <option value="ALL">All Schools / Colleges ({rosterSchoolOptions.length})</option>
+                {rosterSchoolOptions.map((inst) => (
+                  <option key={inst.id} value={inst.id}>
+                    {inst.name}
                   </option>
                 ))}
               </select>
@@ -820,14 +902,18 @@ export default function WinnersManagementConsole({
               </div>
             </div>
 
-            {/* 2. Contestant Selection */}
-            <div>
-              <label className="block text-xs font-bold text-slate-700 uppercase mb-1.5 flex items-center justify-between">
-                <span>3. Select Winning Contestant (విజేత)</span>
-                <span className="text-[11px] font-normal text-slate-500">
-                  {loadingContestants ? "Loading..." : `${eligibleContestants.length} contestants available`}
+            {/* 2. Searchable Contestant Selection + School Filter */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="text-xs font-bold text-slate-700 uppercase">
+                  3. Search &amp; Select Winning Contestant (విజేత)
+                </label>
+                <span className="text-[11px] font-semibold text-slate-500">
+                  {loadingContestants
+                    ? "Loading..."
+                    : `${filteredContestants.length} of ${eligibleContestants.length} contestants`}
                 </span>
-              </label>
+              </div>
 
               {loadingContestants ? (
                 <div className="py-4 text-center text-sm text-slate-400 animate-pulse">
@@ -838,21 +924,145 @@ export default function WinnersManagementConsole({
                   No registered contestants found for <strong>{selectedCompetition?.name_english}</strong> in <strong>{selectedCategory}</strong>.
                 </div>
               ) : (
-                <select
-                  value={selectedRegId}
-                  onChange={(e) => setSelectedRegId(e.target.value)}
-                  className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm font-semibold bg-white focus:outline-none focus:ring-2 focus:ring-[#800000]"
-                >
-                  {eligibleContestants.map((r) => {
-                    const st = r.students[0];
-                    const isPresent = r.attendance_status === "PRESENT";
-                    return (
-                      <option key={r.id} value={r.id}>
-                        {isPresent ? "✅ [PRESENT]" : "⏳ [NOT VERIFIED]"} {r.token_number} - {st?.student_name} ({r.institution_name}) • Phone: {st?.parent_phone}
-                      </option>
-                    );
-                  })}
-                </select>
+                <div className="space-y-2.5">
+                  {/* Search Input + School Filter Row */}
+                  <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
+                    <div className="sm:col-span-7 relative">
+                      <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                      <input
+                        type="text"
+                        placeholder="Search by student name, team, token # (e.g. BG-12), or phone..."
+                        value={contestantSearchQuery}
+                        onChange={(e) => setContestantSearchQuery(e.target.value)}
+                        className="w-full pl-9 pr-8 py-2 rounded-xl border border-slate-300 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#800000]/25 focus:border-[#800000]"
+                      />
+                      {contestantSearchQuery && (
+                        <button
+                          type="button"
+                          onClick={() => setContestantSearchQuery("")}
+                          className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700"
+                          title="Clear search"
+                        >
+                          <X className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="sm:col-span-5">
+                      <select
+                        value={assignSchoolFilter}
+                        onChange={(e) => setAssignSchoolFilter(e.target.value)}
+                        className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white font-semibold focus:outline-none focus:ring-2 focus:ring-[#800000]/25 focus:border-[#800000]"
+                      >
+                        <option value="ALL">
+                          All Schools ({assignSchoolOptions.length})
+                        </option>
+                        {assignSchoolOptions.map((sc) => (
+                          <option key={sc.key} value={sc.key}>
+                            {sc.name} ({sc.count})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  {/* Selected Contestant Pill */}
+                  {selectedContestant && (
+                    <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-300 flex items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <span className="font-mono font-black px-2 py-0.5 rounded bg-emerald-700 text-white shrink-0">
+                          {selectedContestant.token_number}
+                        </span>
+                        <span className="font-bold text-emerald-950 truncate">
+                          {selectedContestant.team
+                            ? `${selectedContestant.team.team_name} (${selectedContestant.team.team_leader_name || "Lead"})`
+                            : selectedContestant.students?.[0]?.student_name}
+                        </span>
+                        <span className="text-emerald-800 truncate hidden sm:inline">
+                          • {selectedContestant.institution_name}
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setSelectedRegId("")}
+                        className="text-emerald-700 hover:text-emerald-950 font-bold shrink-0"
+                      >
+                        Change
+                      </button>
+                    </div>
+                  )}
+
+                  {/* Clickable Search Results Roster */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-slate-50/40 max-h-64 overflow-y-auto divide-y divide-slate-200/80">
+                    {filteredContestants.length === 0 ? (
+                      <div className="p-5 text-center text-xs text-slate-500">
+                        No contestant matches &quot;{contestantSearchQuery}&quot;
+                        {assignSchoolFilter !== "ALL" ? " in the selected school" : ""}.
+                      </div>
+                    ) : (
+                      filteredContestants.map((r) => {
+                        const st = r.students?.[0];
+                        const isPresent = r.attendance_status === "PRESENT";
+                        const isSelected = r.id === selectedRegId;
+                        const displayName = r.team
+                          ? `${r.team.team_name} (Lead: ${r.team.team_leader_name || st?.student_name || "—"})`
+                          : st?.student_name || "—";
+
+                        return (
+                          <button
+                            key={r.id}
+                            type="button"
+                            onClick={() => setSelectedRegId(r.id)}
+                            className={`w-full text-left px-3.5 py-2.5 transition-colors flex items-center justify-between gap-3 cursor-pointer ${
+                              isSelected
+                                ? "bg-[#800000]/10 border-l-4 border-l-[#800000]"
+                                : "bg-white hover:bg-amber-50/60"
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5 min-w-0">
+                              <span
+                                className={`font-mono text-xs font-black px-2 py-0.5 rounded-md shrink-0 ${
+                                  isSelected
+                                    ? "bg-[#800000] text-amber-200"
+                                    : "bg-slate-900 text-white"
+                                }`}
+                              >
+                                {r.token_number || r.registration_code}
+                              </span>
+                              <div className="min-w-0">
+                                <div className="font-bold text-sm text-slate-900 truncate">
+                                  {displayName}
+                                </div>
+                                <div className="text-[11px] text-slate-500 truncate flex items-center gap-1.5">
+                                  <span>{st?.class_name || r.category_name}</span>
+                                  <span>•</span>
+                                  <span className="font-medium text-slate-700">{r.institution_name}</span>
+                                  {st?.parent_phone && (
+                                    <>
+                                      <span>•</span>
+                                      <span className="font-mono">{st.parent_phone}</span>
+                                    </>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            <span
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
+                                isPresent
+                                  ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
+                                  : "bg-slate-100 text-slate-600 border border-slate-200"
+                              }`}
+                            >
+                              {isPresent ? "Present" : "Registered"}
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
               )}
             </div>
 
