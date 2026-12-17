@@ -503,32 +503,22 @@ export function checkRegistrationAllowed(
   }
 
   // Case 2: Manually Closed Override
-  if (evaluated.override_type === "MANUALLY_CLOSED" || !evaluated.is_accepting_registrations) {
+  if (evaluated.override_type === "MANUALLY_CLOSED") {
     return {
       is_allowed: false,
       reason: `Registration Closed: ${evaluated.competition_name_english} was manually closed by administration. Reason: ${evaluated.override_reason || "Administrative directive."}`,
       status: "MANUALLY_CLOSED",
-      effective_cutoff_formatted: evaluated.effective_cutoff_time || "CLOSED",
+      effective_cutoff_formatted: "CLOSED",
       is_accepting_registrations: false,
     };
   }
 
-  // Case 3: Cutoff Timestamp Passed
-  if (evaluated.remaining_ms <= 0) {
-    return {
-      is_allowed: false,
-      reason: `Registration Closed: The registration deadline for ${evaluated.competition_name_english} has expired (Cutoff was ${evaluated.effective_cutoff_time} IST). New submissions are strictly rejected.`,
-      status: "CLOSED",
-      effective_cutoff_formatted: evaluated.effective_cutoff_time || "CLOSED",
-      is_accepting_registrations: false,
-    };
-  }
-
-  // Case 4: Registration is Open / Extended / Reopened
+  // Unlimited time window: Cutoff expiration no longer blocks registrations
   return {
     is_allowed: true,
-    status: evaluated.status,
-    effective_cutoff_formatted: `${evaluated.effective_cutoff_time} IST`,
+    reason: "Spot registration open anytime (no time limit).",
+    status: "OPEN",
+    effective_cutoff_formatted: "UNLIMITED TIME (NO CUTOFF)",
     is_accepting_registrations: true,
   };
 }

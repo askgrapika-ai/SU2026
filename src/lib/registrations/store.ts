@@ -500,16 +500,7 @@ export function createIndividualRegistration(
     };
   }
 
-  // 4b. Phase 9 Backend Cutoff Enforcement (Authoritative Server Deadline Check for Spot Registrations)
-  if (cutoffValidatorFn && input.registrationType !== "PRE_REGISTRATION") {
-    const cutoffCheck = cutoffValidatorFn(competition.id, (input as any).scheduleId);
-    if (!cutoffCheck.is_allowed) {
-      return {
-        success: false,
-        error: cutoffCheck.reason || `Registration Closed: The registration deadline for ${competition.name_english} has passed.`,
-      };
-    }
-  }
+  // 4b. Unlimited time window for Spot & Pre Registrations (cutoff time restriction removed)
 
   // 5. Generate Atomic Registration ID & Competition Token
   const newRegistrationCode = getNextRegistrationCode();
@@ -651,16 +642,7 @@ export function createGroupRegistration(
     }
   }
 
-  // 7b. Phase 9 Backend Cutoff Enforcement (Authoritative Server Deadline Check)
-  if (cutoffValidatorFn) {
-    const cutoffCheck = cutoffValidatorFn(competition.id, (input as any).scheduleId);
-    if (!cutoffCheck.is_allowed) {
-      return {
-        success: false,
-        error: cutoffCheck.reason || `Registration Closed: The registration deadline for ${competition.name_english} has passed.`,
-      };
-    }
-  }
+  // 7b. Unlimited time window for Spot & Group Registrations (cutoff time restriction removed)
 
   // 8. Generate atomic identifiers & Competition Token
   const newRegistrationCode = getNextRegistrationCode();
