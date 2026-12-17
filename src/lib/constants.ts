@@ -46,6 +46,11 @@ export const COMPETITION_TOKEN_PREFIXES: Record<string, string> = {
   "COMP-14": "PR", // Inspirational Song Dances (Prerana)
 };
 
+// Minimum starting token sequence per competition (so next issued token starts at floor + 1)
+export const COMPETITION_TOKEN_COUNTER_FLOORS: Record<string, number> = {
+  "COMP-01": 88, // Next Bhagavad Gita token starts at BG-89
+};
+
 export const COMPETITION_DEFAULT_TIMINGS: Record<
   string,
   {

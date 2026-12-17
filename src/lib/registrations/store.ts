@@ -91,6 +91,7 @@ export function getCompetitionById(idOrCode: string): Competition | undefined {
 
 import {
   COMPETITION_TOKEN_PREFIXES,
+  COMPETITION_TOKEN_COUNTER_FLOORS,
   DEFAULT_FESTIVAL_VENUE,
   DEFAULT_FESTIVAL_TIME,
   COMPETITION_DEFAULT_TIMINGS,
@@ -151,7 +152,8 @@ export function getNextCompetitionToken(competitionCodeOrId: string): string {
     if (!/^\d+$/.test(suffix)) return maximum;
     return Math.max(maximum, Number(suffix));
   }, 0);
-  const currentCount = Math.max(regStore.competitionTokenCounters[code] || 0, existingMaximum);
+  const floorCount = COMPETITION_TOKEN_COUNTER_FLOORS[code] || 0;
+  const currentCount = Math.max(regStore.competitionTokenCounters[code] || 0, existingMaximum, floorCount);
   const nextCount = currentCount + 1;
   regStore.competitionTokenCounters[code] = nextCount;
 
@@ -209,6 +211,12 @@ export function hydrateRegistrationsSnapshot(snap: {
   }
   if (snap.competitionTokenCounters) {
     regStore.competitionTokenCounters = { ...snap.competitionTokenCounters };
+  }
+  for (const [compCode, minFloor] of Object.entries(COMPETITION_TOKEN_COUNTER_FLOORS)) {
+    regStore.competitionTokenCounters[compCode] = Math.max(
+      regStore.competitionTokenCounters[compCode] || 0,
+      minFloor
+    );
   }
 }
 

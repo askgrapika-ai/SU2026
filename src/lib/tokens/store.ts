@@ -1,5 +1,5 @@
 import { EVENT_DAYS_LIST } from "@/lib/schedules/store";
-import { COMPETITION_TOKEN_PREFIXES } from "@/lib/constants";
+import { COMPETITION_TOKEN_PREFIXES, COMPETITION_TOKEN_COUNTER_FLOORS } from "@/lib/constants";
 import {
   ensureCompetitionTokenCounterAtLeast,
   getRegistrationsSnapshot,
@@ -135,10 +135,14 @@ export function createLocalTokens(input: {
   }
 
   const existing = tokenStore.tokens.filter((token) => token.competitionCode === input.competitionCode);
-  const maximum = existing.reduce((max, token) => {
+  const existingMaximum = existing.reduce((max, token) => {
     const suffix = Number(token.tokenNumber.match(/(\d+)$/)?.[1] || 0);
     return Math.max(max, suffix);
   }, 0);
+  const maximum = Math.max(
+    existingMaximum,
+    COMPETITION_TOKEN_COUNTER_FLOORS[input.competitionCode] || 0
+  );
   const competition = getCompetitionsSnapshot().competitions.find(
     (item) => item.competition_code === input.competitionCode
   );
