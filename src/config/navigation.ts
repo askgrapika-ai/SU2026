@@ -72,7 +72,15 @@ export const NAVIGATION_ITEMS: NavItem[] = [
     href: "/tokens",
     icon: Printer,
     subItems: [
-      { title: "Print Tokens", href: "/tokens/print" },
+      { title: "Token Dashboard", href: "/tokens" },
+      { title: "Token Generation", href: "/tokens/generation" },
+      { title: "Token Assignment", href: "/tokens/assignment" },
+      { title: "Thermal Token Printing", href: "/tokens/print" },
+      { title: "Token Inventory", href: "/tokens/inventory" },
+      { title: "Token Search", href: "/tokens/search" },
+      { title: "Token Corrections", href: "/tokens/corrections" },
+      { title: "Token Reports", href: "/tokens/reports" },
+      { title: "Token Settings", href: "/tokens/settings" },
     ],
   },
   {

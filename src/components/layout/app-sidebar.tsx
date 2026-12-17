@@ -7,6 +7,8 @@ import { ChevronDown, ChevronRight, X, ShieldAlert } from "lucide-react";
 import { NAVIGATION_ITEMS } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 import { UserProfile } from "@/types/auth";
+import { PermissionAction, RoleName } from "@/types/auth";
+import { ROLE_DEFAULT_PERMISSIONS } from "@/lib/auth/permissions";
 import {
   Tooltip,
   TooltipContent,
@@ -40,6 +42,23 @@ export function AppSidebar({
   }, []);
 
   const role = currentUser?.role;
+  const tokenSubItemActions: Record<string, PermissionAction> = {
+    "/tokens": "view",
+    "/tokens/generation": "create",
+    "/tokens/assignment": "assign",
+    "/tokens/print": "print",
+    "/tokens/inventory": "view",
+    "/tokens/search": "view",
+    "/tokens/corrections": "reassign",
+    "/tokens/reports": "view",
+    "/tokens/settings": "configure",
+  };
+  const canSeeTokenRoute = (currentRole: RoleName, href: string) => {
+    const action = tokenSubItemActions[href];
+    return action
+      ? ROLE_DEFAULT_PERMISSIONS[currentRole]["Token Management"][action]
+      : false;
+  };
 
   // Role-based visibility filtering
   const visibleNavItems = NAVIGATION_ITEMS.filter((item) => {
@@ -75,6 +94,12 @@ export function AppSidebar({
       return {
         ...item,
         subItems: item.subItems?.filter((sub) => sub.href === "/tokens/print"),
+      };
+    }
+    if (role && item.href === "/tokens") {
+      return {
+        ...item,
+        subItems: item.subItems?.filter((sub) => canSeeTokenRoute(role, sub.href)),
       };
     }
     if (role === "live_manager" && item.href === "/event") {

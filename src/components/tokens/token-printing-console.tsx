@@ -14,6 +14,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { getTokenPrintDataAction } from "@/lib/tokens/actions";
+import {
+  getTokenPrintSettingsAction,
+  recordTokenPrintJobAction,
+  updateTokenSettingsAction,
+} from "@/lib/tokens/management-actions";
 import { TokenPrintData, TokenPrintRecord } from "@/types/token-printing";
 
 type SortKey =
@@ -38,7 +43,6 @@ interface ThermalSettings {
   competitionLanguage: CompetitionLanguage;
 }
 
-const SETTINGS_STORAGE_KEY = "bsu_token_thermal_print_settings_v1";
 const DEFAULT_SETTINGS: ThermalSettings = {
   paperWidth: 80,
   textSize: 9,
@@ -153,40 +157,6 @@ function ThermalTickets({
   );
 }
 
-function loadSavedSettings(): ThermalSettings {
-  const stored = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
-  if (!stored) return DEFAULT_SETTINGS;
-
-  const parsed = JSON.parse(stored) as Partial<ThermalSettings>;
-  return {
-    paperWidth: parsed.paperWidth === 58 ? 58 : 80,
-    textSize:
-      typeof parsed.textSize === "number" && parsed.textSize >= 7 && parsed.textSize <= 14
-        ? parsed.textSize
-        : DEFAULT_SETTINGS.textSize,
-    tokenNumberSize:
-      typeof parsed.tokenNumberSize === "number" &&
-      parsed.tokenNumberSize >= 16 &&
-      parsed.tokenNumberSize <= 60
-        ? parsed.tokenNumberSize
-        : DEFAULT_SETTINGS.tokenNumberSize,
-    ticketSpacing:
-      typeof parsed.ticketSpacing === "number" &&
-      parsed.ticketSpacing >= 0 &&
-      parsed.ticketSpacing <= 8
-        ? parsed.ticketSpacing
-        : DEFAULT_SETTINGS.ticketSpacing,
-    showVenue: parsed.showVenue ?? DEFAULT_SETTINGS.showVenue,
-    showOrganizer: parsed.showOrganizer ?? DEFAULT_SETTINGS.showOrganizer,
-    competitionLanguage:
-      parsed.competitionLanguage === "english" ||
-      parsed.competitionLanguage === "telugu" ||
-      parsed.competitionLanguage === "both"
-        ? parsed.competitionLanguage
-        : DEFAULT_SETTINGS.competitionLanguage,
-  };
-}
-
 export function TokenPrintingConsole() {
   const [data, setData] = useState<TokenPrintData | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -202,6 +172,7 @@ export function TokenPrintingConsole() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [settings, setSettings] = useState<ThermalSettings>(DEFAULT_SETTINGS);
   const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [canConfigureSettings, setCanConfigureSettings] = useState(false);
   const [settingsError, setSettingsError] = useState("");
   const [previewRecords, setPreviewRecords] = useState<TokenPrintRecord[] | null>(null);
   const [confirmationRecords, setConfirmationRecords] = useState<TokenPrintRecord[] | null>(null);
@@ -210,6 +181,8 @@ export function TokenPrintingConsole() {
   const [batchIndex, setBatchIndex] = useState(0);
   const [batchComplete, setBatchComplete] = useState(false);
   const [jobComplete, setJobComplete] = useState(false);
+  const [recordingPrintJob, setRecordingPrintJob] = useState(false);
+  const [printJobError, setPrintJobError] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -232,26 +205,44 @@ export function TokenPrintingConsole() {
   }, []);
 
   useEffect(() => {
-    try {
-      setSettings(loadSavedSettings());
-    } catch (error) {
-      console.error("Failed to load saved thermal print settings:", error);
-      setSettingsError("Saved print settings could not be loaded. Defaults are being used.");
-    } finally {
-      setSettingsLoaded(true);
-    }
+    let active = true;
+    getTokenPrintSettingsAction()
+      .then((result) => {
+        if (!active) return;
+        if (result.success) {
+          setSettings(result.settings);
+          setCanConfigureSettings(result.canConfigure);
+        } else {
+          setSettingsError(result.error);
+        }
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to load token print settings:", error);
+        if (active) setSettingsError("Saved print settings could not be loaded.");
+      })
+      .finally(() => {
+        if (active) setSettingsLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
 
   useEffect(() => {
-    if (!settingsLoaded) return;
-    try {
-      window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
-      setSettingsError("");
-    } catch (error) {
-      console.error("Failed to save thermal print settings:", error);
-      setSettingsError("Print settings could not be saved in this browser.");
-    }
-  }, [settings, settingsLoaded]);
+    if (!settingsLoaded || !canConfigureSettings) return;
+    const timer = window.setTimeout(() => {
+      updateTokenSettingsAction(settings)
+        .then((result) => {
+          if (result.success) setSettingsError("");
+          else setSettingsError(result.error);
+        })
+        .catch((error: unknown) => {
+          console.error("Failed to save token print settings:", error);
+          setSettingsError("Print settings could not be saved.");
+        });
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [settings, settingsLoaded, canConfigureSettings]);
 
   const filteredRecords = useMemo(() => {
     const participant = participantQuery.trim().toLocaleLowerCase();
@@ -364,13 +355,36 @@ export function TokenPrintingConsole() {
   const requestPrint = (records: TokenPrintRecord[]) => {
     const unique = uniqueRecords(records);
     if (unique.length) {
+      setPrintJobError("");
       setPreviewRecords(unique.slice(0, 3));
       setConfirmationRecords(unique);
     }
   };
 
-  const confirmPrint = () => {
+  const confirmPrint = async () => {
     if (!confirmationRecordsUnique.length) return;
+    setRecordingPrintJob(true);
+    setPrintJobError("");
+    try {
+      const result = await recordTokenPrintJobAction({
+        printType: "ORIGINAL",
+        records: confirmationRecordsUnique.map((record) => ({
+          recordId: record.recordId,
+          registrationId: record.registrationId,
+          tokenNumber: record.tokenNumber,
+        })),
+      });
+      if (!result.success) {
+        setPrintJobError(result.error);
+        return;
+      }
+    } catch (error) {
+      console.error("Failed to record token print request:", error);
+      setPrintJobError("The print request could not be recorded. Nothing was sent to the printer.");
+      return;
+    } finally {
+      setRecordingPrintJob(false);
+    }
     setPrintJobRecords(confirmationRecordsUnique);
     setBatchIndex(0);
     setBatchComplete(false);
@@ -681,37 +695,40 @@ export function TokenPrintingConsole() {
           <h2 className="mb-3 text-sm font-bold text-ink-primary">Thermal printer settings</h2>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <label className="space-y-1 text-xs font-medium text-ink-secondary">Paper width
-              <select className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-ink-primary" value={settings.paperWidth} onChange={(event) => setSettings((current) => ({ ...current, paperWidth: Number(event.target.value) as PaperWidth }))}>
+              <select disabled={!canConfigureSettings} className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-ink-primary disabled:opacity-60" value={settings.paperWidth} onChange={(event) => setSettings((current) => ({ ...current, paperWidth: Number(event.target.value) as PaperWidth }))}>
                 <option value={80}>80mm</option>
                 <option value={58}>58mm</option>
               </select>
             </label>
             <label className="space-y-1 text-xs font-medium text-ink-secondary">Text size (pt)
-              <Input type="number" min={7} max={14} value={settings.textSize} onChange={(event) => updateNumericSetting("textSize", event.target.value, 7, 14)} />
+              <Input disabled={!canConfigureSettings} type="number" min={7} max={14} value={settings.textSize} onChange={(event) => updateNumericSetting("textSize", event.target.value, 7, 14)} />
             </label>
             <label className="space-y-1 text-xs font-medium text-ink-secondary">Token number size (pt)
-              <Input type="number" min={16} max={60} value={settings.tokenNumberSize} onChange={(event) => updateNumericSetting("tokenNumberSize", event.target.value, 16, 60)} />
+              <Input disabled={!canConfigureSettings} type="number" min={16} max={60} value={settings.tokenNumberSize} onChange={(event) => updateNumericSetting("tokenNumberSize", event.target.value, 16, 60)} />
             </label>
             <label className="space-y-1 text-xs font-medium text-ink-secondary">Slip spacing (mm)
-              <Input type="number" min={0} max={8} value={settings.ticketSpacing} onChange={(event) => updateNumericSetting("ticketSpacing", event.target.value, 0, 8)} />
+              <Input disabled={!canConfigureSettings} type="number" min={0} max={8} value={settings.ticketSpacing} onChange={(event) => updateNumericSetting("ticketSpacing", event.target.value, 0, 8)} />
             </label>
             <label className="space-y-1 text-xs font-medium text-ink-secondary">Competition language
-              <select className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-ink-primary" value={settings.competitionLanguage} onChange={(event) => setSettings((current) => ({ ...current, competitionLanguage: event.target.value as CompetitionLanguage }))}>
+              <select disabled={!canConfigureSettings} className="h-10 w-full rounded-lg border border-border bg-white px-3 text-sm text-ink-primary disabled:opacity-60" value={settings.competitionLanguage} onChange={(event) => setSettings((current) => ({ ...current, competitionLanguage: event.target.value as CompetitionLanguage }))}>
                 <option value="both">English and Telugu</option>
                 <option value="english">English</option>
                 <option value="telugu">Telugu</option>
               </select>
             </label>
             <label className="flex items-center gap-2 pt-5 text-xs font-medium text-ink-secondary">
-              <input type="checkbox" checked={settings.showVenue} onChange={(event) => setSettings((current) => ({ ...current, showVenue: event.target.checked }))} />
+              <input type="checkbox" disabled={!canConfigureSettings} checked={settings.showVenue} onChange={(event) => setSettings((current) => ({ ...current, showVenue: event.target.checked }))} />
               Display venue when available
             </label>
             <label className="flex items-center gap-2 pt-5 text-xs font-medium text-ink-secondary">
-              <input type="checkbox" checked={settings.showOrganizer} onChange={(event) => setSettings((current) => ({ ...current, showOrganizer: event.target.checked }))} />
+              <input type="checkbox" disabled={!canConfigureSettings} checked={settings.showOrganizer} onChange={(event) => setSettings((current) => ({ ...current, showOrganizer: event.target.checked }))} />
               Display organizer footer
             </label>
           </div>
-          <p className="mt-3 text-[11px] text-ink-secondary">Settings save automatically in this browser. Telugu rendering uses installed browser/OS fonts (Nirmala UI or Noto Sans Telugu recommended).</p>
+          <p className="mt-3 text-[11px] text-ink-secondary">
+            {canConfigureSettings ? "Settings save automatically for the organizing team." : "Only administrators can change shared print settings."}
+            {" "}Telugu rendering uses installed browser/OS fonts (Nirmala UI or Noto Sans Telugu recommended).
+          </p>
           {settingsError && <p role="alert" className="mt-2 text-xs text-amber-800">{settingsError}</p>}
         </section>
 
@@ -795,7 +812,10 @@ export function TokenPrintingConsole() {
                 </p>
                 <div className="mt-5 flex justify-end gap-2">
                   <Button type="button" variant="outline" onClick={() => setConfirmationRecords(null)}>Cancel</Button>
-                  <Button type="button" onClick={confirmPrint}><Printer className="mr-1.5 h-4 w-4" /> Confirm and print</Button>
+                  {printJobError && <p role="alert" className="text-sm text-red-700">{printJobError}</p>}
+                  <Button type="button" onClick={() => void confirmPrint()} disabled={recordingPrintJob}>
+                    <Printer className="mr-1.5 h-4 w-4" /> {recordingPrintJob ? "Recording print request…" : "Confirm and print"}
+                  </Button>
                 </div>
               </>
             )}

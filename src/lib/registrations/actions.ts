@@ -456,8 +456,140 @@ function interleaveRegistrationsBySchool(
   return rotated;
 }
 
+function toIstDateString(isoStr?: string | null): string {
+  if (!isoStr) return "";
+  const d = new Date(isoStr);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Kolkata",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+function getTodayIstDateString(): string {
+  return toIstDateString(new Date().toISOString());
+}
+
+export interface JudgeCallingSheetGroup {
+  competition: Competition;
+  registrations: Registration[];
+  venueName: string;
+  scheduledTime: string;
+  totalParticipants: number;
+  presentCount: number;
+  absentCount: number;
+  unmarkedCount: number;
+}
+
+function buildCallingSheetForCompetition(
+  comp: Competition,
+  allConfirmedRegs: Registration[],
+  schedulesList: ReturnType<typeof getSchedules>["schedules"],
+  venues: ReturnType<typeof getVenues>["venues"],
+  options: {
+    presentOnly?: boolean;
+    eventDay?: number;
+    categoryName?: string;
+    sortMode: "SCHOOL_ROTATED" | "TOKEN";
+    registrationType: "ALL" | "PRE_REGISTRATION" | "SPOT_REGISTRATION";
+    targetDateIst: string; // "" when no date filter ("ALL"), else YYYY-MM-DD
+  }
+) {
+  let baseMatching = allConfirmedRegs.filter(
+    (r) => r.competition_code === comp.competition_code || r.competition_id === comp.id
+  );
+
+  if (options.eventDay) {
+    baseMatching = baseMatching.filter((r) => r.event_day === options.eventDay);
+  }
+
+  if (options.registrationType !== "ALL") {
+    baseMatching = baseMatching.filter(
+      (r) => r.registration_type === options.registrationType
+    );
+  }
+
+  if (options.targetDateIst) {
+    baseMatching = baseMatching.filter(
+      (r) => toIstDateString(r.registered_at) === options.targetDateIst
+    );
+  }
+
+  const categoryCounts: Record<string, number> = {};
+  for (const cat of STUDENT_CATEGORIES) {
+    categoryCounts[cat.name] = baseMatching.filter(
+      (r) =>
+        r.category_name.toLowerCase() === cat.name.toLowerCase() ||
+        r.students?.[0]?.category_name?.toLowerCase() === cat.name.toLowerCase()
+    ).length;
+  }
+
+  let matching = [...baseMatching];
+
+  if (options.categoryName && options.categoryName !== "ALL") {
+    const targetCat = options.categoryName.trim().toLowerCase();
+    matching = matching.filter(
+      (r) =>
+        r.category_name.toLowerCase() === targetCat ||
+        r.students?.[0]?.category_name?.toLowerCase() === targetCat
+    );
+  }
+
+  const presentCount = matching.filter((r) => r.attendance_status === "PRESENT").length;
+  const absentCount = matching.filter((r) => r.attendance_status === "ABSENT").length;
+  const unmarkedCount = matching.filter(
+    (r) => !r.attendance_status || r.attendance_status === "NOT_ARRIVED"
+  ).length;
+
+  if (options.presentOnly) {
+    matching = matching.filter((r) => r.attendance_status === "PRESENT");
+  }
+
+  // Sort deterministically by assigned token number first
+  matching.sort((a, b) => {
+    const tokenA = a.token_number || a.registration_code;
+    const tokenB = b.token_number || b.registration_code;
+    return tokenA.localeCompare(tokenB, undefined, { numeric: true });
+  });
+
+  if (options.sortMode === "SCHOOL_ROTATED") {
+    matching = interleaveRegistrationsBySchool(matching, 2);
+  }
+
+  const matchedSched = schedulesList.find(
+    (s) =>
+      s.status !== "CANCELLED" &&
+      (s.competition_id === comp.id || s.competition_code === comp.competition_code)
+  );
+  const compMeta = COMPETITION_DEFAULT_TIMINGS[comp.competition_code];
+  const assignedVenue = venues.find((v) => v.id === (comp as any).venue_id);
+
+  const venueName =
+    matchedSched?.venue_name ||
+    assignedVenue?.venue_name ||
+    compMeta?.venueName ||
+    DEFAULT_FESTIVAL_VENUE;
+  const scheduledTime = matchedSched
+    ? `${formatTime24To12(matchedSched.start_time)} – ${formatTime24To12(matchedSched.end_time)}`
+    : compMeta?.label || DEFAULT_FESTIVAL_TIME;
+
+  return {
+    competition: comp,
+    registrations: matching,
+    venueName,
+    scheduledTime,
+    totalParticipants: matching.length,
+    presentCount,
+    absentCount,
+    unmarkedCount,
+    categoryCounts,
+  };
+}
+
 /**
- * Server Action: Get Judge Calling Sheet Data for a Competition
+ * Server Action: Get Judge Calling Sheet Data for one Competition or ALL Competitions combined
  */
 export async function getJudgeCallingSheetAction(
   competitionIdOrCode: string,
@@ -466,11 +598,14 @@ export async function getJudgeCallingSheetAction(
     eventDay?: number;
     categoryName?: string;
     sortMode?: "SCHOOL_ROTATED" | "TOKEN";
+    registrationType?: "ALL" | "PRE_REGISTRATION" | "SPOT_REGISTRATION";
+    registeredDate?: string; // "TODAY" | "ALL" | "YYYY-MM-DD"
   }
 ): Promise<{
   success: boolean;
   competition?: Competition;
   registrations: Registration[];
+  groups?: JudgeCallingSheetGroup[];
   venueName: string;
   scheduledTime: string;
   totalParticipants: number;
@@ -478,8 +613,92 @@ export async function getJudgeCallingSheetAction(
   absentCount: number;
   unmarkedCount: number;
   categoryCounts?: Record<string, number>;
+  todayIstDate?: string;
+  resolvedDateIst?: string;
 }> {
   await ensureAppStateHydrated();
+  const todayIst = getTodayIstDateString();
+  const sortMode = options?.sortMode || "SCHOOL_ROTATED";
+  const registrationType = options?.registrationType || "ALL";
+
+  let targetDateIst = "";
+  if (options?.registeredDate && options.registeredDate !== "ALL") {
+    targetDateIst =
+      options.registeredDate === "TODAY" ? todayIst : options.registeredDate.trim();
+  }
+
+  const allConfirmed = getRegistrations({
+    status: "CONFIRMED",
+    pageSize: 5000,
+  }).data;
+  const schedulesList = getSchedules({ limit: 100 }).schedules;
+  const venues = getVenues({ limit: 100 }).venues;
+
+  // Combined Mode across ALL competitions (skips competitions with 0 matching entries)
+  if (competitionIdOrCode === "ALL_COMPETITIONS") {
+    const comps = getCompetitions().filter(
+      (c) => !options?.eventDay || c.event_day === options.eventDay
+    );
+
+    const groups: JudgeCallingSheetGroup[] = [];
+    const combinedRegs: Registration[] = [];
+    const combinedCatCounts: Record<string, number> = {};
+    for (const cat of STUDENT_CATEGORIES) {
+      combinedCatCounts[cat.name] = 0;
+    }
+
+    let totalPresent = 0;
+    let totalAbsent = 0;
+    let totalUnmarked = 0;
+
+    for (const c of comps) {
+      const built = buildCallingSheetForCompetition(c, allConfirmed, schedulesList, venues, {
+        presentOnly: options?.presentOnly,
+        eventDay: options?.eventDay,
+        categoryName: options?.categoryName,
+        sortMode,
+        registrationType,
+        targetDateIst,
+      });
+
+      for (const cat of STUDENT_CATEGORIES) {
+        combinedCatCounts[cat.name] += built.categoryCounts[cat.name] || 0;
+      }
+
+      if (built.registrations.length > 0) {
+        groups.push({
+          competition: built.competition,
+          registrations: built.registrations,
+          venueName: built.venueName,
+          scheduledTime: built.scheduledTime,
+          totalParticipants: built.totalParticipants,
+          presentCount: built.presentCount,
+          absentCount: built.absentCount,
+          unmarkedCount: built.unmarkedCount,
+        });
+        combinedRegs.push(...built.registrations);
+        totalPresent += built.presentCount;
+        totalAbsent += built.absentCount;
+        totalUnmarked += built.unmarkedCount;
+      }
+    }
+
+    return {
+      success: true,
+      registrations: combinedRegs,
+      groups,
+      venueName: `${groups.length} Venue${groups.length === 1 ? "" : "s"} / Stages`,
+      scheduledTime: options?.eventDay ? `Day ${options.eventDay} Schedule` : "All Days Schedule",
+      totalParticipants: combinedRegs.length,
+      presentCount: totalPresent,
+      absentCount: totalAbsent,
+      unmarkedCount: totalUnmarked,
+      categoryCounts: combinedCatCounts,
+      todayIstDate: todayIst,
+      resolvedDateIst: targetDateIst,
+    };
+  }
+
   const comp = getCompetitionById(competitionIdOrCode);
   if (!comp) {
     return {
@@ -492,94 +711,25 @@ export async function getJudgeCallingSheetAction(
       absentCount: 0,
       unmarkedCount: 0,
       categoryCounts: {},
+      todayIstDate: todayIst,
+      resolvedDateIst: targetDateIst,
     };
   }
 
-  // Get all confirmed registrations for this competition
-  const allRegs = getRegistrations({
-    competitionId: comp.id,
-    status: "CONFIRMED",
-    pageSize: 5000,
-  }).data;
-
-  let matching = allRegs.filter(
-    (r) => r.competition_code === comp.competition_code || r.competition_id === comp.id
-  );
-
-  if (options?.eventDay) {
-    matching = matching.filter((r) => r.event_day === options.eventDay);
-  }
-
-  const categoryCounts: Record<string, number> = {};
-  for (const cat of STUDENT_CATEGORIES) {
-    categoryCounts[cat.name] = matching.filter(
-      (r) =>
-        r.category_name.toLowerCase() === cat.name.toLowerCase() ||
-        r.students?.[0]?.category_name?.toLowerCase() === cat.name.toLowerCase()
-    ).length;
-  }
-
-  if (options?.categoryName && options.categoryName !== "ALL") {
-    const targetCat = options.categoryName.trim().toLowerCase();
-    matching = matching.filter(
-      (r) =>
-        r.category_name.toLowerCase() === targetCat ||
-        r.students?.[0]?.category_name?.toLowerCase() === targetCat
-    );
-  }
-
-  const presentCount = matching.filter((r) => r.attendance_status === "PRESENT").length;
-  const absentCount = matching.filter((r) => r.attendance_status === "ABSENT").length;
-  const unmarkedCount = matching.filter((r) => !r.attendance_status || r.attendance_status === "NOT_ARRIVED").length;
-
-  if (options?.presentOnly) {
-    matching = matching.filter((r) => r.attendance_status === "PRESENT");
-  }
-
-  // Sort deterministically by assigned token number first
-  matching.sort((a, b) => {
-    const tokenA = a.token_number || a.registration_code;
-    const tokenB = b.token_number || b.registration_code;
-    return tokenA.localeCompare(tokenB, undefined, { numeric: true });
+  const built = buildCallingSheetForCompetition(comp, allConfirmed, schedulesList, venues, {
+    presentOnly: options?.presentOnly,
+    eventDay: options?.eventDay,
+    categoryName: options?.categoryName,
+    sortMode,
+    registrationType,
+    targetDateIst,
   });
-
-  // Apply School-Rotated (2 per school per round) calling order unless TOKEN order is explicitly chosen
-  const sortMode = options?.sortMode || "SCHOOL_ROTATED";
-  if (sortMode === "SCHOOL_ROTATED") {
-    matching = interleaveRegistrationsBySchool(matching, 2);
-  }
-
-  // Resolve actual schedule slot timing & venue
-  const schedulesList = getSchedules({ limit: 100 }).schedules;
-  const matchedSched = schedulesList.find(
-    (s) =>
-      s.status !== "CANCELLED" &&
-      (s.competition_id === comp.id || s.competition_code === comp.competition_code)
-  );
-  const compMeta = COMPETITION_DEFAULT_TIMINGS[comp.competition_code];
-
-  const venues = getVenues({ limit: 100 }).venues;
-  const assignedVenue = venues.find((v) => v.id === (comp as any).venue_id);
-  const venueName =
-    matchedSched?.venue_name ||
-    assignedVenue?.venue_name ||
-    compMeta?.venueName ||
-    DEFAULT_FESTIVAL_VENUE;
-  const scheduledTime = matchedSched
-    ? `${formatTime24To12(matchedSched.start_time)} – ${formatTime24To12(matchedSched.end_time)}`
-    : compMeta?.label || DEFAULT_FESTIVAL_TIME;
 
   return {
     success: true,
-    competition: comp,
-    registrations: matching,
-    venueName,
-    scheduledTime,
-    totalParticipants: matching.length,
-    presentCount,
-    absentCount,
-    unmarkedCount,
-    categoryCounts,
+    ...built,
+    todayIstDate: todayIst,
+    resolvedDateIst: targetDateIst,
   };
 }
 

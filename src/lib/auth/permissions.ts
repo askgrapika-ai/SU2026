@@ -20,6 +20,7 @@ export const MODULE_NAMES: ModuleName[] = [
   "Reports & Analytics",
   "User Management",
   "Settings",
+  "Token Management",
   "Activity Logs",
 ];
 
@@ -31,6 +32,11 @@ export const PERMISSION_ACTIONS: PermissionAction[] = [
   "import",
   "export",
   "manage",
+  "assign",
+  "print",
+  "reassign",
+  "void",
+  "configure",
 ];
 
 /**
@@ -47,6 +53,11 @@ export function createEmptyPermissionMatrix(): PermissionMatrix {
       import: false,
       export: false,
       manage: false,
+      assign: false,
+      print: false,
+      reassign: false,
+      void: false,
+      configure: false,
     };
   }
   return matrix as PermissionMatrix;
@@ -93,6 +104,16 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix["Live Management"].manage = true;
     matrix["Reports & Analytics"].view = true;
     matrix["Reports & Analytics"].export = true;
+    matrix["Token Management"].view = true;
+    matrix["Token Management"].create = true;
+    matrix["Token Management"].edit = true;
+    matrix["Token Management"].assign = true;
+    matrix["Token Management"].print = true;
+    matrix["Token Management"].reassign = true;
+    matrix["Token Management"].void = true;
+    matrix["Token Management"].export = true;
+    matrix["Token Management"].manage = true;
+    matrix["Token Management"].configure = true;
     matrix["User Management"].view = true;
     matrix["Activity Logs"].view = true;
     matrix.Settings.view = true;
@@ -115,6 +136,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix.Registrations.export = true;
     matrix.Attendance.view = true;
     matrix["Reports & Analytics"].view = true;
+    matrix["Token Management"].view = true;
+    matrix["Token Management"].assign = true;
+    matrix["Token Management"].print = true;
     return matrix;
   })(),
 
@@ -156,6 +180,7 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix.Competitions.view = true;
     matrix["Event Management"].view = true;
     matrix["Reports & Analytics"].view = true;
+    matrix["Token Management"].view = true;
     return matrix;
   })(),
 
@@ -174,6 +199,9 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     matrix.Registrations.export = true;
     matrix.Attendance.view = true;
     matrix["Reports & Analytics"].view = true;
+    matrix["Token Management"].view = true;
+    matrix["Token Management"].assign = true;
+    matrix["Token Management"].print = true;
     return matrix;
   })(),
 
@@ -181,6 +209,8 @@ export const ROLE_DEFAULT_PERMISSIONS: Record<RoleName, PermissionMatrix> = {
     const matrix = createEmptyPermissionMatrix();
     matrix.Dashboard.view = true;
     matrix["Reports & Analytics"].view = true;
+    matrix["Token Management"].view = true;
+    matrix["Token Management"].print = true;
     return matrix;
   })(),
 

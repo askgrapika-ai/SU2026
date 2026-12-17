@@ -1,5 +1,6 @@
 export interface TokenPrintRecord {
   recordId: string;
+  tokenId?: string;
   registrationId: string;
   tokenNumber: string;
   participantName: string;

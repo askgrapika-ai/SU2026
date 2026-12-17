@@ -22,7 +22,12 @@ export type PermissionAction =
   | "delete"
   | "import"
   | "export"
-  | "manage";
+  | "manage"
+  | "assign"
+  | "print"
+  | "reassign"
+  | "void"
+  | "configure";
 
 export type ModuleName =
   | "Dashboard"
@@ -37,6 +42,7 @@ export type ModuleName =
   | "Reports & Analytics"
   | "User Management"
   | "Settings"
+  | "Token Management"
   | "Activity Logs";
 
 export interface UserProfile {

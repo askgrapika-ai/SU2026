@@ -8,6 +8,8 @@ import { getCurrentUser } from "@/lib/auth/server";
 import { canPrintTokens } from "@/lib/tokens/access";
 import { EVENT_DAYS_LIST } from "@/lib/schedules/store";
 import { TokenPrintData } from "@/types/token-printing";
+import { getPersistenceMode } from "@/lib/persistence/cloud-store";
+import { getTokenAdminClient } from "@/lib/tokens/database";
 
 export async function getTokenPrintDataAction(): Promise<
   { success: true; data: TokenPrintData } | { success: false; error: string }
@@ -21,6 +23,22 @@ export async function getTokenPrintDataAction(): Promise<
     await ensureAppStateHydrated();
 
     const registrations = getRegistrationsSnapshot().registrations;
+    let activeAssignmentsByRegistration = new Map<string, { token_number: string }>();
+    if (getPersistenceMode() === "SUPABASE_CLOUD") {
+      const { data, error } = await getTokenAdminClient()
+        .from("token_active_assignments")
+        .select("registration_id,token_number")
+        .eq("registration_status", "CONFIRMED");
+      if (error) {
+        throw new Error(`Failed to load assigned participant tokens: ${error.message}`);
+      }
+      activeAssignmentsByRegistration = new Map(
+        (data || []).map((assignment) => [
+          assignment.registration_id,
+          { token_number: assignment.token_number },
+        ])
+      );
+    }
     const competitionSnapshot = getCompetitionsSnapshot();
     const competitionsById = new Map(
       competitionSnapshot.competitions.map((competition) => [competition.id, competition])
@@ -40,7 +58,11 @@ export async function getTokenPrintDataAction(): Promise<
 
     const seenTokens = new Set<string>();
     const records = registrations.flatMap((registration) => {
-      const tokenNumber = registration.token_number?.trim();
+      const tokenNumber = (
+        getPersistenceMode() === "SUPABASE_CLOUD"
+          ? activeAssignmentsByRegistration.get(registration.id)?.token_number
+          : registration.token_number
+      )?.trim();
       const students = registration.students || [];
       if (
         !tokenNumber ||
@@ -140,6 +162,12 @@ export async function getTokenPrintDataAction(): Promise<
     };
   } catch (error) {
     console.error("getTokenPrintDataAction error:", error);
-    return { success: false, error: "Failed to load assigned participant tokens." };
+    return {
+      success: false,
+      error:
+        error instanceof Error
+          ? error.message
+          : "Failed to load assigned participant tokens.",
+    };
   }
 }

@@ -46,6 +46,10 @@ import {
   hydrateSchedulesSnapshot,
 } from "@/lib/schedules/store";
 import { resetAttendanceStore } from "@/lib/attendance/store";
+import {
+  getTokenStateSnapshot,
+  hydrateTokenStateSnapshot,
+} from "@/lib/tokens/store";
 
 export type StateSliceKey =
   | "institutions"
@@ -55,7 +59,8 @@ export type StateSliceKey =
   | "live"
   | "display"
   | "competitions"
-  | "schedules";
+  | "schedules"
+  | "tokens";
 
 // Re-hydrate from Supabase every 3 seconds if idle in serverless so multi-user desks stay in sync
 const HYDRATION_TTL_MS = 3000;
@@ -90,6 +95,9 @@ export async function ensureAppStateHydrated(force = false): Promise<void> {
         if (allSlices.live) hydrateLiveSnapshot(allSlices.live);
         if (allSlices.display) hydrateDisplaySnapshot(allSlices.display);
         if (allSlices.competitions) hydrateCompetitionsSnapshot(allSlices.competitions);
+        if (mode === "LOCAL_DISK" && allSlices.tokens) {
+          hydrateTokenStateSnapshot(allSlices.tokens);
+        }
         if (allSlices.schedules) {
           hydrateSchedulesSnapshot(allSlices.schedules);
         } else {
@@ -114,29 +122,43 @@ export async function persistAppState(slices: StateSliceKey[]): Promise<void> {
   if (mode === "EPHEMERAL_MEMORY") return;
 
   const runtime = getRuntimeHydrationMeta();
-  const tasks: Promise<boolean>[] = [];
+  const tasks: Array<() => Promise<boolean>> = [];
 
   for (const key of slices) {
     if (key === "institutions") {
-      tasks.push(saveStateSlice("institutions", getInstitutionsSnapshot()));
+      tasks.push(() => saveStateSlice("institutions", getInstitutionsSnapshot()));
     } else if (key === "students") {
-      tasks.push(saveStateSlice("students", getStudentsSnapshot()));
+      tasks.push(() => saveStateSlice("students", getStudentsSnapshot()));
     } else if (key === "registrations") {
-      tasks.push(saveStateSlice("registrations", getRegistrationsSnapshot()));
+      tasks.push(() => saveStateSlice("registrations", getRegistrationsSnapshot()));
     } else if (key === "winners") {
-      tasks.push(saveStateSlice("winners", getWinnersSnapshot()));
+      tasks.push(() => saveStateSlice("winners", getWinnersSnapshot()));
     } else if (key === "live") {
-      tasks.push(saveStateSlice("live", getLiveSnapshot()));
+      tasks.push(() => saveStateSlice("live", getLiveSnapshot()));
     } else if (key === "display") {
-      tasks.push(saveStateSlice("display", getDisplaySnapshot()));
+      tasks.push(() => saveStateSlice("display", getDisplaySnapshot()));
     } else if (key === "competitions") {
-      tasks.push(saveStateSlice("competitions", getCompetitionsSnapshot()));
+      tasks.push(() => saveStateSlice("competitions", getCompetitionsSnapshot()));
     } else if (key === "schedules") {
-      tasks.push(saveStateSlice("schedules", getSchedulesSnapshot()));
+      tasks.push(() => saveStateSlice("schedules", getSchedulesSnapshot()));
+    } else if (key === "tokens") {
+      if (mode === "LOCAL_DISK") {
+        tasks.push(() => saveStateSlice("tokens", getTokenStateSnapshot()));
+      }
     }
   }
 
-  await Promise.all(tasks);
+  const results: boolean[] = [];
+  if (mode === "LOCAL_DISK") {
+    for (const task of tasks) {
+      results.push(await task());
+    }
+  } else {
+    results.push(...(await Promise.all(tasks.map((task) => task()))));
+  }
+  if (results.some((saved) => !saved)) {
+    throw new Error("One or more application state slices could not be persisted.");
+  }
   runtime.hydratedAtMs = Date.now();
   if (mode === "LOCAL_DISK") runtime.localLoaded = true;
 }
@@ -167,5 +189,6 @@ export function exportFullBackupJson() {
     winners: getWinnersSnapshot(),
     live: getLiveSnapshot(),
     display: getDisplaySnapshot(),
+    tokens: getTokenStateSnapshot(),
   };
 }

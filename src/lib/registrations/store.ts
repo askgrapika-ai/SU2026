@@ -137,11 +137,45 @@ export function getNextCompetitionToken(competitionCodeOrId: string): string {
   const code = comp?.competition_code || competitionCodeOrId.toUpperCase();
   const prefix = COMPETITION_TOKEN_PREFIXES[code] || code.replace("COMP-", "T");
 
-  const currentCount = regStore.competitionTokenCounters[code] || 0;
+  const existingMaximum = regStore.registrations.reduce((maximum, registration) => {
+    if (
+      registration.competition_code !== code ||
+      !registration.token_number
+    ) {
+      return maximum;
+    }
+    const token = registration.token_number.trim();
+    const expectedPrefix = `${prefix}-`;
+    if (!token.toUpperCase().startsWith(expectedPrefix.toUpperCase())) return maximum;
+    const suffix = token.slice(expectedPrefix.length);
+    if (!/^\d+$/.test(suffix)) return maximum;
+    return Math.max(maximum, Number(suffix));
+  }, 0);
+  const currentCount = Math.max(regStore.competitionTokenCounters[code] || 0, existingMaximum);
   const nextCount = currentCount + 1;
   regStore.competitionTokenCounters[code] = nextCount;
 
   return `${prefix}-${String(nextCount).padStart(2, "0")}`;
+}
+
+export function ensureCompetitionTokenCounterAtLeast(
+  competitionCodeOrId: string,
+  tokenNumber: string
+): void {
+  const competition = getCompetitionById(competitionCodeOrId);
+  const code = competition?.competition_code || competitionCodeOrId.toUpperCase();
+  const prefix = COMPETITION_TOKEN_PREFIXES[code] || code.replace("COMP-", "T");
+  const token = tokenNumber.trim();
+  const expectedPrefix = `${prefix}-`;
+  if (!token.toUpperCase().startsWith(expectedPrefix.toUpperCase())) return;
+  const suffix = token.slice(expectedPrefix.length);
+  if (!/^\d+$/.test(suffix)) return;
+  const sequence = Number(suffix);
+  if (!Number.isSafeInteger(sequence)) return;
+  regStore.competitionTokenCounters[code] = Math.max(
+    regStore.competitionTokenCounters[code] || 0,
+    sequence
+  );
 }
 
 export function getRegistrationsSnapshot() {
@@ -161,6 +195,11 @@ export function hydrateRegistrationsSnapshot(snap: {
 }) {
   if (Array.isArray(snap.registrations)) {
     regStore.registrations.splice(0, regStore.registrations.length, ...snap.registrations);
+    for (const registration of regStore.registrations) {
+      if (registration.token_number) {
+        ensureCompetitionTokenCounterAtLeast(registration.competition_code, registration.token_number);
+      }
+    }
   }
   if (typeof snap.regSequence === "number") {
     regStore.regSequence = snap.regSequence;
@@ -773,6 +812,22 @@ export function updateRegistration(
     reg.team.team_name = data.team.team_name || reg.team.team_name;
   }
 
+  reg.updated_at = new Date().toISOString();
+  return { success: true, data: reg };
+}
+
+export function setRegistrationTokenNumber(
+  idOrCode: string,
+  tokenNumber: string | undefined
+): { success: boolean; data?: Registration; error?: string } {
+  const reg = registrations.find(
+    (r) => r.id === idOrCode || r.registration_code === idOrCode
+  );
+  if (!reg) {
+    return { success: false, error: "Registration not found." };
+  }
+
+  reg.token_number = tokenNumber;
   reg.updated_at = new Date().toISOString();
   return { success: true, data: reg };
 }
