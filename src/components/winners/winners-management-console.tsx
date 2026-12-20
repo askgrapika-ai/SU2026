@@ -42,6 +42,7 @@ import {
   removeWinnerAction,
   dispatchAllPendingWhatsAppAction,
 } from "@/lib/winners/actions";
+import { compareWinnersWithinCompetition, getWinnerSectionInfo } from "@/lib/winners/grouping";
 
 interface WinnersManagementConsoleProps {
   initialWinners: Winner[];
@@ -681,8 +682,15 @@ export default function WinnersManagementConsole({
                         </div>
                         <div className="flex flex-wrap items-center gap-2 text-[11px] text-slate-600">
                           <span className="font-semibold">
-                            {winner.category_name}
-                            {winner.class_name ? ` • ${winner.class_name}` : ""} • Day {winner.event_day}
+                            {(() => {
+                              const sec = getWinnerSectionInfo(winner);
+                              const scope = sec.hideCategoryLabel
+                                ? sec.sectionLabel
+                                : winner.category_name;
+                              return [scope, winner.class_name, `Day ${winner.event_day}`]
+                                .filter(Boolean)
+                                .join(" • ");
+                            })()}
                           </span>
                           {winner.score ? (
                             <span className="font-bold text-[#800000]">Score: {winner.score}/30</span>
@@ -781,8 +789,15 @@ export default function WinnersManagementConsole({
                             </div>
                             <div className="flex flex-wrap items-center gap-1.5 mt-1">
                               <span className="inline-block px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 text-[11px] font-semibold">
-                                {winner.category_name}
-                                {winner.class_name ? ` • ${winner.class_name}` : ""} • D{winner.event_day}
+                                {(() => {
+                                  const sec = getWinnerSectionInfo(winner);
+                                  const scope = sec.hideCategoryLabel
+                                    ? sec.sectionLabel
+                                    : winner.category_name;
+                                  return [scope, winner.class_name, `D${winner.event_day}`]
+                                    .filter(Boolean)
+                                    .join(" • ");
+                                })()}
                               </span>
                               {winner.score ? (
                                 <span className="text-[11px] font-bold text-[#800000]">
@@ -1268,7 +1283,9 @@ export default function WinnersManagementConsole({
               {competitions
                 .filter((comp) => winners.some((w) => w.competition_id === comp.id))
                 .map((comp) => {
-                  const compWinners = winners.filter((w) => w.competition_id === comp.id);
+                  const compWinners = winners
+                    .filter((w) => w.competition_id === comp.id)
+                    .sort(compareWinnersWithinCompetition);
                   return (
                     <div key={comp.id} className="border border-slate-200 rounded-xl p-4">
                       <div className="flex items-center justify-between border-b border-slate-200 pb-2 mb-3">
@@ -1288,20 +1305,25 @@ export default function WinnersManagementConsole({
                             <th className="py-2 px-3">Contestant Name</th>
                             <th className="py-2 px-3">Class</th>
                             <th className="py-2 px-3">School / Institution</th>
-                            <th className="py-2 px-3">Category</th>
+                            <th className="py-2 px-3">Section / Category</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-slate-100">
-                          {compWinners.map((w) => (
-                            <tr key={w.id} className="font-medium">
-                              <td className="py-2 px-3 font-bold text-[#800000]">{w.prize_title_english}</td>
-                              <td className="py-2 px-3 font-mono font-bold">{w.token_number}</td>
-                              <td className="py-2 px-3 font-bold text-slate-900">{w.student_name}</td>
-                              <td className="py-2 px-3 text-slate-600">{w.class_name || "-"}</td>
-                              <td className="py-2 px-3 text-slate-600">{w.institution_name}</td>
-                              <td className="py-2 px-3 text-slate-600">{w.category_name}</td>
-                            </tr>
-                          ))}
+                          {compWinners.map((w) => {
+                            const sec = getWinnerSectionInfo(w);
+                            return (
+                              <tr key={w.id} className="font-medium">
+                                <td className="py-2 px-3 font-bold text-[#800000]">{w.prize_title_english}</td>
+                                <td className="py-2 px-3 font-mono font-bold">{w.token_number}</td>
+                                <td className="py-2 px-3 font-bold text-slate-900">{w.student_name}</td>
+                                <td className="py-2 px-3 text-slate-600">{w.class_name || "-"}</td>
+                                <td className="py-2 px-3 text-slate-600">{w.institution_name}</td>
+                                <td className="py-2 px-3 text-slate-600">
+                                  {sec.hideCategoryLabel ? (sec.sectionLabel || "—") : w.category_name}
+                                </td>
+                              </tr>
+                            );
+                          })}
                         </tbody>
                       </table>
                     </div>

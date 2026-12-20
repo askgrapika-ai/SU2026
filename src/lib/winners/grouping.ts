@@ -70,7 +70,7 @@ export function getWinnerSectionInfo(w: WinnerSectionInput): WinnerSectionInfo {
   const code = (w.competition_code || "").toUpperCase();
   const compName = w.competition_name_english.toLowerCase();
 
-  // COMP-09: Janapada Nrutyalu — separate Groups vs Solos, and Solos by Juniors - 1 (3-5) & Juniors - 2 (6-8)
+  // COMP-09: Janapada Nrutyalu (Folk Dance) — strictly Groups vs Solos (no category split)
   if (code === "COMP-09" || compName.includes("janapada") || compName.includes("folk dance")) {
     if (isJanapadaGroup(w)) {
       return {
@@ -82,33 +82,13 @@ export function getWinnerSectionInfo(w: WinnerSectionInput): WinnerSectionInfo {
         displayClassOrType: w.class_name || "Group",
       };
     }
-    if (w.category_name === "Juniors - 1") {
-      return {
-        sectionKey: "SOLOS_J1",
-        sectionLabel: "Solos • Juniors - 1 (Classes 3, 4 & 5)",
-        sectionOrder: 2,
-        showSectionHeader: true,
-        hideCategoryLabel: true,
-        displayClassOrType: w.class_name || "3rd–5th",
-      };
-    }
-    if (w.category_name === "Juniors - 2") {
-      return {
-        sectionKey: "SOLOS_J2",
-        sectionLabel: "Solos • Juniors - 2 (Classes 6, 7 & 8)",
-        sectionOrder: 3,
-        showSectionHeader: true,
-        hideCategoryLabel: true,
-        displayClassOrType: w.class_name || "6th–8th",
-      };
-    }
     return {
-      sectionKey: `SOLOS_${w.category_name}`,
-      sectionLabel: `Solos • ${w.category_name}`,
-      sectionOrder: 4,
+      sectionKey: "SOLOS",
+      sectionLabel: "Solos",
+      sectionOrder: 2,
       showSectionHeader: true,
       hideCategoryLabel: true,
-      displayClassOrType: w.class_name || w.category_name,
+      displayClassOrType: w.class_name || "Solo",
     };
   }
 
