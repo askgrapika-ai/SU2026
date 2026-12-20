@@ -7,6 +7,8 @@ export function middleware(request: NextRequest) {
   // Public routes that never require authentication
   const isPublicRoute =
     pathname.startsWith("/login") ||
+    pathname === "/su2026-winners" ||
+    pathname.startsWith("/su2026-winners/") ||
     pathname === "/m" ||
     pathname.startsWith("/m/") ||
     pathname.startsWith("/display") ||
