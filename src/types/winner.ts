@@ -10,7 +10,8 @@ export type PrizeRank =
   | "3RD_PRIZE"
   | "4TH_PRIZE"
   | "CONSOLATION"
-  | "SPECIAL_ENCOURAGEMENT";
+  | "SPECIAL_ENCOURAGEMENT"
+  | "SPECIAL_APPRECIATION";
 
 export type WhatsAppDeliveryStatus = "PENDING" | "SENT" | "FAILED" | "MANUAL_SENT";
 
@@ -77,6 +78,7 @@ export interface WinnerStats {
   fourthPrizes?: number;
   consolationPrizes: number;
   specialEncouragements?: number;
+  specialAppreciations?: number;
   whatsappSent: number;
   whatsappPending: number;
   whatsappFailed: number;

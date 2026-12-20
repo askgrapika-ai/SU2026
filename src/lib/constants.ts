@@ -104,8 +104,8 @@ export const INITIAL_COMPETITIONS = [
   {
     code: "COMP-04",
     day: "Day 1",
-    teluguName: "రామాయణం",
-    englishName: "Ramayanam",
+    teluguName: "రామాయణం (రాత పరీక్ష)",
+    englishName: "Ramayanam (Written Exam)",
     eligibleCategories: ["Seniors"],
   },
   {
@@ -133,8 +133,8 @@ export const INITIAL_COMPETITIONS = [
   {
     code: "COMP-08",
     day: "Day 2",
-    teluguName: "జ్ఞాన సంగమం",
-    englishName: "Quiz (Jnana Sangamam)",
+    teluguName: "జ్ఞాన సంగమం (క్విజ్)",
+    englishName: "Jnana Sangamam (Quiz)",
     eligibleCategories: ["Seniors"],
   },
   {

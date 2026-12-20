@@ -336,6 +336,13 @@ export default function WinnersManagementConsole({
             Special Encouragement
           </span>
         );
+      case "SPECIAL_APPRECIATION":
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-fuchsia-50 text-fuchsia-800 border border-fuchsia-200">
+            <Sparkles className="w-3.5 h-3.5 text-fuchsia-600" />
+            Special Appreciation
+          </span>
+        );
     }
   };
 
@@ -599,6 +606,7 @@ export default function WinnersManagementConsole({
                 <option value="4TH_PRIZE">4th Prize</option>
                 <option value="CONSOLATION">Consolation</option>
                 <option value="SPECIAL_ENCOURAGEMENT">Special Encouragement</option>
+                <option value="SPECIAL_APPRECIATION">Special Appreciation</option>
               </select>
 
               {/* WhatsApp Status */}

@@ -13,6 +13,10 @@ import {
   ExternalLink,
   Printer,
 } from "lucide-react";
+import {
+  WINNER_RANK_ORDER,
+  getWinnerSectionInfo,
+} from "@/lib/winners/grouping";
 
 export interface PublicWinnerItem {
   id: string;
@@ -27,28 +31,12 @@ export interface PublicWinnerItem {
   prize_title_telugu: string;
   student_name: string;
   institution_name: string;
+  remarks?: string | null;
 }
 
 interface PublicWinnersShowcaseProps {
   winners: PublicWinnerItem[];
 }
-
-const RANK_ORDER: Record<string, number> = {
-  "1ST_PRIZE": 1,
-  "2ND_PRIZE": 2,
-  "3RD_PRIZE": 3,
-  "4TH_PRIZE": 4,
-  "CONSOLATION": 5,
-  "SPECIAL_ENCOURAGEMENT": 6,
-};
-
-const CATEGORY_ORDER: Record<string, number> = {
-  "Sub Juniors": 1,
-  "Juniors - 1": 2,
-  "Juniors - 2": 3,
-  "Seniors": 4,
-  "Super Seniors": 5,
-};
 
 function getPrizeBadge(rank: string, titleEn: string, titleTe: string) {
   switch (rank) {
@@ -87,6 +75,13 @@ function getPrizeBadge(rank: string, titleEn: string, titleTe: string) {
           <span>Special Encouragement</span>
         </span>
       );
+    case "SPECIAL_APPRECIATION":
+      return (
+        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-fuchsia-50 text-fuchsia-900 border border-fuchsia-300">
+          <Sparkles className="w-3.5 h-3.5 text-fuchsia-600 shrink-0" />
+          <span>Special Appreciation</span>
+        </span>
+      );
     default:
       return (
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-900 border border-emerald-200">
@@ -104,10 +99,19 @@ export function PublicWinnersShowcase({ winners }: PublicWinnersShowcaseProps) {
     const map = new Map<
       string,
       {
+        competitionCode: string;
         nameEnglish: string;
         nameTelugu: string;
         eventDay: number;
-        categories: Map<string, PublicWinnerItem[]>;
+        sections: Map<
+          string,
+          {
+            sectionLabel: string;
+            sectionOrder: number;
+            showSectionHeader: boolean;
+            items: Array<{ item: PublicWinnerItem; displayClassOrType: string }>;
+          }
+        >;
       }
     >();
 
@@ -115,37 +119,56 @@ export function PublicWinnersShowcase({ winners }: PublicWinnersShowcaseProps) {
       let compGrp = map.get(w.competition_name_english);
       if (!compGrp) {
         compGrp = {
+          competitionCode: w.competition_code || "",
           nameEnglish: w.competition_name_english,
           nameTelugu: w.competition_name_telugu,
           eventDay: w.event_day,
-          categories: new Map(),
+          sections: new Map(),
         };
         map.set(w.competition_name_english, compGrp);
       }
-      const catList = compGrp.categories.get(w.category_name) || [];
-      catList.push(w);
-      compGrp.categories.set(w.category_name, catList);
+      const secInfo = getWinnerSectionInfo(w);
+      let secBucket = compGrp.sections.get(secInfo.sectionKey);
+      if (!secBucket) {
+        secBucket = {
+          sectionLabel: secInfo.sectionLabel,
+          sectionOrder: secInfo.sectionOrder,
+          showSectionHeader: secInfo.showSectionHeader,
+          items: [],
+        };
+        compGrp.sections.set(secInfo.sectionKey, secBucket);
+      }
+      secBucket.items.push({ item: w, displayClassOrType: secInfo.displayClassOrType });
     }
 
     const result = Array.from(map.values()).map((c) => {
-      const catEntries = Array.from(c.categories.entries())
-        .sort(([a], [b]) => (CATEGORY_ORDER[a] || 99) - (CATEGORY_ORDER[b] || 99))
-        .map(([catName, items]) => ({
-          categoryName: catName,
-          items: [...items].sort(
-            (x, y) => (RANK_ORDER[x.prize_rank] || 99) - (RANK_ORDER[y.prize_rank] || 99)
-          ),
+      const sectionEntries = Array.from(c.sections.entries())
+        .sort(([, a], [, b]) => a.sectionOrder - b.sectionOrder)
+        .map(([sectionKey, bucket]) => ({
+          sectionKey,
+          sectionLabel: bucket.sectionLabel,
+          showSectionHeader: bucket.showSectionHeader,
+          items: [...bucket.items].sort((x, y) => {
+            const rankDiff =
+              (WINNER_RANK_ORDER[x.item.prize_rank] || 99) -
+              (WINNER_RANK_ORDER[y.item.prize_rank] || 99);
+            if (rankDiff !== 0) return rankDiff;
+            return x.item.id.localeCompare(y.item.id, undefined, { numeric: true });
+          }),
         }));
       return {
+        competitionCode: c.competitionCode,
         nameEnglish: c.nameEnglish,
         nameTelugu: c.nameTelugu,
         eventDay: c.eventDay,
-        total: catEntries.reduce((acc, ct) => acc + ct.items.length, 0),
-        categories: catEntries,
+        total: sectionEntries.reduce((acc, s) => acc + s.items.length, 0),
+        sections: sectionEntries,
       };
     });
 
-    result.sort((a, b) => a.nameEnglish.localeCompare(b.nameEnglish));
+    result.sort((a, b) =>
+      a.competitionCode.localeCompare(b.competitionCode, undefined, { numeric: true })
+    );
     return result;
   }, [winners]);
 
@@ -324,31 +347,33 @@ export function PublicWinnersShowcase({ winners }: PublicWinnersShowcaseProps) {
                   </span>
                 </div>
 
-                {/* Category Subsections */}
+                {/* Subsections (Category / Groups-Solos / Flat Prize Order) */}
                 <div className="divide-y divide-[#F2E7D8]">
-                  {compGroup.categories.map((cat) => (
-                    <div key={cat.categoryName} className="p-4 sm:p-5 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9A3412] bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
-                          {cat.categoryName}
-                        </h3>
-                        <span className="text-xs font-semibold text-[#7D6352]">
-                          {cat.items.length} {cat.items.length === 1 ? "Prize" : "Prizes"}
-                        </span>
-                      </div>
+                  {compGroup.sections.map((sec) => (
+                    <div key={sec.sectionKey} className="p-4 sm:p-5 space-y-3">
+                      {sec.showSectionHeader && (
+                        <div className="flex items-center justify-between">
+                          <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#9A3412] bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
+                            {sec.sectionLabel}
+                          </h3>
+                          <span className="text-xs font-semibold text-[#7D6352]">
+                            {sec.items.length} {sec.items.length === 1 ? "Prize" : "Prizes"}
+                          </span>
+                        </div>
+                      )}
 
                       {/* Mobile Card View */}
                       <div className="grid grid-cols-1 gap-2.5 md:hidden print:hidden">
-                        {cat.items.map((w) => (
+                        {sec.items.map(({ item: w, displayClassOrType }) => (
                           <div
                             key={w.id}
                             className="rounded-xl border border-[#EFE3D3] bg-[#FFFDF9] p-3.5 space-y-1.5"
                           >
                             <div className="flex items-center justify-between gap-2">
                               {getPrizeBadge(w.prize_rank, w.prize_title_english, w.prize_title_telugu)}
-                              {w.class_name && (
+                              {displayClassOrType && (
                                 <span className="text-xs font-bold text-[#7D6352] bg-[#FAF7F2] px-2 py-0.5 rounded-md border border-[#EADBC8]">
-                                  Class: {w.class_name}
+                                  {displayClassOrType}
                                 </span>
                               )}
                             </div>
@@ -375,7 +400,7 @@ export function PublicWinnersShowcase({ winners }: PublicWinnersShowcaseProps) {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-[#F5EDE1]">
-                            {cat.items.map((w) => (
+                            {sec.items.map(({ item: w, displayClassOrType }) => (
                               <tr key={w.id} className="hover:bg-[#FFF9F0] transition-colors">
                                 <td className="py-2.5 px-3 align-middle">
                                   {getPrizeBadge(w.prize_rank, w.prize_title_english, w.prize_title_telugu)}
@@ -384,7 +409,7 @@ export function PublicWinnersShowcase({ winners }: PublicWinnersShowcaseProps) {
                                   {w.student_name}
                                 </td>
                                 <td className="py-2.5 px-3 align-middle text-xs font-bold text-[#6B4F3B]">
-                                  {w.class_name || "—"}
+                                  {displayClassOrType || "—"}
                                 </td>
                                 <td className="py-2.5 px-3 align-middle text-xs font-semibold text-[#573D2C] break-words">
                                   {w.institution_name}

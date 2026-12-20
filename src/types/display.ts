@@ -152,6 +152,7 @@ export interface PublicDisplayPayload {
   serverTimeIST: string;
   winners?: {
     id: string;
+    competition_code?: string;
     competition_name_english: string;
     competition_name_telugu: string;
     category_name: string;
@@ -163,5 +164,6 @@ export interface PublicDisplayPayload {
     student_name: string;
     institution_name: string;
     event_day: number;
+    remarks?: string | null;
   }[];
 }

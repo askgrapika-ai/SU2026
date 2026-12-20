@@ -15,6 +15,10 @@ import {
   Clock,
 } from "lucide-react";
 import { PublicDisplayPayload } from "@/types/display";
+import {
+  compareWinnersWithinCompetition,
+  getWinnerSectionInfo,
+} from "@/lib/winners/grouping";
 
 interface UnifiedLiveDisplayViewProps {
   initialData: PublicDisplayPayload;
@@ -24,28 +28,12 @@ type WinnerEntry = NonNullable<PublicDisplayPayload["winners"]>[number];
 
 interface CompetitionSlide {
   key: string;
+  competitionCode: string;
   competitionNameEnglish: string;
   competitionNameTelugu: string;
   eventDay: number;
   winners: WinnerEntry[];
 }
-
-const RANK_ORDER: Record<string, number> = {
-  "1ST_PRIZE": 1,
-  "2ND_PRIZE": 2,
-  "3RD_PRIZE": 3,
-  "4TH_PRIZE": 4,
-  "CONSOLATION": 5,
-  "SPECIAL_ENCOURAGEMENT": 6,
-};
-
-const CATEGORY_ORDER: Record<string, number> = {
-  "Sub Juniors": 1,
-  "Juniors - 1": 2,
-  "Juniors - 2": 3,
-  "Seniors": 4,
-  "Super Seniors": 5,
-};
 
 function getPrizeBadge(rank: string, titleEn: string, titleTe: string) {
   switch (rank) {
@@ -84,6 +72,13 @@ function getPrizeBadge(rank: string, titleEn: string, titleTe: string) {
           <span>Special Encouragement</span>
         </span>
       );
+    case "SPECIAL_APPRECIATION":
+      return (
+        <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-bold bg-fuchsia-400/20 text-fuchsia-200 border border-fuchsia-400/50">
+          <Sparkles className="w-4 h-4 text-fuchsia-300 shrink-0" />
+          <span>Special Appreciation</span>
+        </span>
+      );
     default:
       return (
         <span className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-sm font-bold bg-emerald-400/15 text-emerald-200 border border-emerald-400/40">
@@ -115,6 +110,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
       if (!slide) {
         slide = {
           key,
+          competitionCode: w.competition_code || "",
           competitionNameEnglish: w.competition_name_english,
           competitionNameTelugu: w.competition_name_telugu,
           eventDay: w.event_day,
@@ -127,20 +123,12 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
 
     const slides = Array.from(grouped.values());
     for (const s of slides) {
-      s.winners.sort((a, b) => {
-        if (a.category_name !== b.category_name) {
-          return (
-            (CATEGORY_ORDER[a.category_name] || 99) -
-            (CATEGORY_ORDER[b.category_name] || 99)
-          );
-        }
-        return (RANK_ORDER[a.prize_rank] || 99) - (RANK_ORDER[b.prize_rank] || 99);
-      });
+      s.winners.sort(compareWinnersWithinCompetition);
     }
     slides.sort((a, b) =>
       a.eventDay !== b.eventDay
         ? a.eventDay - b.eventDay
-        : a.competitionNameEnglish.localeCompare(b.competitionNameEnglish)
+        : a.competitionCode.localeCompare(b.competitionCode, undefined, { numeric: true })
     );
     return slides;
   }, [data.winners]);
@@ -435,36 +423,48 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                 </tr>
               </thead>
               <tbody className="divide-y divide-white/10">
-                {activeSlide.winners.map((w) => (
-                  <tr
-                    key={w.id}
-                    className="hover:bg-white/5 transition-colors"
-                  >
-                    <td className="py-3 px-4 sm:px-6 align-middle">
-                      {getPrizeBadge(w.prize_rank, w.prize_title_english, w.prize_title_telugu)}
-                    </td>
-                    <td className="py-3 px-4 sm:px-6 align-middle">
-                      <div className="text-base sm:text-lg font-black text-white leading-snug break-words">
-                        {w.student_name}
-                      </div>
-                    </td>
-                    <td className="py-3 px-4 sm:px-6 align-middle">
-                      <div className="text-sm sm:text-base font-bold text-amber-100">
-                        {w.class_name || w.category_name}
-                      </div>
-                      {w.class_name && w.class_name !== w.category_name && (
-                        <div className="text-xs text-amber-300/75 font-medium">
-                          {w.category_name}
-                        </div>
+                {activeSlide.winners.map((w, idx) => {
+                  const sec = getWinnerSectionInfo(w);
+                  const prevSec = idx > 0 ? getWinnerSectionInfo(activeSlide.winners[idx - 1]) : null;
+                  const showDivider = sec.showSectionHeader && (!prevSec || prevSec.sectionKey !== sec.sectionKey);
+
+                  return (
+                    <React.Fragment key={w.id}>
+                      {showDivider && (
+                        <tr className="bg-amber-500/15 border-y border-amber-400/25">
+                          <td colSpan={4} className="py-2 px-4 sm:px-6 text-xs sm:text-sm font-black uppercase tracking-wider text-amber-300">
+                            {sec.sectionLabel}
+                          </td>
+                        </tr>
                       )}
-                    </td>
-                    <td className="py-3 px-4 sm:px-6 align-middle">
-                      <div className="text-sm sm:text-base font-bold text-slate-100 break-words">
-                        {w.institution_name}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+                      <tr className="hover:bg-white/5 transition-colors">
+                        <td className="py-3 px-4 sm:px-6 align-middle">
+                          {getPrizeBadge(w.prize_rank, w.prize_title_english, w.prize_title_telugu)}
+                        </td>
+                        <td className="py-3 px-4 sm:px-6 align-middle">
+                          <div className="text-base sm:text-lg font-black text-white leading-snug break-words">
+                            {w.student_name}
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 sm:px-6 align-middle">
+                          <div className="text-sm sm:text-base font-bold text-amber-100">
+                            {sec.displayClassOrType}
+                          </div>
+                          {!sec.hideCategoryLabel && w.class_name && w.class_name !== w.category_name && (
+                            <div className="text-xs text-amber-300/75 font-medium">
+                              {w.category_name}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-4 sm:px-6 align-middle">
+                          <div className="text-sm sm:text-base font-bold text-slate-100 break-words">
+                            {w.institution_name}
+                          </div>
+                        </td>
+                      </tr>
+                    </React.Fragment>
+                  );
+                })}
               </tbody>
             </table>
           </div>

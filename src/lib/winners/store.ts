@@ -13,6 +13,7 @@ import {
 } from "@/types/winner";
 import { getCompetitions, getCompetitionById, getRegistrations } from "@/lib/registrations/store";
 import { sendWinnerWhatsAppFast2SMS } from "@/lib/whatsapp/fast2sms";
+import { compareWinnersWithinCompetition } from "@/lib/winners/grouping";
 
 const PRIZE_TITLES: Record<PrizeRank, { english: string; telugu: string }> = {
   "1ST_PRIZE": { english: "1st Prize", telugu: "ప్రథమ బహుమతి" },
@@ -21,6 +22,7 @@ const PRIZE_TITLES: Record<PrizeRank, { english: string; telugu: string }> = {
   "4TH_PRIZE": { english: "4th Prize", telugu: "చతుర్థ బహుమతి" },
   "CONSOLATION": { english: "Consolation Prize", telugu: "ప్రోత్సాహక బహుమతి" },
   "SPECIAL_ENCOURAGEMENT": { english: "Special Encouragement", telugu: "ప్రత్యేక ప్రోత్సాహకం" },
+  "SPECIAL_APPRECIATION": { english: "Special Appreciation", telugu: "ప్రత్యేక అభినందన" },
 };
 
 // Initial winners start empty so organizers can assign winners manually from judges evaluation sheets
@@ -114,25 +116,13 @@ export function getWinners(params: WinnerFilterParams = {}): {
     list = list.filter((w) => w.whatsapp_status === params.whatsappStatus);
   }
 
-  // Sort by Day, Competition, Category, then Prize Rank (1st -> 2nd -> 3rd -> 4th -> Consolation -> Special)
-  const rankOrder: Record<PrizeRank, number> = {
-    "1ST_PRIZE": 1,
-    "2ND_PRIZE": 2,
-    "3RD_PRIZE": 3,
-    "4TH_PRIZE": 4,
-    "CONSOLATION": 5,
-    "SPECIAL_ENCOURAGEMENT": 6,
-  };
-
+  // Sort by Day, Competition Code, then Section/Category & Prize Rank
   list.sort((a, b) => {
     if (a.event_day !== b.event_day) return a.event_day - b.event_day;
-    if (a.competition_name_english !== b.competition_name_english) {
-      return a.competition_name_english.localeCompare(b.competition_name_english);
+    if (a.competition_code !== b.competition_code) {
+      return a.competition_code.localeCompare(b.competition_code, undefined, { numeric: true });
     }
-    if (a.category_name !== b.category_name) {
-      return a.category_name.localeCompare(b.category_name);
-    }
-    return (rankOrder[a.prize_rank] || 99) - (rankOrder[b.prize_rank] || 99);
+    return compareWinnersWithinCompetition(a, b);
   });
 
   return {
@@ -332,6 +322,7 @@ export function getWinnerStats(): WinnerStats {
     fourthPrizes: winners.filter((w) => w.prize_rank === "4TH_PRIZE").length,
     consolationPrizes: winners.filter((w) => w.prize_rank === "CONSOLATION").length,
     specialEncouragements: winners.filter((w) => w.prize_rank === "SPECIAL_ENCOURAGEMENT").length,
+    specialAppreciations: winners.filter((w) => w.prize_rank === "SPECIAL_APPRECIATION").length,
     whatsappSent: winners.filter((w) => w.whatsapp_status === "SENT" || w.whatsapp_status === "MANUAL_SENT").length,
     whatsappPending: winners.filter((w) => w.whatsapp_status === "PENDING").length,
     whatsappFailed: winners.filter((w) => w.whatsapp_status === "FAILED").length,

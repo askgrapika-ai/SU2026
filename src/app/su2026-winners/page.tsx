@@ -32,6 +32,7 @@ export default async function PublicSu2026WinnersPage() {
     prize_title_telugu: w.prize_title_telugu,
     student_name: w.student_name,
     institution_name: w.institution_name,
+    remarks: w.remarks || null,
   }));
 
   return <PublicWinnersShowcase winners={publicWinners} />;

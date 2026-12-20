@@ -513,6 +513,7 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
 
   const declaredWinners = getWinners().data.map((w) => ({
     id: w.id,
+    competition_code: w.competition_code,
     competition_name_english: w.competition_name_english,
     competition_name_telugu: w.competition_name_telugu,
     category_name: w.category_name,
@@ -523,6 +524,7 @@ export function getPublicDisplayData(overrideDay?: 1 | 2 | 3): PublicDisplayPayl
     student_name: w.student_name,
     institution_name: w.institution_name,
     event_day: w.event_day,
+    remarks: w.remarks || null,
   }));
 
   return {
