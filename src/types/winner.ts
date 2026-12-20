@@ -4,7 +4,13 @@
 
 import { StudentCategoryCode, StudentCategoryName } from "@/types/student";
 
-export type PrizeRank = "1ST_PRIZE" | "2ND_PRIZE" | "3RD_PRIZE" | "CONSOLATION";
+export type PrizeRank =
+  | "1ST_PRIZE"
+  | "2ND_PRIZE"
+  | "3RD_PRIZE"
+  | "4TH_PRIZE"
+  | "CONSOLATION"
+  | "SPECIAL_ENCOURAGEMENT";
 
 export type WhatsAppDeliveryStatus = "PENDING" | "SENT" | "FAILED" | "MANUAL_SENT";
 
@@ -26,6 +32,7 @@ export interface Winner {
   token_number: string;
   student_id: string;
   student_name: string;
+  class_name?: string | null;
   institution_id: string;
   institution_name: string;
   parent_phone: string;
@@ -67,7 +74,9 @@ export interface WinnerStats {
   firstPrizes: number;
   secondPrizes: number;
   thirdPrizes: number;
+  fourthPrizes?: number;
   consolationPrizes: number;
+  specialEncouragements?: number;
   whatsappSent: number;
   whatsappPending: number;
   whatsappFailed: number;

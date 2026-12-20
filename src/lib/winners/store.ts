@@ -18,7 +18,9 @@ const PRIZE_TITLES: Record<PrizeRank, { english: string; telugu: string }> = {
   "1ST_PRIZE": { english: "1st Prize", telugu: "ప్రథమ బహుమతి" },
   "2ND_PRIZE": { english: "2nd Prize", telugu: "ద్వితీయ బహుమతి" },
   "3RD_PRIZE": { english: "3rd Prize", telugu: "తృతీయ బహుమతి" },
+  "4TH_PRIZE": { english: "4th Prize", telugu: "చతుర్థ బహుమతి" },
   "CONSOLATION": { english: "Consolation Prize", telugu: "ప్రోత్సాహక బహుమతి" },
+  "SPECIAL_ENCOURAGEMENT": { english: "Special Encouragement", telugu: "ప్రత్యేక ప్రోత్సాహకం" },
 };
 
 // Initial winners start empty so organizers can assign winners manually from judges evaluation sheets
@@ -112,18 +114,23 @@ export function getWinners(params: WinnerFilterParams = {}): {
     list = list.filter((w) => w.whatsapp_status === params.whatsappStatus);
   }
 
-  // Sort by Day, Competition, then Prize Rank (1st -> 2nd -> 3rd -> Consolation)
+  // Sort by Day, Competition, Category, then Prize Rank (1st -> 2nd -> 3rd -> 4th -> Consolation -> Special)
   const rankOrder: Record<PrizeRank, number> = {
     "1ST_PRIZE": 1,
     "2ND_PRIZE": 2,
     "3RD_PRIZE": 3,
-    "CONSOLATION": 4,
+    "4TH_PRIZE": 4,
+    "CONSOLATION": 5,
+    "SPECIAL_ENCOURAGEMENT": 6,
   };
 
   list.sort((a, b) => {
     if (a.event_day !== b.event_day) return a.event_day - b.event_day;
     if (a.competition_name_english !== b.competition_name_english) {
       return a.competition_name_english.localeCompare(b.competition_name_english);
+    }
+    if (a.category_name !== b.category_name) {
+      return a.category_name.localeCompare(b.category_name);
     }
     return (rankOrder[a.prize_rank] || 99) - (rankOrder[b.prize_rank] || 99);
   });
@@ -187,35 +194,26 @@ export async function declareWinner(
     return { success: false, error: "Contestant registration record not found." };
   }
 
-  // 3. Check if student is already awarded this rank or any rank in this competition
-  const existingWinner = winners.find(
+  // 3. Prevent duplicate assignment of the same prize rank to the exact same registration (ties and multiple consolations are allowed)
+  const alreadyWonSamePrize = winners.find(
     (w) =>
       w.competition_id === comp.id &&
-      w.category_name === input.categoryName &&
+      w.registration_id === reg.id &&
       w.prize_rank === input.prizeRank
   );
-
-  if (existingWinner) {
+  if (alreadyWonSamePrize) {
     return {
       success: false,
-      error: `A winner (${existingWinner.student_name} - ${existingWinner.token_number}) is already assigned to ${PRIZE_TITLES[input.prizeRank].english} in this category. Delete or reassign first.`,
-    };
-  }
-
-  // Check if this student was already assigned a prize in this competition
-  const alreadyWon = winners.find(
-    (w) => w.competition_id === comp.id && w.registration_id === reg.id
-  );
-  if (alreadyWon) {
-    return {
-      success: false,
-      error: `${reg.students[0]?.student_name || "Contestant"} already won ${alreadyWon.prize_title_english} in this competition.`,
+      error: `${reg.team?.team_name || reg.students[0]?.student_name || "Contestant"} already holds ${alreadyWonSamePrize.prize_title_english} in this competition.`,
     };
   }
 
   winnersStore.winnerSequence += 1;
   const winnerCode = `WIN-2026-${String(winnersStore.winnerSequence).padStart(5, "0")}`;
   const student = reg.students[0];
+  const displayName = reg.team
+    ? `${reg.team.team_name}${reg.team.members?.length ? ` (${reg.team.members.map((m) => m.student_name).join(", ")})` : ""}`
+    : student?.student_name || "Contestant";
 
   const newWinner: Winner = {
     id: `win-${Date.now()}`,
@@ -234,7 +232,8 @@ export async function declareWinner(
     registration_code: reg.registration_code,
     token_number: reg.token_number || "TOK",
     student_id: student?.student_id || `stu-${Date.now()}`,
-    student_name: student?.student_name || "Contestant",
+    student_name: displayName,
+    class_name: student?.class_name || reg.category_name,
     institution_id: reg.institution_id,
     institution_name: reg.institution_name,
     parent_phone: student?.parent_phone || "",
@@ -330,7 +329,9 @@ export function getWinnerStats(): WinnerStats {
     firstPrizes: winners.filter((w) => w.prize_rank === "1ST_PRIZE").length,
     secondPrizes: winners.filter((w) => w.prize_rank === "2ND_PRIZE").length,
     thirdPrizes: winners.filter((w) => w.prize_rank === "3RD_PRIZE").length,
+    fourthPrizes: winners.filter((w) => w.prize_rank === "4TH_PRIZE").length,
     consolationPrizes: winners.filter((w) => w.prize_rank === "CONSOLATION").length,
+    specialEncouragements: winners.filter((w) => w.prize_rank === "SPECIAL_ENCOURAGEMENT").length,
     whatsappSent: winners.filter((w) => w.whatsapp_status === "SENT" || w.whatsapp_status === "MANUAL_SENT").length,
     whatsappPending: winners.filter((w) => w.whatsapp_status === "PENDING").length,
     whatsappFailed: winners.filter((w) => w.whatsapp_status === "FAILED").length,
