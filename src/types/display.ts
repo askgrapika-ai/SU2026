@@ -155,10 +155,11 @@ export interface PublicDisplayPayload {
     competition_name_english: string;
     competition_name_telugu: string;
     category_name: string;
+    class_name?: string | null;
     prize_title_english: string;
     prize_title_telugu: string;
     prize_rank: string;
-    token_number: string;
+    token_number?: string;
     student_name: string;
     institution_name: string;
     event_day: number;
