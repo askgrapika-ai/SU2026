@@ -194,7 +194,9 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
     setSlideIndex((prev) => (prev - 1 + totalSlides) % totalSlides);
   }, [totalSlides]);
 
-  // Auto-scroll long competition rosters smoothly, then auto-slide to next competition
+  // Auto-scroll long competition rosters smoothly with subpixel accumulator,
+  // hold comfortably at top & bottom, then advance to the next competition only after scroll completes
+  const activeSlideKey = activeSlide?.key || "";
   useEffect(() => {
     const container = scrollContainerRef.current;
     if (container) {
@@ -202,20 +204,21 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
     }
     setSlideProgress(0);
 
-    if (isPaused || !activeSlide || totalSlides === 0) return;
+    if (isPaused || !activeSlideKey || totalSlides === 0) return;
 
     let rafId: number | null = null;
     let lastTs = performance.now();
     let elapsedAtStart = 0;
     let elapsedAtEnd = 0;
     let nonScrollElapsed = 0;
-    const START_HOLD_MS = 2500;
-    const END_HOLD_MS = 2500;
-    const FIXED_SLIDE_MS = 9000;
-    const SCROLL_SPEED_PX_PER_SEC = 42;
+    let virtualScrollTop = 0;
+    const START_HOLD_MS = 4000;
+    const END_HOLD_MS = 4000;
+    const FIXED_SLIDE_MS = 14000;
+    const SCROLL_SPEED_PX_PER_SEC = 28;
 
     const step = (now: number) => {
-      const dt = Math.min(100, now - lastTs);
+      const dt = Math.min(100, Math.max(0, now - lastTs));
       lastTs = now;
 
       const el = scrollContainerRef.current;
@@ -226,8 +229,8 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
 
       const maxScroll = Math.max(0, el.scrollHeight - el.clientHeight);
 
-      if (maxScroll <= 8) {
-        // Fits on screen cleanly -> hold for FIXED_SLIDE_MS then advance
+      if (maxScroll <= 4) {
+        // Fits on screen cleanly without vertical scrolling -> hold 14s then advance
         nonScrollElapsed += dt;
         setSlideProgress(Math.min(100, (nonScrollElapsed / FIXED_SLIDE_MS) * 100));
         if (nonScrollElapsed >= FIXED_SLIDE_MS) {
@@ -235,14 +238,19 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
           return;
         }
       } else {
-        // Hold briefly at top -> smoothly scroll down -> hold briefly at bottom -> advance
+        // Overflows viewport -> hold 4s at top -> slow vertical scroll to bottom -> hold 4s -> advance
         if (elapsedAtStart < START_HOLD_MS) {
           elapsedAtStart += dt;
           setSlideProgress(0);
-        } else if (el.scrollTop < maxScroll - 2) {
-          el.scrollTop = Math.min(maxScroll, el.scrollTop + (SCROLL_SPEED_PX_PER_SEC * dt) / 1000);
-          setSlideProgress(Math.min(100, (el.scrollTop / maxScroll) * 100));
+        } else if (virtualScrollTop < maxScroll) {
+          virtualScrollTop = Math.min(
+            maxScroll,
+            virtualScrollTop + (SCROLL_SPEED_PX_PER_SEC * dt) / 1000
+          );
+          el.scrollTop = virtualScrollTop;
+          setSlideProgress(Math.min(100, (virtualScrollTop / maxScroll) * 100));
         } else {
+          el.scrollTop = maxScroll;
           elapsedAtEnd += dt;
           setSlideProgress(100);
           if (elapsedAtEnd >= END_HOLD_MS) {
@@ -259,7 +267,7 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
     return () => {
       if (rafId !== null) cancelAnimationFrame(rafId);
     };
-  }, [safeSlideIndex, activeSlide?.key, isPaused, totalSlides, goNextSlide]);
+  }, [safeSlideIndex, activeSlideKey, isPaused, totalSlides, goNextSlide]);
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -432,15 +440,15 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                     key={w.id}
                     className="hover:bg-white/5 transition-colors"
                   >
-                    <td className="py-4 px-4 sm:px-6 align-middle">
+                    <td className="py-3 px-4 sm:px-6 align-middle">
                       {getPrizeBadge(w.prize_rank, w.prize_title_english, w.prize_title_telugu)}
                     </td>
-                    <td className="py-4 px-4 sm:px-6 align-middle">
-                      <div className="text-lg sm:text-xl font-black text-white leading-snug break-words">
+                    <td className="py-3 px-4 sm:px-6 align-middle">
+                      <div className="text-base sm:text-lg font-black text-white leading-snug break-words">
                         {w.student_name}
                       </div>
                     </td>
-                    <td className="py-4 px-4 sm:px-6 align-middle">
+                    <td className="py-3 px-4 sm:px-6 align-middle">
                       <div className="text-sm sm:text-base font-bold text-amber-100">
                         {w.class_name || w.category_name}
                       </div>
@@ -450,8 +458,8 @@ export function UnifiedLiveDisplayView({ initialData }: UnifiedLiveDisplayViewPr
                         </div>
                       )}
                     </td>
-                    <td className="py-4 px-4 sm:px-6 align-middle">
-                      <div className="text-base sm:text-lg font-bold text-slate-100 break-words">
+                    <td className="py-3 px-4 sm:px-6 align-middle">
+                      <div className="text-sm sm:text-base font-bold text-slate-100 break-words">
                         {w.institution_name}
                       </div>
                     </td>
