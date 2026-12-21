@@ -60,6 +60,13 @@ export interface DeclareWinnerInput {
   dispatchWhatsAppImmediately?: boolean;
 }
 
+export interface UpdateWinnerInput {
+  student_name: string;
+  prize_rank: PrizeRank;
+  class_name: string;
+  institution_name: string;
+}
+
 export interface WinnerFilterParams {
   query?: string;
   competitionId?: string | "ALL";

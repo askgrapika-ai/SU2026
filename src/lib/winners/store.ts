@@ -9,6 +9,7 @@ import {
   WinnerFilterParams,
   WinnerStats,
   PrizeRank,
+  UpdateWinnerInput,
   WhatsAppDeliveryStatus,
 } from "@/types/winner";
 import { getCompetitions, getCompetitionById, getRegistrations } from "@/lib/registrations/store";
@@ -252,6 +253,49 @@ export async function declareWinner(
   winners.push(newWinner);
 
   return { success: true, data: newWinner };
+}
+
+export function updateWinner(
+  winnerId: string,
+  input: UpdateWinnerInput
+): { success: boolean; data?: Winner; error?: string } {
+  const index = winners.findIndex((w) => w.id === winnerId || w.winner_code === winnerId);
+  if (index === -1) return { success: false, error: "Winner record not found." };
+
+  const studentName = input.student_name.trim();
+  const institutionName = input.institution_name.trim();
+  const prize = PRIZE_TITLES[input.prize_rank];
+  if (!studentName) return { success: false, error: "Student or team name is required." };
+  if (!institutionName) return { success: false, error: "School or college name is required." };
+  if (!prize) return { success: false, error: "Prize position is invalid." };
+
+  const current = winners[index];
+  const duplicate = winners.find(
+    (w) =>
+      w.id !== current.id &&
+      w.competition_id === current.competition_id &&
+      w.category_name === current.category_name &&
+      w.registration_id === current.registration_id &&
+      w.prize_rank === input.prize_rank
+  );
+  if (duplicate) {
+    return {
+      success: false,
+      error: "This contestant already has a record for that prize in this category.",
+    };
+  }
+
+  const updated: Winner = {
+    ...current,
+    student_name: studentName,
+    prize_rank: input.prize_rank,
+    prize_title_english: prize.english,
+    prize_title_telugu: prize.telugu,
+    class_name: input.class_name.trim() || null,
+    institution_name: institutionName,
+  };
+  winners[index] = updated;
+  return { success: true, data: updated };
 }
 
 /**

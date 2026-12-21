@@ -25,6 +25,7 @@ import {
   Calendar,
   Share2,
   X,
+  Pencil,
 } from "lucide-react";
 import {
   Winner,
@@ -37,18 +38,124 @@ import {
   getWinnersAction,
   getEligibleParticipantsAction,
   declareWinnerAction,
+  updateWinnerAction,
   dispatchWinnerWhatsAppAction,
   markWinnerWhatsAppManualSentAction,
   removeWinnerAction,
   dispatchAllPendingWhatsAppAction,
 } from "@/lib/winners/actions";
 import { compareWinnersWithinCompetition, getWinnerSectionInfo } from "@/lib/winners/grouping";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 
 interface WinnersManagementConsoleProps {
   initialWinners: Winner[];
   initialStats: WinnerStats;
   competitions: Competition[];
   institutions?: Array<{ id: string; institution_name: string }>;
+  canEditWinners: boolean;
+}
+
+interface WinnerEditFormValues {
+  studentName: string;
+  teamName: string;
+  teamMembers: string;
+  prizeRank: PrizeRank;
+  className: string;
+  institutionName: string;
+}
+
+interface TeamEditParts {
+  teamName: string;
+  teamMembers: string;
+  format: "named-members" | "count" | "members" | "name";
+  memberCount: number | null;
+}
+
+function isTeamWinner(winner: Winner): boolean {
+  return (
+    (winner.class_name || "").toLowerCase().includes("team") ||
+    (winner.remarks || "").toLowerCase().includes("group") ||
+    winner.student_name.includes(",") ||
+    /\b(group|team)\b|\(duet\)/i.test(winner.student_name)
+  );
+}
+
+function parseTeamEditParts(winner: Winner): TeamEditParts {
+  const namedMembers = winner.student_name.match(/^(.*?)\s*\((\d+)\s+members?:\s*(.*?)\)$/i);
+  if (namedMembers) {
+    return {
+      teamName: namedMembers[1],
+      teamMembers: namedMembers[3],
+      format: "named-members",
+      memberCount: Number(namedMembers[2]),
+    };
+  }
+
+  const counted = winner.student_name.match(/^(.*?)\s*\((\d+)\s+members?\)$/i);
+  if (counted) {
+    return {
+      teamName: counted[1],
+      teamMembers: "",
+      format: "count",
+      memberCount: Number(counted[2]),
+    };
+  }
+
+  if (winner.student_name.includes(",")) {
+    return {
+      teamName: "",
+      teamMembers: winner.student_name,
+      format: "members",
+      memberCount: null,
+    };
+  }
+
+  return {
+    teamName: winner.student_name,
+    teamMembers: "",
+    format: "name",
+    memberCount: null,
+  };
+}
+
+function getEditedWinnerName(
+  winner: Winner,
+  form: WinnerEditFormValues,
+  isTeam: boolean
+): string {
+  if (!isTeam) return form.studentName.trim();
+
+  const original = parseTeamEditParts(winner);
+  const teamName = form.teamName.trim();
+  const membersUnchanged = form.teamMembers === original.teamMembers;
+  const teamNameUnchanged = teamName === original.teamName;
+  if (membersUnchanged && teamNameUnchanged) return winner.student_name;
+
+  const teamMembers = form.teamMembers
+    .split(/[,\n;]+/)
+    .map((member) => member.trim())
+    .filter(Boolean)
+    .join(", ");
+  if (!teamName) return teamMembers;
+  if (!teamMembers) {
+    return original.format === "count"
+      ? `${teamName} (${original.memberCount} members)`
+      : teamName;
+  }
+
+  const memberCount =
+    membersUnchanged && original.memberCount !== null
+      ? original.memberCount
+      : teamMembers.split(", ").length;
+  const memberLabel = original.format === "count" ? "members" : "Members";
+  return `${teamName} (${memberCount} ${memberLabel}: ${teamMembers})`;
 }
 
 export default function WinnersManagementConsole({
@@ -56,6 +163,7 @@ export default function WinnersManagementConsole({
   initialStats,
   competitions,
   institutions = [],
+  canEditWinners,
 }: WinnersManagementConsoleProps) {
   const [winners, setWinners] = useState<Winner[]>(initialWinners);
   const [stats, setStats] = useState<WinnerStats>(initialStats);
@@ -165,6 +273,8 @@ export default function WinnersManagementConsole({
   // Status Alerts & Modals
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
   const [bulkDispatching, setBulkDispatching] = useState(false);
+  const [editingWinner, setEditingWinner] = useState<Winner | null>(null);
+  const [editForm, setEditForm] = useState<WinnerEditFormValues | null>(null);
 
   const showToast = (type: "success" | "error" | "info", text: string) => {
     setToastMessage({ type, text });
@@ -288,9 +398,60 @@ export default function WinnersManagementConsole({
         if (res.success) {
           showToast("info", `Revoked prize assignment for ${winner.student_name}.`);
           refreshWinners();
+        } else {
+          showToast("error", res.error || "Failed to remove winner.");
         }
       });
     }
+  };
+
+  const openWinnerEditor = (winner: Winner) => {
+    const isTeam = isTeamWinner(winner);
+    const teamParts = isTeam ? parseTeamEditParts(winner) : null;
+    setEditingWinner(winner);
+    setEditForm({
+      studentName: isTeam ? "" : winner.student_name,
+      teamName: teamParts?.teamName || "",
+      teamMembers: teamParts?.teamMembers || "",
+      prizeRank: winner.prize_rank,
+      className: winner.class_name || "",
+      institutionName: winner.institution_name,
+    });
+  };
+
+  const closeWinnerEditor = () => {
+    setEditingWinner(null);
+    setEditForm(null);
+  };
+
+  const handleSaveWinner = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingWinner || !editForm) return;
+
+    const isTeam = isTeamWinner(editingWinner);
+    const studentName = getEditedWinnerName(editingWinner, editForm, isTeam);
+    if (!studentName) {
+      showToast("error", isTeam ? "Team name or member names are required." : "Student name is required.");
+      return;
+    }
+
+    startTransition(async () => {
+      const result = await updateWinnerAction(editingWinner.id, {
+        student_name: studentName,
+        prize_rank: editForm.prizeRank,
+        class_name: editForm.className,
+        institution_name: editForm.institutionName,
+      });
+
+      if (!result.success || !result.data) {
+        showToast("error", result.error || "Failed to update winner.");
+        return;
+      }
+
+      closeWinnerEditor();
+      showToast("success", "Winner changes saved.");
+      refreshWinners();
+    });
   };
 
   const getRankBadge = (rank: PrizeRank) => {
@@ -420,7 +581,7 @@ export default function WinnersManagementConsole({
               className="px-4 py-2.5 rounded-xl font-bold text-sm bg-gradient-to-r from-amber-400 to-amber-500 text-slate-950 shadow-md hover:brightness-105 transition-all flex items-center gap-2"
             >
               <Award className="w-4 h-4 text-slate-950" />
-              <span>Assign New Winner</span>
+              <span>Add Winner</span>
             </button>
             <button
               onClick={() => setActiveTab("announcer")}
@@ -642,7 +803,7 @@ export default function WinnersManagementConsole({
                 <Trophy className="w-10 h-10 mx-auto text-slate-300 mb-2 stroke-[1.5]" />
                 <p className="font-semibold text-slate-600">No winners found matching filters</p>
                 <p className="text-xs text-slate-400 mt-1">
-                  Switch to the &quot;Assign Winner&quot; tab to record results from judge scoring sheets.
+                  Switch to the &quot;Add Winner&quot; tab to record results from judge scoring sheets.
                 </p>
               </div>
             ) : (
@@ -729,6 +890,18 @@ export default function WinnersManagementConsole({
                           <Send className="w-3 h-3 text-amber-300" />
                           <span>Cloud API</span>
                         </button>
+                        {canEditWinners && (
+                          <button
+                            type="button"
+                            onClick={() => openWinnerEditor(winner)}
+                            disabled={isPending}
+                            aria-label={`Edit ${winner.student_name}`}
+                            title="Edit winner"
+                            className="p-1.5 rounded-lg border border-slate-200 hover:bg-amber-50 text-[#800000] transition-all"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        )}
                         <button
                           onClick={() => handleRemoveWinner(winner)}
                           disabled={isPending}
@@ -861,6 +1034,18 @@ export default function WinnersManagementConsole({
                                 </>
                               )}
 
+                              {canEditWinners && (
+                                <button
+                                  type="button"
+                                  onClick={() => openWinnerEditor(winner)}
+                                  disabled={isPending}
+                                  aria-label={`Edit ${winner.student_name}`}
+                                  className="p-1.5 rounded-lg border border-slate-200 hover:bg-amber-50 text-[#800000] transition-all"
+                                  title="Edit winner"
+                                >
+                                  <Pencil className="w-3.5 h-3.5" />
+                                </button>
+                              )}
                               <button
                                 onClick={() => handleRemoveWinner(winner)}
                                 disabled={isPending}
@@ -1349,6 +1534,127 @@ export default function WinnersManagementConsole({
           </div>
         </div>
       )}
+
+      <Dialog
+        open={Boolean(editingWinner)}
+        onOpenChange={(open) => {
+          if (!open && !isPending) closeWinnerEditor();
+        }}
+      >
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Edit Winner</DialogTitle>
+            <DialogDescription>
+              Changes are saved directly to the existing winners list.
+            </DialogDescription>
+          </DialogHeader>
+          {editingWinner && editForm && (
+            <form onSubmit={handleSaveWinner} className="space-y-4">
+              <div className="space-y-3">
+                {isTeamWinner(editingWinner) ? (
+                  <>
+                    <label className="block text-xs font-bold text-slate-700">
+                      Team Name
+                      <input
+                        type="text"
+                        value={editForm.teamName}
+                        onChange={(e) => setEditForm({ ...editForm, teamName: e.target.value })}
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-[#800000] focus:outline-none focus:ring-2 focus:ring-[#800000]/20"
+                      />
+                    </label>
+                    <label className="block text-xs font-bold text-slate-700">
+                      Team Members
+                      <textarea
+                        value={editForm.teamMembers}
+                        onChange={(e) => setEditForm({ ...editForm, teamMembers: e.target.value })}
+                        rows={3}
+                        placeholder="Separate member names with commas"
+                        className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-[#800000] focus:outline-none focus:ring-2 focus:ring-[#800000]/20"
+                      />
+                    </label>
+                  </>
+                ) : (
+                  <label className="block text-xs font-bold text-slate-700">
+                    Student Name
+                    <input
+                      type="text"
+                      required
+                      value={editForm.studentName}
+                      onChange={(e) => setEditForm({ ...editForm, studentName: e.target.value })}
+                      className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-[#800000] focus:outline-none focus:ring-2 focus:ring-[#800000]/20"
+                    />
+                  </label>
+                )}
+
+                <label className="block text-xs font-bold text-slate-700">
+                  Prize Position
+                  <select
+                    value={editForm.prizeRank}
+                    onChange={(e) =>
+                      setEditForm({ ...editForm, prizeRank: e.target.value as PrizeRank })
+                    }
+                    className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-normal focus:border-[#800000] focus:outline-none focus:ring-2 focus:ring-[#800000]/20"
+                  >
+                    {[
+                      ["1ST_PRIZE", "1st Prize"],
+                      ["2ND_PRIZE", "2nd Prize"],
+                      ["3RD_PRIZE", "3rd Prize"],
+                      ["CONSOLATION", "Consolation"],
+                    ].map(([rank, label]) => (
+                      <option key={rank} value={rank}>{label}</option>
+                    ))}
+                    {!["1ST_PRIZE", "2ND_PRIZE", "3RD_PRIZE", "CONSOLATION"].includes(
+                      editingWinner.prize_rank
+                    ) && (
+                      <option value={editingWinner.prize_rank}>
+                        Current: {editingWinner.prize_title_english}
+                      </option>
+                    )}
+                  </select>
+                </label>
+
+                <label className="block text-xs font-bold text-slate-700">
+                  Class
+                  <input
+                    type="text"
+                    value={editForm.className}
+                    onChange={(e) => setEditForm({ ...editForm, className: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-[#800000] focus:outline-none focus:ring-2 focus:ring-[#800000]/20"
+                  />
+                </label>
+
+                <label className="block text-xs font-bold text-slate-700">
+                  School / College Name
+                  <input
+                    type="text"
+                    required
+                    value={editForm.institutionName}
+                    onChange={(e) => setEditForm({ ...editForm, institutionName: e.target.value })}
+                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal focus:border-[#800000] focus:outline-none focus:ring-2 focus:ring-[#800000]/20"
+                  />
+                </label>
+              </div>
+              <DialogFooter className="gap-2">
+                <button
+                  type="button"
+                  onClick={closeWinnerEditor}
+                  disabled={isPending}
+                  className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={isPending}
+                  className="rounded-lg bg-[#800000] px-4 py-2 text-sm font-bold text-white hover:bg-[#5c0000] disabled:opacity-50"
+                >
+                  {isPending ? "Saving..." : "Save Changes"}
+                </button>
+              </DialogFooter>
+            </form>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

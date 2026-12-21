@@ -5,6 +5,8 @@ import { getCompetitions } from "@/lib/registrations/store";
 import { queryInstitutions } from "@/lib/institutions/store";
 import WinnersManagementConsole from "@/components/winners/winners-management-console";
 import { ensureAppStateHydrated } from "@/lib/persistence/state-sync";
+import { getCurrentUser } from "@/lib/auth/server";
+import { hasPermission } from "@/lib/auth/permissions";
 
 export const metadata: Metadata = {
   title: "Winners Management & WhatsApp Dispatch | Bharatiya Samskruti Utsav 2026",
@@ -18,6 +20,8 @@ export default async function WinnersPage() {
   const { data: winners } = getWinners();
   const stats = getWinnerStats();
   const competitions = getCompetitions();
+  const currentUser = await getCurrentUser();
+  const canEditWinners = hasPermission(currentUser, "Competitions", "edit");
   const institutions = queryInstitutions({ limit: 500 }).institutions.map((i) => ({
     id: i.id,
     institution_name: i.institution_name,
@@ -30,6 +34,7 @@ export default async function WinnersPage() {
         initialStats={stats}
         competitions={competitions}
         institutions={institutions}
+        canEditWinners={canEditWinners}
       />
     </div>
   );

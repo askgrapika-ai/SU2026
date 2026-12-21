@@ -1,10 +1,12 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import {
   Winner,
   WinnerFilterParams,
   DeclareWinnerInput,
   PrizeRank,
+  UpdateWinnerInput,
 } from "@/types/winner";
 import {
   getWinners,
@@ -15,9 +17,12 @@ import {
   markWinnerWhatsAppManualSent,
   removeWinner,
   getWinnerById,
+  updateWinner,
 } from "./store";
 import { getDirectWhatsAppUrl } from "@/lib/whatsapp/fast2sms";
 import { ensureAppStateHydrated, persistAppState } from "@/lib/persistence/state-sync";
+import { getCurrentUser } from "@/lib/auth/server";
+import { hasPermission } from "@/lib/auth/permissions";
 
 export async function getWinnersAction(params: WinnerFilterParams = {}) {
   try {
@@ -65,6 +70,30 @@ export async function declareWinnerAction(
     return res;
   } catch (error: any) {
     return { success: false, error: error?.message || "Failed to declare winner" };
+  }
+}
+
+export async function updateWinnerAction(
+  winnerId: string,
+  input: UpdateWinnerInput
+): Promise<{ success: boolean; data?: Winner; error?: string }> {
+  try {
+    const currentUser = await getCurrentUser();
+    if (!currentUser) return { success: false, error: "Unauthenticated. Please sign in to edit winners." };
+    if (!hasPermission(currentUser, "Competitions", "edit")) {
+      return { success: false, error: "Unauthorized. You lack permission to edit winners." };
+    }
+
+    await ensureAppStateHydrated();
+    const result = updateWinner(winnerId, input);
+    if (result.success) {
+      await persistAppState(["winners"]);
+      revalidatePath("/winners");
+      revalidatePath("/su2026-winners");
+    }
+    return result;
+  } catch (error: any) {
+    return { success: false, error: error?.message || "Failed to update winner" };
   }
 }
 
